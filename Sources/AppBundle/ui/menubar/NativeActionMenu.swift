@@ -169,6 +169,10 @@ final class NativeActionMenu: NSObject, NSMenuDelegate {
         if activeMode != mainModeId {
             menu.addItem(NSMenuItem(title: "Mode: \(activeMode ?? "none")", action: nil, keyEquivalent: ""))
         }
+        if !AXIsProcessTrusted() {
+            menu.addItem(NSMenuItem(title: "⚠ Accessibility permission needed", action: nil, keyEquivalent: ""))
+            menu.addItem(callbackItem("Open setup…", #selector(openSetupCheck)))
+        }
         if TrayMenuModel.shared.shortcutHealth == .unavailable {
             menu.addItem(NSMenuItem(title: "⚠ Some keyboard shortcuts are unavailable", action: nil, keyEquivalent: ""))
             menu.addItem(callbackItem("View shortcut diagnostics…", #selector(openDiagnostics)))
@@ -600,6 +604,7 @@ final class NativeActionMenu: NSObject, NSMenuDelegate {
         NSWorkspace.shared.open(findCustomConfigUrl().urlOrNil ?? ((try? ensureBootstrapConfigExistsIfNeeded()) ?? preferredEditableConfigUrl()))
     }
     @objc private func openDiagnostics() { DiagnosticsWindowController.shared.show() }
+    @objc private func openSetupCheck() { openSettingsGeneralPage() }
     @objc private func toggleScratchpad() {
         persistMenuToggle(SettingsConfigEdit(section: nil, key: "scratchpad-enabled", renderedValue: config.scratchpadEnabled ? "false" : "true"))
     }

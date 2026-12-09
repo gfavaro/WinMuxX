@@ -28,6 +28,9 @@ struct ShortcutGeneralSettingsView: View, SettingsPersisting {
             SettingsSection("Configuration") {
                 Button("Open Configuration Editor…", action: onConfiguration)
             }
+            SettingsSection("Setup Check") {
+                SetupCheckView()
+            }
             DisclosureGroup("Advanced and diagnostics", isExpanded: $showsAdvanced) {
                 SettingsToggle(.startWorkspacesOnMain, isOn: $startWorkspacesOnMain, help: "Start existing workspaces on the main display. Takes effect at next launch.") {
                     persistRootBool("start-workspaces-on-main-monitor", startWorkspacesOnMain)
@@ -36,9 +39,6 @@ struct ShortcutGeneralSettingsView: View, SettingsPersisting {
                     SettingsToggle(.autoReloadConfig, isOn: $autoReloadConfig, help: "Apply valid edits saved from another editor automatically.") {
                         persistRootBool("auto-reload-config", autoReloadConfig)
                     }
-                }
-                SettingsSection("Setup Check") {
-                    SetupCheckView()
                 }
                 SettingsSection("Troubleshooting") {
                     HStack {

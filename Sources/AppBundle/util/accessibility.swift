@@ -2,17 +2,12 @@ import AppKit
 import Common
 import PrivateApi
 
+/// Ask once per launch. Without the grant the app stays running but cannot
+/// manage windows; the Setup Check (and tray warning) explains the fix —
+/// terminating here made that guidance unreachable on first launch.
 @MainActor
 func checkAccessibilityPermissions() {
-    let options = [axTrustedCheckOptionPrompt: true]
-    if !AXIsProcessTrustedWithOptions(options as CFDictionary) {
-        resetAccessibility() // Because macOS doesn't reset it for us when the app signature changes...
-        terminateApp()
-    }
-}
-
-private func resetAccessibility() {
-    _ = try? Process.run(URL(filePath: "/usr/bin/tccutil"), arguments: ["reset", "Accessibility", winMuxAppId])
+    _ = AXIsProcessTrustedWithOptions([axTrustedCheckOptionPrompt: true] as CFDictionary)
 }
 
 protocol ReadableAttr: Sendable {

@@ -5,7 +5,13 @@ import Foundation
 @MainActor public func initAppBundle() {
     Task {
         do { try await startAppBundle() }
-        catch { NSLog("WinMuxX startup failed: %@", String(describing: error)) }
+        catch {
+            NSLog("WinMuxX startup failed: %@", String(describing: error))
+            MessageModel.shared.message = Message(
+                description: "WinMuxX Startup Error",
+                body: error.localizedDescription,
+            )
+        }
     }
 }
 
@@ -66,6 +72,10 @@ func runStartupSessions(restoredWorld: Bool) async {
         try await runRefreshSessionBlocking(.startup, layoutWorkspaces: false)
     } catch {
         NSLog("WinMuxX startup window discovery failed: %@", error.localizedDescription)
+        MessageModel.shared.message = Message(
+            description: "WinMuxX Startup Error",
+            body: "Window discovery failed: \(error.localizedDescription)",
+        )
     }
     do {
         try await runLightSession(.startup, .forceRun) {
@@ -75,6 +85,10 @@ func runStartupSessions(restoredWorld: Bool) async {
         }
     } catch {
         NSLog("WinMuxX startup layout failed: %@", error.localizedDescription)
+        MessageModel.shared.message = Message(
+            description: "WinMuxX Startup Error",
+            body: "Startup layout failed: \(error.localizedDescription)",
+        )
     }
     isWinMuxRuntimeReady = true
     scheduleRefreshSession(.workspaceRestoration) // Catch events deferred during startup.

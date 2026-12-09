@@ -51,14 +51,25 @@ func setupCheckItems(_ input: SetupCheckInput) -> [SetupCheckItem] {
     return items
 }
 
-/// Opens Settings › General once when something needs attention.
-@MainActor func showSetupCheckIfNeeded() {
-    guard !isUnitTest else { return }
-    let key = "setupCheck.shown.virtual"
-    guard !UserDefaults.standard.bool(forKey: key), setupCheckItems(.current).contains(where: { !$0.ok }) else { return }
-    UserDefaults.standard.set(true, forKey: key)
+private let setupCheckDismissedKey = "setupCheck.shown.virtual"
+
+@MainActor func openSettingsGeneralPage() {
     UserDefaults.standard.set(SettingsSidebarItem.general.rawValue, forKey: "settings.selectedPage")
     ShortcutSettingsModel.shared.requestWindowOpen()
+}
+
+/// Opens Settings › General while something needs attention, until the user
+/// dismisses it (the flag is set by the Dismiss button, not by opening) or
+/// every check passes.
+@MainActor func showSetupCheckIfNeeded() {
+    guard !isUnitTest else { return }
+    let items = setupCheckItems(.current)
+    guard items.contains(where: { !$0.ok }) else {
+        UserDefaults.standard.set(true, forKey: setupCheckDismissedKey)
+        return
+    }
+    guard !UserDefaults.standard.bool(forKey: setupCheckDismissedKey) else { return }
+    openSettingsGeneralPage()
 }
 
 struct SetupCheckView: View {
@@ -83,9 +94,13 @@ struct SetupCheckView: View {
             }
             HStack {
                 Spacer()
+                Button("Dismiss") { UserDefaults.standard.set(true, forKey: setupCheckDismissedKey) }
                 Button("Check Again") { items = setupCheckItems(.current) }
             }
         }
         .onAppear { items = setupCheckItems(.current) }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            items = setupCheckItems(.current)
+        }
     }
 }
