@@ -78,20 +78,20 @@ final class WorkspaceSidebarGeometryTest: XCTestCase {
                 config.position = side
                 let frame = workspaceSidebarPanelFrame(screen: screen, menuBarHeight: 38, config: config, contentHeight: 300)
                 let width = workspaceSidebarHoverRegionWidth(config, visibleWidth: 0, isExpanded: false)
-                XCTAssertEqual(width, 2)
+                XCTAssertEqual(width, 8)
                 let region = workspaceSidebarVisibleFrame(panel: frame, width: width, position: side)
                 func point(_ inset: CGFloat) -> CGPoint {
                     CGPoint(x: side == .left ? screen.minX + inset : screen.maxX - inset, y: frame.midY)
                 }
                 XCTAssertTrue(region.contains(point(1)))
-                for inset: CGFloat in [-1, 3, 11, 44, 63] { XCTAssertFalse(region.contains(point(inset))) }
+                for inset: CGFloat in [-1, 9, 11, 44, 63] { XCTAssertFalse(region.contains(point(inset))) }
                 let openWidth = workspaceSidebarHoverRegionWidth(config, visibleWidth: 280, isExpanded: true)
                 XCTAssertEqual(openWidth, 300)
                 let open = workspaceSidebarVisibleFrame(panel: frame, width: openWidth, position: side)
                 XCTAssertTrue(open.contains(point(290)))
                 XCTAssertFalse(open.contains(point(301)))
                 // During collapse the flag can outlive the rendered width.
-                XCTAssertEqual(workspaceSidebarHoverRegionWidth(config, visibleWidth: 0, isExpanded: true), 2)
+                XCTAssertEqual(workspaceSidebarHoverRegionWidth(config, visibleWidth: 0, isExpanded: true), 8)
             }
         }
         config.autoHide = false

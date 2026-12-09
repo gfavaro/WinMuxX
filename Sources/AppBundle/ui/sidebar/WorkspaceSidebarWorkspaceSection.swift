@@ -199,6 +199,18 @@ extension WorkspaceSidebarWorkspaceSection {
         guard !workspaceSidebarPayload(payload, comesFromWorkspace: workspace.name) else {
             actions.send(.clearDropPreview)
             WindowDragCursorProxyPanel.shared.hide()
+            NoticePanel.shared.show(title: "Already here", body: "That window is already on this workspace.", seconds: 2.5)
+            return
+        }
+        let payloadWindowId: UInt32 = switch payload {
+            case .window(let id): id
+            case .tabGroup(let id): id
+        }
+        if let sourceWorkspace = Window.get(byId: payloadWindowId)?.nodeWorkspace,
+           sourceWorkspace.projectId != workspace.projectId {
+            actions.send(.clearDropPreview)
+            WindowDragCursorProxyPanel.shared.hide()
+            NoticePanel.shared.show(title: "Different project", body: "Windows stay in their project.", seconds: 2.5)
             return
         }
         switch payload {
@@ -392,6 +404,10 @@ extension WorkspaceSidebarWorkspaceSection {
             Button("Move Up") { moveWorkspaceByAccessibility(offset: -1) }
             Button("Move Down") { moveWorkspaceByAccessibility(offset: 1) }
         }
+        .help("Click to focus · Drag to reorder")
+        .onHover { hovering in
+            if hovering { NSCursor.openHand.set() } else { NSCursor.arrow.set() }
+        }
         .frame(maxWidth: .infinity, alignment: isCompact ? .center : .leading)
         .contentShape(Rectangle())
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -457,6 +473,11 @@ extension WorkspaceSidebarWorkspaceSection {
                             .strokeBorder(projectContextColor.opacity(0.24), lineWidth: 0.5)
                     }
             }
+            Image(systemName: "line.3.horizontal")
+                .font(.system(size: 9, weight: .medium))
+                .foregroundStyle(sidebarColors.text(opacity: 0.55))
+                .opacity(isHovered ? 1 : 0)
+                .accessibilityHidden(true)
             Spacer(minLength: 0)
             if let shownOnDisplayName {
                 HStack(spacing: 3) {
@@ -707,7 +728,7 @@ extension WorkspaceSidebarWorkspaceSection {
                 isHovering: hover,
             )
         }
-        .opacity(1)
+        .opacity(activeSidebarDragSourceWindowId == window.windowId ? 0.5 : 1)
         .animation(reduceMotion ? nil : .spring(response: 0.2, dampingFraction: 0.78), value: activeSidebarDragSourceWindowId == window.windowId)
     }
 }

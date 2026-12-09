@@ -763,7 +763,7 @@ final class WorkspaceSidebarDragTest: XCTestCase {
         sidebarConfig.collapsedWidth = 36
 
         XCTAssertEqual(workspaceSidebarRestingWidth(sidebarConfig), 0)
-        XCTAssertEqual(workspaceSidebarHoverActivationWidth(sidebarConfig), 2)
+        XCTAssertEqual(workspaceSidebarHoverActivationWidth(sidebarConfig), 8)
 
         sidebarConfig.autoHide = false
         XCTAssertEqual(workspaceSidebarRestingWidth(sidebarConfig), 36)
@@ -774,9 +774,9 @@ final class WorkspaceSidebarDragTest: XCTestCase {
         sidebarConfig.autoHide = true
         for width in [36, 44, 56, 100] {
             sidebarConfig.collapsedWidth = width
-            XCTAssertEqual(workspaceSidebarHoverActivationWidth(sidebarConfig), 2)
+            XCTAssertEqual(workspaceSidebarHoverActivationWidth(sidebarConfig), 8)
             XCTAssertEqual(workspaceSidebarBackingWidth(config: sidebarConfig, visibleWidth: 0,
-                isExpanded: false, isAnimating: false), 2)
+                isExpanded: false, isAnimating: false), 8)
         }
     }
 

@@ -135,6 +135,7 @@ struct WorkspaceSidebarView: View {
         }
         .onAppear {
             synchronizeOverrideConfirmation(overrideConfirmationState)
+            showSidebarEdgeHintIfNeeded()
         }
         .onDisappear {
             WorkspaceSidebarPanel.panel(for: snapshot.targetMonitorScopeId)?.overrideConfirmationLocksCollapse = false
@@ -346,13 +347,17 @@ extension WorkspaceSidebarView {
                 }
                 if expansionProgress >= workspaceSidebarRowsRevealProgress,
                    workspaceSidebarShowsNoSearchMatches(query: searchText, pageWorkspaces: workspaces) {
-                    Text("No matches")
-                        .font(.system(size: 12))
-                        .foregroundStyle(sidebarColors.text(opacity: 0.55))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, workspaceSidebarRowHorizontalPadding)
-                        .padding(.vertical, 4)
-                        .allowsHitTesting(false)
+                    HStack(spacing: 6) {
+                        Text("No matches for \u{201C}\(searchText)\u{201D}")
+                            .font(.system(size: 12))
+                            .foregroundStyle(sidebarColors.text(opacity: 0.55))
+                        Button("Clear") { finishSidebarSearch(clearText: true) }
+                            .buttonStyle(.link)
+                            .font(.system(size: 12))
+                        Spacer()
+                    }
+                    .padding(.horizontal, workspaceSidebarRowHorizontalPadding)
+                    .padding(.vertical, 4)
                 }
                 ForEach(workspaces.filter { $0.id != pinned?.id }) { workspace in
                     workspaceSection(

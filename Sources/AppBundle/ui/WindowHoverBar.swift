@@ -26,13 +26,14 @@ enum WindowActionsHold: String, Sendable {
 final class WindowHoverBar {
     static let shared = WindowHoverBar()
     /// Keep the trigger to a few points along the top border, inside the window so native hit testing can confirm it.
-    static let zoneHeight: CGFloat = 4
+    static let zoneHeight: CGFloat = 8
     static let dwell: Duration = .milliseconds(350)
     private var pending: Task<Void, Never>?
     private var holdStarted: ContinuousClock.Instant?
     private var hideAfterMenu = false
     private var chordWasDown = false
     private var shown: UInt32?
+    private var escapeMonitor: Any?
     private lazy var panel: HoverBarPanel = {
         let panel = HoverBarPanel()
         panel.menuDidClose = { [weak self] in
@@ -263,6 +264,12 @@ final class WindowHoverBar {
             }
         }
         shown = window.windowId
+        if escapeMonitor == nil {
+            escapeMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                guard event.keyCode == 53 else { return }
+                Task { @MainActor in self?.hide() }
+            }
+        }
     }
 
     private func cancelPending() {
@@ -272,6 +279,10 @@ final class WindowHoverBar {
 
     func hide() {
         cancelPending()
+        if let escapeMonitor {
+            NSEvent.removeMonitor(escapeMonitor)
+            self.escapeMonitor = nil
+        }
         guard shown != nil else { return }
         shown = nil
         panel.orderOut(nil)

@@ -41,7 +41,20 @@ func finishSidebarWorkspaceReorder(_ workspaceName: String, pointer: CGPoint) {
     TrayMenuModel.shared.workspaceSidebarReorderPreview = nil
     guard let preview, let source = Workspace.existing(byName: preview.workspaceName),
           let target = Workspace.existing(byName: preview.targetWorkspaceName)
-    else { return }
+    else {
+        // Say why the drop was refused instead of silently snapping back.
+        if case .workspace(let targetName)? = workspaceSidebarDropTarget(at: pointer)?.kind,
+           targetName != workspaceName,
+           let source = Workspace.existing(byName: workspaceName),
+           let target = Workspace.existing(byName: targetName) {
+            if source.projectId != target.projectId {
+                NoticePanel.shared.show(title: "Different project", body: "Workspaces stay in their project.", seconds: 2.5)
+            } else if source.isConfiguredPersistent || target.isConfiguredPersistent {
+                NoticePanel.shared.show(title: "Fixed slots", body: "Numbered workspaces keep their slots and cannot be reordered.", seconds: 2.5)
+            }
+        }
+        return
+    }
     let shown = userFacingWorkspaces(orderedWorkspaces(in: source.projectId), focusedWorkspace: focus.workspace)
     guard let targetIndex = shown.firstIndex(of: target) else { return }
     let before = preview.placeAfter ? shown.dropFirst(targetIndex + 1).first : target

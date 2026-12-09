@@ -3,6 +3,16 @@ import Common
 import SwiftUI
 
 extension WorkspaceSidebarView {
+    /// One-time coach mark for the invisible auto-hide edge.
+    func showSidebarEdgeHintIfNeeded() {
+        guard config.workspaceSidebar.autoHide,
+              !UserDefaults.standard.bool(forKey: "sidebar.edgeHint.shown.v1") else { return }
+        UserDefaults.standard.set(true, forKey: "sidebar.edgeHint.shown.v1")
+        NoticePanel.shared.show(title: "Sidebar",
+                                body: "Hover the screen edge to open workspaces. Drag headers to reorder them.",
+                                seconds: 5)
+    }
+
     func beginProjectRename(_ project: WorkspaceSidebarProjectViewModel) {
         debugLog(.sidebarRename, "beginProjectRename project=\(project.id.rawValue) displayName=\(project.displayName) active=\(snapshot.activeProjectId.rawValue) visibleWidth=\(snapshot.visibleWidth)")
         finishSidebarSearch(clearText: false)
@@ -126,9 +136,15 @@ extension WorkspaceSidebarView {
             case .commit:
                 activateSelectedSearchTarget()
             case .cancel:
-                let panel = searchEditingPanel ?? WorkspaceSidebarPanel.shared
-                finishSidebarSearch(clearText: true)
-                closeWorkspaceSidebarFromCommand(panel)
+                if !searchText.isEmpty {
+                    // First Escape clears the query; a second one closes.
+                    searchText = ""
+                    selectFirstSearchTarget()
+                } else {
+                    let panel = searchEditingPanel ?? WorkspaceSidebarPanel.shared
+                    finishSidebarSearch(clearText: true)
+                    closeWorkspaceSidebarFromCommand(panel)
+                }
             case .moveUp:
                 moveSearchSelection(delta: -1)
             case .moveDown:

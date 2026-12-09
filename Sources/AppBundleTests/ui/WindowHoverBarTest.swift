@@ -20,7 +20,7 @@ final class WindowHoverBarTest: WorkspaceTestCase {
         XCTAssertEqual(zone.minX, 180)
         XCTAssertEqual(zone.width, 740)
         XCTAssertEqual(zone.minY, frame.minY)
-        XCTAssertEqual(zone.height, 4)
+        XCTAssertEqual(zone.height, 8)
         let narrow = WindowHoverBar.triggerZone(for: Rect(topLeftX: 0, topLeftY: 0, width: 200, height: 400))
         XCTAssertEqual(narrow.minX, 50, "Narrow windows keep a quarter at each corner")
         XCTAssertEqual(narrow.width, 100)
@@ -113,8 +113,8 @@ final class WindowHoverBarTest: WorkspaceTestCase {
 
         let target = try XCTUnwrap(WindowHoverBar.target(window, at: CGPoint(x: 500, y: 92), nativeFrame: nativeFrame))
         XCTAssertEqual(target.minY, 90)
-        XCTAssertNil(WindowHoverBar.target(window, at: CGPoint(x: 500, y: 96), nativeFrame: nativeFrame),
-                      "The top-edge trigger is only four points deep")
+        XCTAssertNil(WindowHoverBar.target(window, at: CGPoint(x: 500, y: 99), nativeFrame: nativeFrame),
+                      "The top-edge trigger is only eight points deep")
         XCTAssertNil(WindowHoverBar.target(window, at: CGPoint(x: 500, y: 58), nativeFrame: nativeFrame))
         XCTAssertNil(WindowHoverBar.target(window, at: CGPoint(x: 500, y: 290), nativeFrame: nativeFrame))
         XCTAssertNil(WindowHoverBar.target(window, at: CGPoint(x: 102, y: 92), nativeFrame: nativeFrame))

@@ -13,7 +13,7 @@ func workspaceSidebarRestingWidth(_ sidebarConfig: WorkspaceSidebarConfig) -> CG
 
 func workspaceSidebarHoverActivationWidth(_ sidebarConfig: WorkspaceSidebarConfig) -> CGFloat {
     if sidebarConfig.alwaysExpanded { return CGFloat(sidebarConfig.width) }
-    return sidebarConfig.autoHide ? 2 : CGFloat(sidebarConfig.collapsedWidth)
+    return sidebarConfig.autoHide ? 8 : CGFloat(sidebarConfig.collapsedWidth)
 }
 
 /// Exit tolerance keeps an open sidebar usable; it must not enlarge the hidden
