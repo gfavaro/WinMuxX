@@ -2,6 +2,12 @@ import AppKit
 import Common
 import SwiftUI
 
+/// VoiceOver label for a split-pane header: names the pane's project and
+/// whether it is the active one (the side whose workspaces activate).
+func workspaceSidebarSplitPaneAccessibilityLabel(projectName: String, isActive: Bool) -> String {
+    isActive ? "\(projectName), current project" : "\(projectName), other project"
+}
+
 extension WorkspaceSidebarView {
     @ViewBuilder
     func projectPagerContent(

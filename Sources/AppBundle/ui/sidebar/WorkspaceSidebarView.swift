@@ -390,6 +390,33 @@ extension WorkspaceSidebarView {
             .padding(.bottom, 10)
     }
 
+    /// Names the project each split pane shows; the active (left) pane is
+    /// emphasized. Without this the two panes are indistinguishable except
+    /// by their contents.
+    @ViewBuilder
+    func splitPaneHeader(
+        projectId: WorkspaceProjectId,
+        isActive: Bool,
+        expansionProgress: CGFloat,
+        topPadding: CGFloat,
+        leadingPadding: CGFloat,
+    ) -> some View {
+        if expansionProgress >= workspaceSidebarRowsRevealProgress {
+            HStack(spacing: 5) {
+                Circle()
+                    .fill(projectColor(projectId))
+                    .frame(width: 6, height: 6)
+                WorkspaceSidebarLabel(text: projectName(projectId), size: 11, weight: .semibold,
+                    customColor: isActive ? sidebarColors.foreground : sidebarColors.text(opacity: 0.55))
+            }
+            .padding(.leading, leadingPadding)
+            .padding(.top, topPadding)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(workspaceSidebarSplitPaneAccessibilityLabel(
+                projectName: projectName(projectId), isActive: isActive))
+        }
+    }
+
     func splitWorkspacePage(
         activeProjectId: WorkspaceProjectId,
         browsedProjectId: WorkspaceProjectId,
@@ -400,33 +427,46 @@ extension WorkspaceSidebarView {
         visibleWorkspacesByProject: [WorkspaceProjectId: [WorkspaceSidebarWorkspaceViewModel]],
     ) -> some View {
         let sectionWidth = workspaceSidebarSectionWidth(expansionProgress, layout: snapshot.configuration)
+        // The pane header carries the top inset when shown; below the rows
+        // reveal threshold there is no header, so the page keeps it.
+        let pageTopPadding: CGFloat = expansionProgress >= workspaceSidebarRowsRevealProgress ? 0 : topPadding
         return HStack(alignment: .top, spacing: workspaceSidebarSplitPaneGap) {
-            workspacePage(
-                projectId: activeProjectId,
-                workspaces: visibleWorkspacesByProject[activeProjectId] ?? [],
-                expansionProgress: expansionProgress,
-                leadingInset: leadingInset,
-                trailingInset: 0,
-                topPadding: topPadding,
-                isInteractive: true,
-                showsPinnedActiveWorkspace: false,
-                showsCreateWorkspace: true,
-                allowsActivation: true,
-            )
+            VStack(alignment: .leading, spacing: 2) {
+                splitPaneHeader(projectId: activeProjectId, isActive: true,
+                    expansionProgress: expansionProgress, topPadding: topPadding,
+                    leadingPadding: leadingInset + workspaceSidebarRowHorizontalPadding)
+                workspacePage(
+                    projectId: activeProjectId,
+                    workspaces: visibleWorkspacesByProject[activeProjectId] ?? [],
+                    expansionProgress: expansionProgress,
+                    leadingInset: leadingInset,
+                    trailingInset: 0,
+                    topPadding: pageTopPadding,
+                    isInteractive: true,
+                    showsPinnedActiveWorkspace: false,
+                    showsCreateWorkspace: true,
+                    allowsActivation: true,
+                )
+            }
             .frame(width: sectionWidth + leadingInset, alignment: .topLeading)
 
-            workspacePage(
-                projectId: browsedProjectId,
-                workspaces: visibleWorkspacesByProject[browsedProjectId] ?? [],
-                expansionProgress: expansionProgress,
-                leadingInset: 0,
-                trailingInset: trailingInset,
-                topPadding: topPadding,
-                isInteractive: true,
-                showsPinnedActiveWorkspace: false,
-                showsCreateWorkspace: true,
-                allowsActivation: false,
-            )
+            VStack(alignment: .leading, spacing: 2) {
+                splitPaneHeader(projectId: browsedProjectId, isActive: false,
+                    expansionProgress: expansionProgress, topPadding: topPadding,
+                    leadingPadding: workspaceSidebarRowHorizontalPadding)
+                workspacePage(
+                    projectId: browsedProjectId,
+                    workspaces: visibleWorkspacesByProject[browsedProjectId] ?? [],
+                    expansionProgress: expansionProgress,
+                    leadingInset: 0,
+                    trailingInset: trailingInset,
+                    topPadding: pageTopPadding,
+                    isInteractive: true,
+                    showsPinnedActiveWorkspace: false,
+                    showsCreateWorkspace: true,
+                    allowsActivation: false,
+                )
+            }
             .frame(width: sectionWidth + trailingInset, alignment: .topLeading)
         }
         .frame(
