@@ -289,6 +289,9 @@ final class NativeActionMenu: NSObject, NSMenuDelegate {
         menu.addItem(configToggleItem("Borders", isOn: config.windowBorders.enabled, #selector(toggleBorders)))
         menu.addItem(configToggleItem("Focus Follows Pointer", isOn: config.focusFollowsMouse, #selector(toggleFocusFollowsPointer)))
         menu.addItem(.separator())
+        let searchWindows = callbackItem("Search Windows…", #selector(searchWindowsPalette))
+        searchWindows.isEnabled = TrayMenuModel.shared.isEnabled
+        menu.addItem(searchWindows)
         sections[.workspaces] = addSubmenu("Go to Workspace", to: menu) { submenu in
             let search = callbackItem("Search Workspaces…", #selector(searchWorkspaceNavigation))
             search.isEnabled = TrayMenuModel.shared.isEnabled
@@ -479,6 +482,10 @@ final class NativeActionMenu: NSObject, NSMenuDelegate {
                 MessageModel.shared.message = Message(description: "Menu Command Error", body: String(describing: error))
             }
         }
+    }
+
+    @objc private func searchWindowsPalette() {
+        Task { await SwitcherPalettePanel.shared.toggle() }
     }
 
     @objc private func searchWorkspaceNavigation() {

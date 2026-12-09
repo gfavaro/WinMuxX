@@ -53,8 +53,9 @@ confirmed app minimum, WinMuxX shows a brief nonactivating notice.
 ## Window search palette
 
 The window search palette lists windows across workspaces and projects. Filter
-the list by typing, then select a window to focus it. Open it with a normal
-shortcut or a tap-only shortcut:
+the list by typing, then select a window to focus it. It is bound to `alt-o` by
+default, available from the tray menu ("Search Windows…"), and can also be
+bound to a tap-only shortcut:
 
 ```toml
 [mode.main.binding]

@@ -18,6 +18,8 @@ func buildShortcutSections() -> [ShortcutSettingsModel.Section] {
                 shortcutAction(id: "focus-up", title: "Focus Up", command: "focus up"),
                 shortcutAction(id: "focus-right", title: "Focus Right", command: "focus right"),
                 shortcutAction(id: "focus-history", title: "Back and Forth", command: "focus-back-and-forth"),
+                shortcutAction(id: "focus-dfs-next", title: "Focus Next (Depth-First)", command: "focus dfs-next"),
+                shortcutAction(id: "focus-dfs-prev", title: "Focus Previous (Depth-First)", command: "focus dfs-prev"),
             ],
         ),
         .init(
@@ -125,10 +127,10 @@ func buildShortcutSections() -> [ShortcutSettingsModel.Section] {
                   shortcutAction(id: "close-window", title: "Close Window", command: "close"),
                   shortcutAction(id: "close-others", title: "Close Other Windows…", command: "close-all-windows-but-current"),
               ]),
-        .init(id: "utilities", category: .common, title: "Utilities", summary: nil,
+        .init(id: "utilities", category: .managed, title: "Utilities", summary: nil,
               actions: [
                   shortcutAction(id: "sidebar", title: "Open Sidebar", command: "open-sidebar"),
-                  shortcutAction(id: "palette", title: "Window Overview", command: "palette"),
+                  shortcutAction(id: "palette", title: "Search Windows", command: "palette"),
               ]),
         .init(
             id: "workspaces",

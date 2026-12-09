@@ -143,6 +143,7 @@ on-mode-changed = []
     alt-j = 'focus down'
     alt-k = 'focus up'
     alt-l = 'focus right'
+    alt-o = 'palette'
     alt-n = 'focus dfs-next'
     alt-p = 'focus dfs-prev'
     alt-tab = 'focus tab-next'
