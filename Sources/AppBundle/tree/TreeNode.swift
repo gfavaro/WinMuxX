@@ -4,7 +4,8 @@ import Common
 private let traceTreeBindings = ProcessInfo.processInfo.environment["WINMUXX_TRACE_TREE_BINDINGS"] == "1"
 
 open class TreeNode: Equatable, WinMuxAny {
-    private(set) var bindingGeneration: UInt64 = 0
+    private var bindingCounter = GenerationCounter()
+    var bindingGeneration: UInt64 { bindingCounter.current.raw }
     private var _children: [TreeNode] = []
     var children: [TreeNode] { _children }
     fileprivate final weak var _parent: NonLeafTreeNodeObject? = nil
@@ -71,7 +72,7 @@ open class TreeNode: Equatable, WinMuxAny {
     @MainActor
     @discardableResult
     func bind(to newParent: NonLeafTreeNodeObject, adaptiveWeight: CGFloat, index: Int) -> BindingData? {
-        bindingGeneration &+= 1
+        bindingCounter.advance()
         let result = unbindIfBound()
 
         if newParent === NilTreeNode.instance {

@@ -151,7 +151,7 @@ extension TreeNode {
                         let leftAlone = !window.isHiddenInCorner && frameRecoveryLeavesAlone(window, tile: physicalRect)
                         if !leftAlone, window.isHiddenInCorner || !canReuseLastAppliedWindowFrame(previousPhysicalRect: previousPhysicalRect, nextPhysicalRect: physicalRect) {
                             let target = CGRect(origin: point, size: CGSize(width: width, height: height))
-                            if try await !skippingUnansweredApp({ try await WindowMotion.shared.apply(window, target: target) }) {
+                            if try await !skippingUnansweredApp({ try await runtime.windowMotion.apply(window, target: target) }) {
                                 // Not written: the next layout must not take this tile as applied.
                                 lastAppliedLayoutPhysicalRect = nil
                             }
@@ -258,36 +258,38 @@ extension TilingContainer {
     @MainActor
     fileprivate func layoutTiles(_ point: CGPoint, width: CGFloat, height: CGFloat, virtual: Rect, _ context: LayoutContext) async throws {
         let rect = Rect(topLeftX: point.x, topLeftY: point.y, width: width, height: height)
-        let frames = tileChildFrames(in: rect, gaps: context.resolvedGaps)
-        if layout == .master, frames.count == 2, width > 0, height > 0 {
-            masterRatio = frames[0].weight / rect.getDimension(orientation)
+        let frames = splitChildFrames(in: rect, gaps: context.resolvedGaps)
+        if layout == .master, frames.count == 2, width > 0, height > 0, let weight = frames[0].weight {
+            masterRatio = weight / rect.getDimension(orientation)
         }
-        for (child, frame) in zip(children, frames) {
+        for frame in frames {
+            let child = frame.node
             // Laying out a sibling awaits, and the tree can change meanwhile (a window closes).
             // A child that left this container has nothing to lay out; the next refresh redoes it.
             guard child.parent === self else { continue }
-            child.setWeight(orientation, frame.weight)
+            if let weight = frame.weight { child.setWeight(orientation, weight) }
             let childVirtual = Rect(
-                topLeftX: frame.virtual.topLeftX + virtual.topLeftX - point.x,
-                topLeftY: frame.virtual.topLeftY + virtual.topLeftY - point.y,
-                width: frame.virtual.width, height: frame.virtual.height)
-            try await child.layoutRecursive(frame.physical.topLeftCorner,
-                width: frame.physical.width, height: frame.physical.height, virtual: childVirtual, context)
+                topLeftX: frame.virtualFrame.topLeftX + virtual.topLeftX - point.x,
+                topLeftY: frame.virtualFrame.topLeftY + virtual.topLeftY - point.y,
+                width: frame.virtualFrame.width, height: frame.virtualFrame.height)
+            try await child.layoutRecursive(frame.frame.topLeftCorner,
+                width: frame.frame.width, height: frame.frame.height, virtual: childVirtual, context)
         }
     }
 
     @MainActor
     fileprivate func layoutDwindle(_ point: CGPoint, width: CGFloat, height: CGFloat, virtual: Rect, _ context: LayoutContext) async throws {
         let rect = Rect(topLeftX: point.x, topLeftY: point.y, width: width, height: height)
-        let frames = dwindleChildFrames(in: rect, gaps: context.resolvedGaps)
-        for (child, frame) in zip(children, frames) {
+        let frames = splitChildFrames(in: rect, gaps: context.resolvedGaps, asLayout: .dwindle)
+        for frame in frames {
+            let child = frame.node
             guard child.parent === self else { continue } // left while a sibling was laid out
             let childVirtual = Rect(
-                topLeftX: virtual.topLeftX + frame.topLeftX - point.x,
-                topLeftY: virtual.topLeftY + frame.topLeftY - point.y,
-                width: frame.width, height: frame.height,
+                topLeftX: virtual.topLeftX + frame.frame.topLeftX - point.x,
+                topLeftY: virtual.topLeftY + frame.frame.topLeftY - point.y,
+                width: frame.frame.width, height: frame.frame.height,
             )
-            try await child.layoutRecursive(frame.topLeftCorner, width: frame.width, height: frame.height, virtual: childVirtual, context)
+            try await child.layoutRecursive(frame.frame.topLeftCorner, width: frame.frame.width, height: frame.frame.height, virtual: childVirtual, context)
         }
     }
 

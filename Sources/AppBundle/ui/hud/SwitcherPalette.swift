@@ -80,7 +80,7 @@ final class SwitcherPalettePanel: NSPanelHud {
     private let model: SwitcherPaletteModel
     private(set) var isPaletteActive = false
     private var outsideClickMonitors: [Any] = []
-    private var presentationGeneration: UInt64 = 0
+    private var presentationCounter = GenerationCounter()
     private let loadItems: @MainActor () async -> [SwitcherPaletteItem]
     private let nativePresentation: Bool
     private let observeOutsideClicks: (@MainActor (@escaping @MainActor () -> Void) -> [Any])?
@@ -122,15 +122,14 @@ final class SwitcherPalettePanel: NSPanelHud {
         guard !isPaletteActive else { return }
         pendingRelease?.cancel()
         pendingRelease = nil
-        presentationGeneration &+= 1
-        let generation = presentationGeneration
+        let generation = presentationCounter.advance()
         isPaletteActive = true
         runtime.publicState.paletteVisible = true
         requestPublicStateUpdate()
         let items = await loadItems()
         // Palette construction suspends while first-sight window titles are fetched. A second
         // toggle may have dismissed the palette in the meantime.
-        guard isPaletteActive, presentationGeneration == generation else { return }
+        guard isPaletteActive, presentationCounter.current == generation else { return }
         model.items = items
         model.groupByWorkspace = groupByWorkspace
         model.query = ""
@@ -168,9 +167,9 @@ final class SwitcherPalettePanel: NSPanelHud {
     private func installOutsideClickMonitors() {
         for monitor in outsideClickMonitors { removeMonitor(monitor) }
         outsideClickMonitors.removeAll()
-        let generation = presentationGeneration
+        let generation = presentationCounter.current
         let dismissCurrent: @MainActor () -> Void = { [weak self] in
-            guard let self, self.isPaletteActive, self.presentationGeneration == generation else { return }
+            guard let self, self.isPaletteActive, self.presentationCounter.current == generation else { return }
             self.dismiss()
         }
         if let observeOutsideClicks {
@@ -190,7 +189,7 @@ final class SwitcherPalettePanel: NSPanelHud {
     }
 
     func dismiss() {
-        presentationGeneration &+= 1
+        presentationCounter.advance()
         for monitor in outsideClickMonitors { removeMonitor(monitor) }
         outsideClickMonitors.removeAll()
         if isPaletteActive {

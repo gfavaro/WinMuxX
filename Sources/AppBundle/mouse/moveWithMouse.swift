@@ -14,7 +14,7 @@ func movedObs(_: AXObserver, ax: AXUIElement, notif: CFString, _: UnsafeMutableR
 
 @MainActor
 private func handleMovedEvent(windowId: UInt32?, notif: String) async {
-    if let windowId, WindowMotion.shared.isAnimating(windowId), NSEvent.pressedMouseButtons & 1 == 0 {
+    if let windowId, runtime.windowMotion.isAnimating(windowId), NSEvent.pressedMouseButtons & 1 == 0 {
         Window.get(byId: windowId)?.invalidateLastKnownNativeState()
         return
     }
@@ -57,7 +57,7 @@ private func handleMovedEvent(windowId: UInt32?, notif: String) async {
     guard (try? await isManipulatedWithMouse(window)) == true else {
         moveWithMouseSessionWindowIdsInFlight.remove(windowId)
         moveWithMouseTrailingRerunWindowIds.remove(windowId)
-        FrameRecovery.shared.windowChanged(window) { scheduleRefreshSession(.ax(notif)) }
+        runtime.frameRecovery.windowChanged(window) { scheduleRefreshSession(.ax(notif)) }
         return
     }
     Task {

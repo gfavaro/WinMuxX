@@ -18,7 +18,7 @@ final class WorkspaceScrollingMinimap: NSObject {
     private var representativeIDs: [UInt32] = []
     private var icons: [Int32: NSImage] = [:]
     private var lifetime = ScrollingMinimapLifetime()
-    private var generation: UInt64 = 0
+    private var generationCounter = GenerationCounter()
     private var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
 
     @discardableResult
@@ -68,7 +68,7 @@ final class WorkspaceScrollingMinimap: NSObject {
     }
 
     func dismiss() {
-        generation &+= 1
+        generationCounter.advance()
         dismissTask?.cancel()
         dismissTask = nil
         titleTask?.cancel()
@@ -174,13 +174,13 @@ final class WorkspaceScrollingMinimap: NSObject {
         guard representativeIDs != ids else { return }
         representativeIDs = ids
         titleTask?.cancel()
-        let expected = generation
+        let expected = generationCounter.current
         titleTask = Task { @MainActor [weak self, weak workspace] in
             for window in windows {
-                guard !Task.isCancelled, self?.generation == expected else { return }
+                guard !Task.isCancelled, self?.generationCounter.current == expected else { return }
                 _ = await getSessionWindowTitle(window)
             }
-            guard !Task.isCancelled, let self, let workspace, self.generation == expected,
+            guard !Task.isCancelled, let self, let workspace, self.generationCounter.current == expected,
                   self.workspace === workspace else { return }
             self.titleTask = nil
             self.modelDidChange()
@@ -192,19 +192,19 @@ final class WorkspaceScrollingMinimap: NSObject {
         dismissTask = nil
         panel?.alphaValue = 1
         guard workspace != nil, let delay = lifetime.dismissalDelay(at: now) else { return }
-        let expected = generation
+        let expected = generationCounter.current
         dismissTask = Task { @MainActor [weak self] in
             do { try await Task.sleep(for: .seconds(delay)) } catch { return }
-            guard let self, self.generation == expected, !Task.isCancelled,
+            guard let self, self.generationCounter.current == expected, !Task.isCancelled,
                   self.lifetime.dismissalDelay(at: self.now) == 0 else { return }
             if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
                 for step in 1...8 {
-                    guard !Task.isCancelled, self.generation == expected else { return }
+                    guard !Task.isCancelled, self.generationCounter.current == expected else { return }
                     self.panel?.alphaValue = 1 - CGFloat(step) / 8
                     do { try await Task.sleep(for: .milliseconds(20)) } catch { return }
                 }
             }
-            guard !Task.isCancelled, self.generation == expected else { return }
+            guard !Task.isCancelled, self.generationCounter.current == expected else { return }
             self.dismiss()
         }
     }

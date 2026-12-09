@@ -174,7 +174,7 @@ final class WindowBorderController {
             bundleIdentifierForPID: bundleIdentifier)
         let transition = missionControlState.update(active: active)
         if transition == true {
-            WindowMotion.shared.finishAll()
+            runtime.windowMotion.finishAll()
             clear()
         } else if !active, transition != nil || refreshBorders {
             refresh(nativeSnapshot: onscreen)

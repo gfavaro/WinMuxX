@@ -1,11 +1,12 @@
 import AppKit
+import Common
 
 @MainActor
 final class MonitorConfigurationObserver {
     static let shared = MonitorConfigurationObserver()
 
     private var observer: NSObjectProtocol?
-    private var screenChangeGeneration: UInt64 = 0
+    private var screenChangeCounter = GenerationCounter()
     /// Replaces the settle delay, so tests can release each deadline in turn.
     var settleDelayOverrideForTests: (@MainActor () async -> Void)?
 
@@ -31,7 +32,7 @@ final class MonitorConfigurationObserver {
 
     func handleScreenParametersChanged() {
         runtime.displays.displayHookPending = false
-        WindowMotion.shared.screensChanged()
+        runtime.windowMotion.screensChanged()
         // A vanished display's workspace must not stay "visible" on it: selection would then
         // target it and be refused. Retiring creates no fallback workspace.
         retireDisconnectedViewports()
@@ -55,16 +56,15 @@ final class MonitorConfigurationObserver {
     }
 
     private func scheduleSettledRefresh() {
-        screenChangeGeneration += 1
-        let generation = screenChangeGeneration
+        let generation = screenChangeCounter.advance()
         Task { @MainActor in
             if let delay = self.settleDelayOverrideForTests {
                 await delay()
             } else {
                 try? await Task.sleep(nanoseconds: 750_000_000)
             }
-            guard generation == screenChangeGeneration else { return }
-            WindowMotion.shared.screensSettled()
+            guard generation == screenChangeCounter.current else { return }
+            runtime.windowMotion.screensSettled()
             if TrayMenuModel.shared.isEnabled {
                 runtime.displays.displayHookPending = true
             } else {

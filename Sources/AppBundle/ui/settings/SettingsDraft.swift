@@ -1,3 +1,4 @@
+import Common
 import SwiftUI
 
 /// Keep user drafts across page changes and reloads without replacing view identity.
@@ -13,10 +14,10 @@ final class SettingsDraftStore {
 
     /// Saved values come from the config, which views cannot observe: reading this makes a
     /// view that shows one redraw when the config is saved.
-    private var savedValuesGeneration: UInt64 = 0
+    private var savedValuesCounter = GenerationCounter()
 
     func value<Value>(for id: String, fallback: @MainActor () -> Value) -> Value {
-        _ = savedValuesGeneration
+        _ = savedValuesCounter.current
         return entries[id]?.value as? Value ?? fallback()
     }
 
@@ -30,7 +31,7 @@ final class SettingsDraftStore {
         }
     }
 
-    func refreshSavedValues() { savedValuesGeneration &+= 1 }
+    func refreshSavedValues() { savedValuesCounter.advance() }
 }
 
 @propertyWrapper

@@ -67,28 +67,29 @@ extension TilingContainer {
     /// `dwindleChildFrames`, Tiles/Master from `tileChildFrames` (physical or virtual rects).
     /// Tab groups have no split frames — every child gets the full rect — and Master can ask
     /// for the same treatment (`fullRectForMasterAndTabGroup`) for conversions that walk into
-    /// containers by their whole area. Callers needing both physical and virtual tile frames
-    /// (the AX layout walk) use `tileChildFrames` directly.
+    /// containers by their whole area. `virtualFrame` carries the tile virtual rect (the
+    /// frame itself for Dwindle/tab groups) so the AX layout walk consumes the same dispatch
+    /// while still recomputing each container's frames between awaits.
     @MainActor
     func splitChildFrames(in rect: Rect, gaps: ResolvedGaps, physical: Bool = true,
                           asLayout: Layout? = nil,
                           fullRectForMasterAndTabGroup: Bool = false,
                           weightAt: ((TreeNode) -> CGFloat)? = nil,
                           dwindleRatioAt: ((Int) -> CGFloat)? = nil,
-                          enforceMinimums: Bool = true) -> [(node: TreeNode, frame: Rect, weight: CGFloat?)] {
-        func tileFrames() -> [(node: TreeNode, frame: Rect, weight: CGFloat?)] {
+                          enforceMinimums: Bool = true) -> [(node: TreeNode, frame: Rect, virtualFrame: Rect, weight: CGFloat?)] {
+        func tileFrames() -> [(node: TreeNode, frame: Rect, virtualFrame: Rect, weight: CGFloat?)] {
             zip(children, tileChildFrames(in: rect, gaps: gaps, weightAt: weightAt)).map { child, frame in
-                (node: child, frame: physical ? frame.physical : frame.virtual, weight: frame.weight)
+                (node: child, frame: physical ? frame.physical : frame.virtual, virtualFrame: frame.virtual, weight: frame.weight)
             }
         }
-        func rectEach() -> [(node: TreeNode, frame: Rect, weight: CGFloat?)] {
-            children.map { (node: $0, frame: rect, weight: nil) }
+        func rectEach() -> [(node: TreeNode, frame: Rect, virtualFrame: Rect, weight: CGFloat?)] {
+            children.map { (node: $0, frame: rect, virtualFrame: rect, weight: nil) }
         }
         switch asLayout ?? layout {
         case .dwindle:
             return zip(children, dwindleChildFrames(in: rect, gaps: gaps, ratioAt: dwindleRatioAt,
                                                     enforceMinimums: enforceMinimums)).map {
-                (node: $0.0, frame: $0.1, weight: nil)
+                (node: $0.0, frame: $0.1, virtualFrame: $0.1, weight: nil)
             }
         case .tiles:
             return tileFrames()

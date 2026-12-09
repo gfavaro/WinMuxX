@@ -19,7 +19,6 @@ struct WindowMotionFrame {
 
 @MainActor
 final class WindowMotion: NSObject {
-    static let shared = WindowMotion()
     private struct Playback {
         let session = UUID()
         weak var window: MacWindow?

@@ -7,7 +7,7 @@ final class NoticePanel {
     static let shared = NoticePanel()
     private let panel = NSPanelHud()
     private var dismissal: Task<Void, Never>?
-    private var generation: UInt64 = 0
+    private var generationCounter = GenerationCounter()
 
     private init() {
         panel.isOpaque = true
@@ -27,8 +27,7 @@ final class NoticePanel {
     func show(title: String, body: String, seconds: Double = 3) {
         lastNotice = (title, body)
         if isUnitTest { return }
-        generation &+= 1
-        let current = generation
+        let current = generationCounter.advance()
         dismissal?.cancel()
         let title = NSTextField(labelWithString: title)
         title.font = .boldSystemFont(ofSize: 13)
@@ -49,7 +48,7 @@ final class NoticePanel {
         panel.orderFrontRegardless()
         dismissal = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(seconds))
-            guard let self, self.generation == current else { return }
+            guard let self, self.generationCounter.current == current else { return }
             self.panel.orderOut(nil)
         }
     }

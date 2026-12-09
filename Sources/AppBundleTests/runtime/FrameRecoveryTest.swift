@@ -52,7 +52,7 @@ final class FrameRecoveryTest: XCTestCase {
         try await $refreshSessionEvent.withValue(.ax("test")) { try await workspace.layoutWorkspace() }
         let tile = try XCTUnwrap(window.lastAppliedLayoutPhysicalRect)
         let away = CGPoint(x: tile.topLeftX + 300, y: tile.topLeftY)
-        let recovery = FrameRecovery.shared
+        let recovery = runtime.frameRecovery
         defer { recovery.reset(); recovery.frame = windowServerFrame }
         recovery.frame = { _ in CGRect(origin: away, size: tile.size) }
         window.setAxFrame(away, nil) // Its app moves it.

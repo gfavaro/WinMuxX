@@ -40,11 +40,11 @@ open class Window: TreeNode, Hashable {
     @MainActor private(set) var lastKnownActualRect: Rect? = nil
     @MainActor private(set) var lastKnownNativeFullscreen: Bool? = nil
     @MainActor private(set) var lastKnownNativeMinimized: Bool? = nil
-    @MainActor private var lastKnownNativeStateGeneration: UInt64 = 0
+    @MainActor private var lastKnownNativeStateCounter = GenerationCounter()
 
     @MainActor
     func invalidateLastKnownNativeState() {
-        lastKnownNativeStateGeneration += 1
+        lastKnownNativeStateCounter.advance()
         lastKnownActualRect = nil
         lastKnownNativeFullscreen = nil
         lastKnownNativeMinimized = nil
@@ -52,25 +52,25 @@ open class Window: TreeNode, Hashable {
 
     /// Capture before starting an async AX observation and pass to the matching record method.
     @MainActor
-    func nativeStateObservationToken() -> UInt64 { lastKnownNativeStateGeneration }
+    func nativeStateObservationToken() -> Generation { lastKnownNativeStateCounter.current }
 
     @MainActor
-    func recordObservedActualRect(_ rect: Rect?, token: UInt64) {
-        if lastKnownNativeStateGeneration == token {
+    func recordObservedActualRect(_ rect: Rect?, token: Generation) {
+        if lastKnownNativeStateCounter.current == token {
             lastKnownActualRect = rect
-            runtime.events.record(.nativeFrameObserved, source: .nativeState, generation: token, windowID: windowId, observedFrame: rect)
+            runtime.events.record(.nativeFrameObserved, source: .nativeState, generation: token.raw, windowID: windowId, observedFrame: rect)
         } else {
-            runtime.events.record(.staleObservation, source: .nativeState, generation: token, windowID: windowId)
+            runtime.events.record(.staleObservation, source: .nativeState, generation: token.raw, windowID: windowId)
         }
     }
 
     @MainActor
-    func recordObservedNativeState(fullscreen: Bool, minimized: Bool, token: UInt64) {
-        if lastKnownNativeStateGeneration == token {
+    func recordObservedNativeState(fullscreen: Bool, minimized: Bool, token: Generation) {
+        if lastKnownNativeStateCounter.current == token {
             lastKnownNativeFullscreen = fullscreen
             lastKnownNativeMinimized = minimized
         } else {
-            runtime.events.record(.staleObservation, source: .nativeState, generation: token, windowID: windowId)
+            runtime.events.record(.staleObservation, source: .nativeState, generation: token.raw, windowID: windowId)
         }
     }
 
@@ -79,9 +79,9 @@ open class Window: TreeNode, Hashable {
     /// observation so a slow fetch can't clobber the deliberately written value.
     @MainActor
     func recordAuthoritativeActualRect(_ rect: Rect?) {
-        lastKnownNativeStateGeneration += 1
+        lastKnownNativeStateCounter.advance()
         lastKnownActualRect = rect
-        runtime.events.record(.nativeFrameWritten, source: .model, generation: lastKnownNativeStateGeneration, windowID: windowId, intendedFrame: rect)
+        runtime.events.record(.nativeFrameWritten, source: .model, generation: lastKnownNativeStateCounter.current.raw, windowID: windowId, intendedFrame: rect)
     }
 
     @MainActor

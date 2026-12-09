@@ -44,7 +44,7 @@ private let sideFilteredCallback: CGEventTapCallBack = { _, type, event, _ in
     private var source: CFRunLoopSource?
     private var consumedKeys = Set<Int64>()
     private var recoveryTask: Task<Void, Never>?
-    private var recoveryGeneration: UInt64 = 0
+    private var recoveryCounter = GenerationCounter()
 
     private func isRequiredByActiveMode() -> Bool {
         guard let mode = activeMode.flatMap({ config.modes[$0] }) else { return false }
@@ -52,27 +52,26 @@ private let sideFilteredCallback: CGEventTapCallBack = { _, type, event, _ in
     }
 
     func stopRecovery() {
-        recoveryGeneration &+= 1
+        recoveryCounter.advance()
         recoveryTask?.cancel()
         recoveryTask = nil
     }
 
     private func scheduleRecovery() {
         guard recoveryTask == nil else { return }
-        recoveryGeneration &+= 1
-        let generation = recoveryGeneration
+        let generation = recoveryCounter.advance()
         recoveryTask = Task { @MainActor [weak self] in
             guard let self else { return }
             let result = await runHotkeyRecovery(
                 delays: [.milliseconds(500), .milliseconds(1_000), .milliseconds(2_000), .milliseconds(4_000)],
                 shouldContinue: { [weak self] in
                     guard let self else { return false }
-                    return self.recoveryGeneration == generation && self.isRequiredByActiveMode()
+                    return self.recoveryCounter.current == generation && self.isRequiredByActiveMode()
                 },
                 wait: { try await Task.sleep(for: $0) },
                 attempt: { [weak self] in self?.install(scheduleOnFailure: false) == true }
             )
-            guard self.recoveryGeneration == generation else { return }
+            guard self.recoveryCounter.current == generation else { return }
             self.recoveryTask = nil
             if result == .exhausted { TrayMenuModel.shared.shortcutHealth = .unavailable }
         }

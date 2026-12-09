@@ -683,7 +683,7 @@ final class MonitorWorkspaceNavigationTest: XCTestCase {
             observer.settleDelayOverrideForTests = nil
             setScheduledRefreshOverrideForTests(nil)
             TrayMenuModel.shared.isEnabled = savedEnabled
-            WindowMotion.shared.screensSettled()
+            runtime.windowMotion.screensSettled()
         }
         TrayMenuModel.shared.isEnabled = true
         observer.settleDelayOverrideForTests = { await withCheckedContinuation { deadlines.waiting.append($0) } }

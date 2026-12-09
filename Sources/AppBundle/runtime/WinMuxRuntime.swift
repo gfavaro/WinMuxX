@@ -15,6 +15,8 @@ final class WinMuxRuntime {
     let recovery = WorkspaceRecoveryState()
     let refresh = RefreshCoordinator()
     let events = RuntimeEventRecorder()
+    let frameRecovery = FrameRecovery()
+    let windowMotion = WindowMotion()
     var windowServer = WindowServerQueries.live
     let workMetrics = RuntimeWorkMetrics.shared
 

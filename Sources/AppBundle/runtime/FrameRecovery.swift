@@ -5,7 +5,6 @@ import AppKit
 /// fight be counted: putting it back at once kept the events coming forever.
 @MainActor
 final class FrameRecovery {
-    static let shared = FrameRecovery()
     private var budgets: [UInt32: FrameRecoveryBudget] = [:]
     private var pending: [UInt32: Task<Void, Never>] = [:]
     private let settleDelay: Duration = .milliseconds(150)
@@ -37,7 +36,7 @@ final class FrameRecovery {
             return putBack()
         }
         // An animation ends on the tile by itself.
-        guard !WindowMotion.shared.isAnimating(id) else { return }
+        guard !runtime.windowMotion.isAnimating(id) else { return }
         guard let frame = frame(id) else { return putBack() }
         if budgets[id, default: FrameRecoveryBudget()].shouldReapply(tile: tile, resting: windowRestsOnTile(frame, tile: tile)) { putBack() }
     }
@@ -82,7 +81,7 @@ struct FrameRecoveryBudget {
 /// this, any other refresh's layout pass put it back and the fight went on.
 @MainActor
 func frameRecoveryLeavesAlone(_ window: Window, tile: Rect) -> Bool {
-    FrameRecovery.shared.leavesAlone(window.windowId, tile: tile)
+    runtime.frameRecovery.leavesAlone(window.windowId, tile: tile)
 }
 
 /// Whether a window sits on its tile. Apps that cannot shrink to it stay larger, and

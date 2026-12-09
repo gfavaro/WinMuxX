@@ -21,12 +21,12 @@ final class MacWindow: Window {
 
     @MainActor private(set) var learnedMinimum = LearnedWindowMinimum()
     @MainActor private var minimumObservation: Task<Void, Never>?
-    @MainActor private var frameRequestGeneration: UInt64 = 0
+    @MainActor private var frameRequestCounter = GenerationCounter()
     @MainActor private var minimumRequest: (point: CGPoint?, size: CGSize?)?
 
     @MainActor
     func resetLearnedMinimum() {
-        frameRequestGeneration &+= 1
+        frameRequestCounter.advance()
         minimumObservation?.cancel()
         minimumObservation = nil
         minimumRequest = nil
@@ -184,7 +184,7 @@ final class MacWindow: Window {
                 rememberWindowClosedByRunningApp(self, pid: macApp.pid)
             }
         }
-        WindowMotion.shared.forget(windowId)
+        runtime.windowMotion.forget(windowId)
         WindowBorderController.shared.remove(windowId: windowId)
         // macOS reuses window IDs; a later window must not inherit this one's corner radius.
         if MacWindow.allWindowsMap.removeValue(forKey: windowId) == nil {
@@ -400,7 +400,7 @@ final class MacWindow: Window {
             case .floatingWindow:
                 try await restoreToSavedWorkspacePosition()
             case .tiling:
-                WindowMotion.shared.snapOnNextLayout(windowId)
+                runtime.windowMotion.snapOnNextLayout(windowId)
             case .macosNativeFullscreenWindow, .macosNativeHiddenAppWindow, .macosNativeMinimizedWindow,
                  .macosPopupWindow, .rootTilingContainer, .shimContainerRelation: break
         }
@@ -478,7 +478,7 @@ final class MacWindow: Window {
             setScrollingGestureFrame(CGRect(origin: topLeft, size: size))
             return
         }
-        WindowMotion.shared.cancel(windowId)
+        runtime.windowMotion.cancel(windowId)
         guard !WindowRecoveryController.shared.suppressAutomaticFrameWrites else { return }
         WindowRecoveryController.shared.recordBeforeMutation(self, originalRect: lastKnownActualRect)
         macApp.setAxFrame(windowId, topLeft, size)
@@ -486,11 +486,11 @@ final class MacWindow: Window {
         // continually cancel the confirmation already waiting for that same request.
         if let previous = minimumRequest, previous.point == topLeft, previous.size == size { return }
         minimumRequest = (topLeft, size)
-        frameRequestGeneration &+= 1
+        frameRequestCounter.advance()
         minimumObservation?.cancel()
         guard let topLeft, let size, parent is TilingContainer, !isFullscreen, !isConcealedByScrolling,
               TrayMenuModel.shared.isEnabled, lastKnownActualRect?.size != size else { return }
-        let generation = frameRequestGeneration
+        let generation = frameRequestCounter.current
         minimumObservation = Task { @MainActor [weak self] in
             do {
                 try await Task.sleep(nanoseconds: 150_000_000)
@@ -498,7 +498,7 @@ final class MacWindow: Window {
                 let fullscreen = try await self.isMacosFullscreen
                 let minimized = try await self.isMacosMinimized
                 guard shouldLearnWindowMinimum(nativeFullscreen: fullscreen, nativeMinimized: minimized,
-                                               animating: WindowMotion.shared.isAnimating(self.windowId)),
+                                               animating: runtime.windowMotion.isAnimating(self.windowId)),
                       let first = try await self.macApp.getAxRectForLayoutConfirmation(self.windowId) else { return }
                 try await Task.sleep(nanoseconds: 150_000_000)
                 guard self.canObserveMinimum(generation),
@@ -513,10 +513,10 @@ final class MacWindow: Window {
                 let confirmedMinimized = try await self.isMacosMinimized
                 guard self.canObserveMinimum(generation),
                       shouldLearnWindowMinimum(nativeFullscreen: confirmedFullscreen, nativeMinimized: confirmedMinimized,
-                                               animating: WindowMotion.shared.isAnimating(self.windowId)) else { return }
+                                               animating: runtime.windowMotion.isAnimating(self.windowId)) else { return }
                 self.learnedMinimum.observe(requested: size, first: first.size, confirmed: confirmed.size)
                 if !isUnitTest { PersistedAppMinimums.shared.remember(self.learnedMinimum.size, for: self.macApp.rawAppBundleId) }
-                WindowMotion.shared.noteLanded(self.windowId,
+                runtime.windowMotion.noteLanded(self.windowId,
                     asked: CGRect(origin: topLeft, size: size),
                     got: CGRect(origin: confirmed.topLeftCorner, size: confirmed.size))
             } catch {
@@ -526,19 +526,19 @@ final class MacWindow: Window {
     }
 
     @MainActor
-    private func canObserveMinimum(_ generation: UInt64) -> Bool {
-        !Task.isCancelled && frameRequestGeneration == generation &&
+    private func canObserveMinimum(_ generation: Generation) -> Bool {
+        !Task.isCancelled && frameRequestCounter.current == generation &&
             MacWindow.allWindowsMap[windowId] === self && parent is TilingContainer &&
             !isFullscreen && !isConcealedByScrolling && nodeWorkspace?.scrollingState.gestureMotionActive != true &&
-            !WindowMotion.shared.isAnimating(windowId) && TrayMenuModel.shared.isEnabled &&
-            !WindowMotion.shared.screensChanging &&
+            !runtime.windowMotion.isAnimating(windowId) && TrayMenuModel.shared.isEnabled &&
+            !runtime.windowMotion.screensChanging &&
             !WindowRecoveryController.shared.isRecovering &&
             !WindowRecoveryController.shared.suppressAutomaticFrameWrites
     }
 
     @MainActor
     func suspendMinimumObservationForMotion() {
-        frameRequestGeneration &+= 1
+        frameRequestCounter.advance()
         minimumObservation?.cancel()
         minimumObservation = nil
         minimumRequest = nil
@@ -547,8 +547,8 @@ final class MacWindow: Window {
     @MainActor
     @discardableResult
     func setAxFrameBlocking(_ topLeft: CGPoint?, _ size: CGSize?, positionFirst: Bool = false) async throws -> Bool {
-        WindowMotion.shared.cancel(windowId)
-        frameRequestGeneration &+= 1
+        runtime.windowMotion.cancel(windowId)
+        frameRequestCounter.advance()
         minimumObservation?.cancel()
         minimumRequest = nil
         WindowRecoveryController.shared.recordBeforeMutation(self, originalRect: lastKnownActualRect)

@@ -5,7 +5,7 @@ func resizedObs(_: AXObserver, ax: AXUIElement, notif: CFString, _: UnsafeMutabl
     let notif = notif as String
     let windowId = ax.containingWindowId()
     Task { @MainActor in
-        if let windowId, WindowMotion.shared.isAnimating(windowId), NSEvent.pressedMouseButtons & 1 == 0 {
+        if let windowId, runtime.windowMotion.isAnimating(windowId), NSEvent.pressedMouseButtons & 1 == 0 {
             Window.get(byId: windowId)?.invalidateLastKnownNativeState()
             return
         }
@@ -33,7 +33,7 @@ func resizedObs(_: AXObserver, ax: AXUIElement, notif: CFString, _: UnsafeMutabl
             if window.nodeWorkspace?.arrangement == .scrolling, isLeftMouseButtonDown {
                 lastScrollingMouseResize = "window \(windowId) resized with the mouse down but not taken as a drag (not the focused window?)"
             }
-            FrameRecovery.shared.windowChanged(window) { scheduleRefreshSession(.ax(notif)) }
+            runtime.frameRecovery.windowChanged(window) { scheduleRefreshSession(.ax(notif)) }
             return
         }
         guard window.parent is TilingContainer else {

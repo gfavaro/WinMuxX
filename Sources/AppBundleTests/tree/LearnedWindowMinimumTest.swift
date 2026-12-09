@@ -138,10 +138,10 @@ final class LearnedWindowMinimumTest: XCTestCase {
 
     @MainActor
     func testWindowMotionReportsDisplayChangesUntilTheySettle() {
-        XCTAssertFalse(WindowMotion.shared.screensChanging)
-        WindowMotion.shared.screensChanged()
-        XCTAssertTrue(WindowMotion.shared.screensChanging)
-        WindowMotion.shared.screensSettled()
-        XCTAssertFalse(WindowMotion.shared.screensChanging)
+        XCTAssertFalse(runtime.windowMotion.screensChanging)
+        runtime.windowMotion.screensChanged()
+        XCTAssertTrue(runtime.windowMotion.screensChanging)
+        runtime.windowMotion.screensSettled()
+        XCTAssertFalse(runtime.windowMotion.screensChanging)
     }
 }

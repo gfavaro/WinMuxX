@@ -1,3 +1,5 @@
+import Common
+
 @MainActor
 func normalizeLayoutReason() async throws {
     for workspace in Workspace.all {
@@ -29,7 +31,7 @@ private func validateStillPopups() async throws {
 
 @MainActor
 private func _normalizeLayoutReason(workspace: Workspace, windows: [Window]) async throws {
-    typealias Observation = (token: UInt64, full: Bool, mini: Bool)
+    typealias Observation = (token: Generation, full: Bool, mini: Bool)
     var states = [Observation?](repeating: nil, count: windows.count)
     try await withThrowingTaskGroup(of: (Int, Observation?).self) { group in
         for (index, window) in windows.enumerated() {

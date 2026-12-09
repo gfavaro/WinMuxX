@@ -30,7 +30,7 @@ struct EnableCommand: Command {
         if !newState {
             MacApp.cancelPendingFocus()
             runtime.displays.displayChangeTask?.cancel()
-            WindowMotion.shared.cancelAll()
+            runtime.windowMotion.cancelAll()
             MacApp.registrationRetries.cancelAll()
             WindowDetectionOperations.shared.cancelAll()
             WorkspaceGestureCoordinator.shared.reset()
