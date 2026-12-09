@@ -85,6 +85,10 @@ struct WorkspaceSidebarSearchField: NSViewRepresentable {
                 case #selector(NSResponder.moveDown(_:)): return .moveDown
                 case #selector(NSResponder.insertNewline(_:)): return .commit
                 case #selector(NSResponder.cancelOperation(_:)): return .cancel
+                case #selector(NSResponder.moveToBeginningOfDocument(_:)): return .home
+                case #selector(NSResponder.moveToEndOfDocument(_:)): return .end
+                case #selector(NSResponder.pageUp(_:)): return .pageUp
+                case #selector(NSResponder.pageDown(_:)): return .pageDown
                 default: return nil
             }
         }

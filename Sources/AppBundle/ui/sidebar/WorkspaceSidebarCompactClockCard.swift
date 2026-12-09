@@ -18,18 +18,11 @@ struct WorkspaceSidebarCompactClockCard: View {
                 shape
                     .fill(sidebarColors.foreground.opacity(0.06))
 
-                VStack(alignment: .center, spacing: 4) {
-                    Text(components.hour)
-                        .foregroundStyle(sidebarColors.text(opacity: 0.90))
-
-                    Text(components.minute)
-                        .foregroundStyle(sidebarColors.text(opacity: 0.90))
-
-                    if showsSeconds {
-                        Text(components.second)
-                            .foregroundStyle(sidebarColors.text(opacity: 0.66))
-                    }
-                }
+                Text(showsSeconds ? "\(components.hour):\(components.minute):\(components.second)"
+                                   : "\(components.hour):\(components.minute)")
+                    .foregroundStyle(sidebarColors.text(opacity: 0.90))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                 .font(.system(size: 19, weight: .bold, design: .rounded))
                 .monospacedDigit()
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)

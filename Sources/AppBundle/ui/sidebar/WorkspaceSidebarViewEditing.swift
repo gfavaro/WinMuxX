@@ -29,10 +29,19 @@ extension WorkspaceSidebarView {
         guard let projectId = renamingProjectId else { return }
         let displayName = renamingProjectText.trimmingCharacters(in: .whitespacesAndNewlines)
         debugLog(.sidebarRename, "finishProjectRename project=\(projectId.rawValue) cancelled=\(cancelled) raw=\(renamingProjectText) trimmed=\(displayName)")
+        guard !cancelled else {
+            renamingProjectId = nil
+            renamingProjectText = ""
+            currentPanel()?.endInlineTextEditing()
+            return
+        }
+        guard !displayName.isEmpty else {
+            NoticePanel.shared.show(title: "Name can't be empty", body: "Type a name, or press Escape to cancel.", seconds: 2.5)
+            return
+        }
         renamingProjectId = nil
         renamingProjectText = ""
         currentPanel()?.endInlineTextEditing()
-        guard !cancelled, !displayName.isEmpty else { return }
         actions.send(.renameProject(projectId, displayName: displayName))
     }
 
@@ -49,10 +58,19 @@ extension WorkspaceSidebarView {
         guard let workspaceName = renamingWorkspaceName else { return }
         let displayName = renamingWorkspaceText.trimmingCharacters(in: .whitespacesAndNewlines)
         debugLog(.sidebarRename, "finishWorkspaceRename workspace=\(workspaceName) cancelled=\(cancelled) raw=\(renamingWorkspaceText) trimmed=\(displayName) targetScope=\(snapshot.targetMonitorScopeId)")
+        guard !cancelled else {
+            renamingWorkspaceName = nil
+            renamingWorkspaceText = ""
+            currentPanel()?.endInlineTextEditing()
+            return
+        }
+        guard !displayName.isEmpty else {
+            NoticePanel.shared.show(title: "Name can't be empty", body: "Type a name, or press Escape to cancel.", seconds: 2.5)
+            return
+        }
         renamingWorkspaceName = nil
         renamingWorkspaceText = ""
         currentPanel()?.endInlineTextEditing()
-        guard !cancelled, !displayName.isEmpty else { return }
         actions.send(.renameWorkspace(workspaceName, displayName: displayName))
     }
 
@@ -149,6 +167,14 @@ extension WorkspaceSidebarView {
                 moveSearchSelection(delta: -1)
             case .moveDown:
                 moveSearchSelection(delta: 1)
+            case .home:
+                selectedSearchTarget = currentSearchSelections().first
+            case .end:
+                selectedSearchTarget = currentSearchSelections().last
+            case .pageUp:
+                moveSearchSelection(delta: -10)
+            case .pageDown:
+                moveSearchSelection(delta: 10)
             case .ignored:
                 break
         }

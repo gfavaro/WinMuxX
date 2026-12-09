@@ -196,7 +196,7 @@ struct WorkspaceSidebarProjectRenameField: View {
     @MainActor
     private func startInlineTextEditing(on panel: WorkspaceSidebarPanel) {
         WorkspaceSidebarPanel.activeInlineTextEditingPanel?.endInlineTextEditing()
-        panel.beginInlineTextEditing(onCancel: onCancel)
+        panel.beginInlineTextEditing(commitsOnOutsidePointer: true, onCancel: onCancel)
     }
 
 }
@@ -240,7 +240,7 @@ struct WorkspaceSidebarWorkspaceRenameField: View {
     @MainActor
     private func startInlineTextEditing(on panel: WorkspaceSidebarPanel) {
         WorkspaceSidebarPanel.activeInlineTextEditingPanel?.endInlineTextEditing()
-        panel.beginInlineTextEditing(onCancel: onCancel)
+        panel.beginInlineTextEditing(commitsOnOutsidePointer: true, onCancel: onCancel)
     }
 
 }

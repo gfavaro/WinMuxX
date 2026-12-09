@@ -370,6 +370,13 @@ extension WorkspaceSidebarView {
                         projectContextColor: browsedProjectId != nil && projectId != snapshot.activeProjectId ? projectColor(projectId) : nil
                     )
                 }
+                if showsCreateWorkspace && !workspaceSidebarShowsCreateWorkspace(selectedScopeId: snapshot.selectedMonitorScopeId) {
+                    Text("Showing this display only \u{2014} switch scope above to add workspaces.")
+                        .font(.caption)
+                        .foregroundStyle(sidebarColors.text(opacity: 0.55))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 4)
+                }
                 if showsCreateWorkspace && workspaceSidebarShowsCreateWorkspace(selectedScopeId: snapshot.selectedMonitorScopeId) {
                     let createMonitorScopeId = workspaceSidebarWorkspaceCreateScope(
                         selectedScopeId: snapshot.selectedMonitorScopeId,

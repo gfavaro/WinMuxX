@@ -372,7 +372,8 @@ extension WorkspaceSidebarWorkspaceSection {
         if workspace.isGeneratedName, let initial = workspace.displayName.first {
             return String(initial).uppercased()
         }
-        return workspace.displayName.first.map { String($0).uppercased() } ?? "W"
+        let letters = workspace.displayName.filter { $0.isLetter || $0.isNumber }
+        return letters.isEmpty ? "W" : String(letters.prefix(2)).uppercased()
     }
 
     var generatedWorkspaceBadgeText: String {
@@ -506,6 +507,13 @@ extension WorkspaceSidebarWorkspaceSection {
                 }
             }
             .padding(.leading, workspaceSidebarWindowRowsLeadingIndent)
+        } else if showsWindowRows {
+            Text("No windows")
+                .font(.system(size: 11))
+                .foregroundStyle(sidebarColors.text(opacity: 0.45))
+                .padding(.leading, workspaceSidebarWindowRowsLeadingIndent + 8)
+                .padding(.vertical, 2)
+                .accessibilityLabel("No windows")
         }
     }
 
@@ -729,6 +737,12 @@ extension WorkspaceSidebarWorkspaceSection {
             )
         }
         .opacity(activeSidebarDragSourceWindowId == window.windowId ? 0.5 : 1)
+        .overlay {
+            if selectedSearchTarget == .window(window.windowId) {
+                RoundedRectangle(cornerRadius: workspaceSidebarRowCornerRadius)
+                    .strokeBorder(Color.accentColor, lineWidth: 2)
+            }
+        }
         .animation(reduceMotion ? nil : .spring(response: 0.2, dampingFraction: 0.78), value: activeSidebarDragSourceWindowId == window.windowId)
     }
 }

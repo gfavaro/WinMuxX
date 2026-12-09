@@ -30,6 +30,7 @@ final class WorkspaceSidebarPanel: NSPanelHud {
     var inlineTextEditingCancelsOnPointerExit = true
     var inlineTextEditingCancel: (@MainActor () -> Void)?
     var inlineTextEditingKeyDown: (@MainActor (WorkspaceSidebarInlineTextKey) -> Void)?
+    var inlineTextEditingCommitsOnOutsidePointer = false
     var inlineTextEditingEventMonitors: [Any] = []
     var inlineTextEditingKeyEventTap: CFMachPort?
     var inlineTextEditingKeyEventTapRunLoopSource: CFRunLoopSource?

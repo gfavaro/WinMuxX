@@ -42,6 +42,7 @@ struct SettingsGapSlider: View {
             .accessibilityLabel(title).accessibilityValue("\(value) points")
             .accessibilityHint(help).accessibilityIdentifier(id)
             SettingsDescription(help)
+            SettingsDescription("Preview shows unsaved values until the save succeeds.")
         }
         .modifier(SettingsFieldFeedback(id: id, title: title))
         .onAppear { maximum = max(range.upperBound, value) }
@@ -61,7 +62,7 @@ struct SettingsGapSlider: View {
     private func commit() {
         debounce?.cancel()
         guard value != savedValue else { return }
-        value = max(0, value)
+        value = min(max(value, range.lowerBound), range.upperBound)
         maximum = max(maximum, value)
         guard value != savedValue, lastSubmitted != value || model.failedSettingIDs.contains(id) else { return }
         lastSubmitted = value

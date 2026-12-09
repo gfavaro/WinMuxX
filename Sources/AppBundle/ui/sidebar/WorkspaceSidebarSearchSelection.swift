@@ -32,5 +32,8 @@ func workspaceSidebarSelectionAfterMoving(_ selected: WorkspaceSidebarSearchSele
     guard let selected, let index = selections.firstIndex(of: selected) else {
         return delta < 0 ? selections.last : selections.first
     }
+    if abs(delta) == 1 {
+        return selections[(index + delta + selections.count) % selections.count]
+    }
     return selections[max(0, min(selections.count - 1, index + delta))]
 }

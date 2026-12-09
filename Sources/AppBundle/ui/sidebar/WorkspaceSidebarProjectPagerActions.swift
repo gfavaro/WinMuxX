@@ -17,6 +17,7 @@ extension WorkspaceSidebarProjectPager {
             }
             .frame(width: sectionWidth, height: compactProjectControlsHeight, alignment: .center)
             .clipped()
+            .mask(compactProjectFadeMask)
             .onAppear {
                 scrollCompactProjectTrackToCurrent(proxy)
             }
@@ -72,6 +73,21 @@ extension WorkspaceSidebarProjectPager {
                 scrollProjectTrackToCurrent(proxy)
             }
         }
+    }
+
+    private var compactProjectFadeMask: some View {
+        // The compact track caps visible dots; fade the overflow ends like the expanded track.
+        let showsFade = projects.count > 5
+        return LinearGradient(
+            stops: [
+                .init(color: showsFade ? .clear : .black, location: 0),
+                .init(color: .black, location: showsFade ? 0.12 : 0),
+                .init(color: .black, location: showsFade ? 0.88 : 1),
+                .init(color: showsFade ? .clear : .black, location: 1),
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
     }
 
     private var projectTrackFadeMask: some View {

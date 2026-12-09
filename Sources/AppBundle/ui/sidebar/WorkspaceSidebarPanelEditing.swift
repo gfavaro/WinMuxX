@@ -10,6 +10,10 @@ enum WorkspaceSidebarInlineTextKey: Equatable {
     case deleteToBeginningOfLine
     case moveUp
     case moveDown
+    case home
+    case end
+    case pageUp
+    case pageDown
     case commit
     case cancel
     case ignored
@@ -73,6 +77,10 @@ func workspaceSidebarInlineTextKey(
         case 117: return .deleteForward
         case 126: return .moveUp
         case 125: return .moveDown
+        case 115: return .home
+        case 119: return .end
+        case 116: return .pageUp
+        case 121: return .pageDown
         default: break
     }
     guard modifiers.intersection([.command, .option, .control]).isEmpty,
@@ -95,6 +103,7 @@ extension WorkspaceSidebarPanel {
         locksExpansion: Bool = true,
         cancelsOnPointerExit: Bool = true,
         activatesWindow: Bool = true,
+        commitsOnOutsidePointer: Bool = false,
         onCancel: (@MainActor () -> Void)? = nil,
         onKeyDown: (@MainActor (WorkspaceSidebarInlineTextKey) -> Void)? = nil
     ) {
@@ -106,6 +115,7 @@ extension WorkspaceSidebarPanel {
         WorkspaceSidebarPanel.activeInlineTextEditingPanel = self
         inlineTextEditingCancel = onCancel
         inlineTextEditingKeyDown = onKeyDown
+        inlineTextEditingCommitsOnOutsidePointer = commitsOnOutsidePointer
         inlineTextEditingStartedAt = .now
         inlineTextEditingPointerEnteredVisibleRegion = isMouseInsideVisibleRegion()
         prepareForInlineTextEditing(activatesWindow: activatesWindow)
@@ -128,6 +138,7 @@ extension WorkspaceSidebarPanel {
         }
         inlineTextEditingCancel = nil
         inlineTextEditingKeyDown = nil
+        inlineTextEditingCommitsOnOutsidePointer = false
         inlineTextEditingPointerEnteredVisibleRegion = false
         removeInlineTextEditingEventMonitors()
         removeInlineTextEditingKeyEventTap()
@@ -149,6 +160,16 @@ extension WorkspaceSidebarPanel {
         makeKey()
         NSApp.activate(ignoringOtherApps: true)
         debugLog(.sidebarRename, "prepareForInlineTextEditing after visible=\(isVisible) isKey=\(isKeyWindow) ignoresMouse=\(ignoresMouseEvents) firstResponder=\(String(describing: firstResponder)) activeApp=\(NSApp.isActive)")
+    }
+
+    /// Outside-click ends rename sessions by committing (Finder convention);
+    /// search sessions cancel as before.
+    func outsidePointerEndInlineTextEditing() {
+        if inlineTextEditingCommitsOnOutsidePointer {
+            inlineTextEditingKeyDown?(.commit)
+        } else {
+            cancelInlineTextEditing()
+        }
     }
 
     func cancelInlineTextEditing() {
@@ -192,14 +213,14 @@ extension WorkspaceSidebarPanel {
             if !self.isEventInsideVisibleRegion(event),
                self.shouldCancelInlineTextEditingForOutsidePointer(isMouseDown: true)
             {
-                Task { @MainActor in self.cancelInlineTextEditing() }
+                Task { @MainActor in self.outsidePointerEndInlineTextEditing() }
             }
             return event
         }
         let localMouseMove = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]) { [weak self] event in
             guard let self else { return event }
             if self.shouldCancelInlineTextEditingForOutsidePointer(isMouseDown: false) {
-                Task { @MainActor in self.cancelInlineTextEditing() }
+                Task { @MainActor in self.outsidePointerEndInlineTextEditing() }
             }
             return event
         }
@@ -209,7 +230,7 @@ extension WorkspaceSidebarPanel {
                 if !self.isScreenPointInsideVisibleRegion(event.locationInWindow),
                    self.shouldCancelInlineTextEditingForOutsidePointer(isMouseDown: true)
                 {
-                    self.cancelInlineTextEditing()
+                    self.outsidePointerEndInlineTextEditing()
                 }
             }
         }
@@ -217,7 +238,7 @@ extension WorkspaceSidebarPanel {
             Task { @MainActor in
                 guard let self else { return }
                 if self.shouldCancelInlineTextEditingForOutsidePointer(isMouseDown: false) {
-                    self.cancelInlineTextEditing()
+                    self.outsidePointerEndInlineTextEditing()
                 }
             }
         }

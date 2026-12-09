@@ -132,11 +132,13 @@ final class WorkspaceSidebarDragTest: XCTestCase {
         XCTAssertEqual(workspaceSidebarInitialNavigationSelection(workspaces: workspaces), .workspace("coding"))
     }
 
-    func testSidebarArrowNavigationClampsAndHandlesRemovedTargets() {
+    func testSidebarArrowNavigationWrapsAndHandlesRemovedTargets() {
         let targets: [WorkspaceSidebarSearchSelection] = [.workspace("coding"), .window(101), .workspace("empty")]
-        XCTAssertEqual(workspaceSidebarSelectionAfterMoving(.workspace("coding"), selections: targets, delta: -1), .workspace("coding"))
+        XCTAssertEqual(workspaceSidebarSelectionAfterMoving(.workspace("coding"), selections: targets, delta: -1), .workspace("empty"))
         XCTAssertEqual(workspaceSidebarSelectionAfterMoving(.workspace("coding"), selections: targets, delta: 1), .window(101))
-        XCTAssertEqual(workspaceSidebarSelectionAfterMoving(.workspace("empty"), selections: targets, delta: 1), .workspace("empty"))
+        XCTAssertEqual(workspaceSidebarSelectionAfterMoving(.workspace("empty"), selections: targets, delta: 1), .workspace("coding"))
+        // Page-sized moves still clamp instead of wrapping.
+        XCTAssertEqual(workspaceSidebarSelectionAfterMoving(.workspace("coding"), selections: targets, delta: -10), .workspace("coding"))
         XCTAssertEqual(workspaceSidebarSelectionAfterMoving(.window(999), selections: targets, delta: -1), .workspace("empty"))
         XCTAssertNil(workspaceSidebarSelectionAfterMoving(.window(101), selections: [], delta: 1))
     }
