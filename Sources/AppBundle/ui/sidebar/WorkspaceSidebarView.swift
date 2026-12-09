@@ -21,7 +21,6 @@ struct WorkspaceSidebarView: View {
     @State var projectSwipeDidCrossBreakPoint = false
     @State var projectPagerWidth: CGFloat = 0
     @State var browseMode: WorkspaceSidebarBrowseMode = .activeProject
-    @State var activeInUseOverrideWorkspaceName: String? = nil
     @State var isProjectMenuOpen = false
     @State var isSidebarCollapsing = false
     @State var isSidebarExpanding = false
@@ -44,26 +43,6 @@ struct WorkspaceSidebarView: View {
     }
 
     var sidebarAlignment: Alignment { snapshot.configuration.position == .left ? .leading : .trailing }
-
-    var overrideConfirmationState: WorkspaceSidebarOverrideConfirmationState {
-        workspaceSidebarOverrideConfirmationState(
-            snapshot: snapshot, browseMode: browseMode, query: searchText,
-            requestedWorkspaceName: activeInUseOverrideWorkspaceName
-        )
-    }
-
-    private func synchronizeOverrideConfirmation(_ state: WorkspaceSidebarOverrideConfirmationState) {
-        if activeInUseOverrideWorkspaceName != state.workspaceName {
-            activeInUseOverrideWorkspaceName = state.workspaceName
-        }
-        guard let panel = WorkspaceSidebarPanel.panel(for: snapshot.targetMonitorScopeId) else { return }
-        panel.overrideConfirmationLocksCollapse = state.locksCollapse
-        if state.locksCollapse {
-            panel.cancelExpansionWork()
-        } else {
-            panel.scheduleHoverRecheckSoon()
-        }
-    }
 
     var body: some View {
         let collapsedWidth = snapshot.configuration.collapsedWidth
@@ -112,33 +91,15 @@ struct WorkspaceSidebarView: View {
             )
             browseMode = .activeProject
             showsPinnedActiveWorkspaceForBrowsedProject = true
-            activeInUseOverrideWorkspaceName = nil
             finishProjectRename(cancelled: true)
             finishSidebarSearch(clearText: true)
             resetProjectSwipeWithoutAnimation()
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { notification in
-            guard let panel = notification.object as? WorkspaceSidebarPanel,
-                  panel.monitorScopeId == snapshot.targetMonitorScopeId else { return }
-            activeInUseOverrideWorkspaceName = nil
-        }
-        .onChange(of: selectedSearchTarget) { _, target in
-            if let name = activeInUseOverrideWorkspaceName, target != .workspace(name) {
-                activeInUseOverrideWorkspaceName = nil
-            }
-        }
         .onChange(of: searchText) {
             selectFirstSearchTarget()
         }
-        .onChange(of: overrideConfirmationState) { _, state in
-            synchronizeOverrideConfirmation(state)
-        }
         .onAppear {
-            synchronizeOverrideConfirmation(overrideConfirmationState)
             showSidebarEdgeHintIfNeeded()
-        }
-        .onDisappear {
-            WorkspaceSidebarPanel.panel(for: snapshot.targetMonitorScopeId)?.overrideConfirmationLocksCollapse = false
         }
         .onChange(of: browseMode) { _, mode in
             guard snapshot.visibleWidth > collapsedWidth + 0.5,
@@ -514,7 +475,6 @@ extension WorkspaceSidebarView {
             },
             selectedSearchTarget: isSearchEditing ? selectedSearchTarget : nil,
             isSearchFiltering: !searchText.isEmpty,
-            activeInUseOverrideWorkspaceName: $activeInUseOverrideWorkspaceName,
             actions: actions,
             hoveredWorkspaceName: snapshot.hoveredWorkspaceName,
         )

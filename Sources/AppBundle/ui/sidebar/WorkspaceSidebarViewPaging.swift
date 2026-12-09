@@ -246,7 +246,6 @@ extension WorkspaceSidebarView {
     func resetTransientSidebarState() {
         browseMode = .activeProject
         showsPinnedActiveWorkspaceForBrowsedProject = true
-        activeInUseOverrideWorkspaceName = nil
         isProjectMenuOpen = false
         isSidebarCollapsing = false
         isSidebarExpanding = false

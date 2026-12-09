@@ -31,7 +31,6 @@ let workspaceSidebarPagerHeight: CGFloat = 32
 let workspaceSidebarWorkspaceSectionHeaderHeight: CGFloat = 32
 let workspaceSidebarWorkspaceRowHeight: CGFloat = 24
 let workspaceSidebarWorkspaceSectionHeightExpanded: CGFloat = 32
-let workspaceSidebarInUseOverrideEmptySectionMinHeight: CGFloat = 76
 let workspaceSidebarProjectDotFrameHeight: CGFloat = 32
 let workspaceSidebarHoverAnimation: Animation = MotionToken.hover
 let workspaceSidebarReducedMotionHoverAnimation: Animation? = nil

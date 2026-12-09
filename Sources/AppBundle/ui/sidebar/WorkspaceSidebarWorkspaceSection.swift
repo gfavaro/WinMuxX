@@ -27,7 +27,6 @@ struct WorkspaceSidebarWorkspaceSection: View {
     let onCancelRenameWorkspace: @MainActor () -> Void
     let selectedSearchTarget: WorkspaceSidebarSearchSelection?
     let isSearchFiltering: Bool
-    @Binding var activeInUseOverrideWorkspaceName: String?
     let actions: WorkspaceSidebarActions
 
     /// The workspace under the pointer. The panel sets it from the pointer position, so it does not
@@ -48,18 +47,11 @@ struct WorkspaceSidebarWorkspaceSection: View {
     var sectionWidth: CGFloat { workspaceSidebarSectionWidth(expansionProgress, layout: layout) }
     var isCompact: Bool { expansionProgress < workspaceSidebarRowsRevealProgress }
     var showsWindowRows: Bool { expansionProgress >= workspaceSidebarRowsRevealProgress }
-    var sectionMinHeight: CGFloat? {
-        if allowsWorkspaceActivation, isShowingInUseOverlay {
-            return isCompact ? 64 : workspaceSidebarInUseOverrideEmptySectionMinHeight
-        }
-        return nil
-    }
     var isDropTarget: Bool { dragPreview?.targetWorkspaceName == workspace.name }
     var activeSidebarDragSourceWindowId: UInt32? { dragPreview?.sourceWindowId }
-    var isShowingInUseOverlay: Bool { activeInUseOverrideWorkspaceName == workspace.name }
     var isSearchSelectedWorkspace: Bool { selectedSearchTarget == .workspace(workspace.name) }
     var isRenamingWorkspace: Bool { renamingWorkspaceName == workspace.name }
-    var inUseOverrideText: String {
+    var inUseOnOtherDisplayText: String {
         if let monitorName = workspace.monitorName, !monitorName.isEmpty {
             return "On \(monitorName). Bring here?"
         }
@@ -75,7 +67,6 @@ struct WorkspaceSidebarWorkspaceSection: View {
             .padding(.vertical, isCompact ? 3 : 4)
             .padding(.horizontal, isCompact ? compactMetrics.innerInset : workspaceSidebarSectionInnerHorizontalInset)
             .frame(width: sectionWidth, alignment: .leading)
-            .frame(minHeight: sectionMinHeight, alignment: .top)
             .frame(maxWidth: .infinity, alignment: .leading)
             .clipped()
             .opacity(compactFocusOpacity)
@@ -126,7 +117,7 @@ struct WorkspaceSidebarWorkspaceSection: View {
                 isTargeted: $isDropTargeted,
                 isSettling: $isDropSettling,
             ))
-            .help(isInUseOnOtherDisplay ? inUseOverrideText : workspaceTitle(workspace.displayName))
+            .help(isInUseOnOtherDisplay ? inUseOnOtherDisplayText : workspaceTitle(workspace.displayName))
             .zIndex(isDropTarget ? 1 : 0)
             .animation(reduceMotion ? nil : .spring(response: 0.2, dampingFraction: 0.82), value: dragPreview)
             .animation(reduceMotion ? nil : .spring(response: 0.2, dampingFraction: 0.82), value: expansionProgress)
@@ -137,24 +128,13 @@ struct WorkspaceSidebarWorkspaceSection: View {
             .background {
                 ZStack {
                     sectionBackground
-                    if !isCompact && allowsWorkspaceActivation && !isShowingInUseOverlay {
+                    if !isCompact && allowsWorkspaceActivation {
                         sectionActivationButton
                     }
                 }
             }
-            .overlay(alignment: .center) {
-                inUseOverrideOverlay
-                    .opacity(allowsWorkspaceActivation && isShowingInUseOverlay ? 1 : 0)
-                    .allowsHitTesting(allowsWorkspaceActivation && isShowingInUseOverlay)
-                    .zIndex(5)
-            }
             .onHover { hover in
                 actions.hoverWorkspace(workspace.name, hover)
-                // Track the whole section, including its confirmation overlay, so
-                // moving from the workspace button to Override does not cancel it.
-                if !hover, isShowingInUseOverlay {
-                    activeInUseOverrideWorkspaceName = nil
-                }
             }
             .overlay(alignment: reorderPreview?.placeAfter == true ? .bottom : .top) {
                 if reorderPreview?.targetWorkspaceName == workspace.name {
@@ -186,7 +166,6 @@ struct WorkspaceSidebarWorkspaceSection: View {
 extension WorkspaceSidebarWorkspaceSection {
     func handleSectionClick() {
         guard allowsWorkspaceActivation else { return }
-        activeInUseOverrideWorkspaceName = nil
         if shouldHandleWorkspaceSidebarActivation(
             isEditing: false,
             isSidebarDragInProgress: isWorkspaceSidebarDragInProgress()
@@ -332,15 +311,6 @@ extension WorkspaceSidebarWorkspaceSection {
 
     var compactFocusOpacity: Double {
         isCompact && !isOnFocusedMonitor ? 0.72 : 1
-    }
-
-    var inUseOverrideOverlay: some View { overrideConfirmation }
-
-    var overrideConfirmation: WorkspaceSidebarInUseOverrideOverlay {
-        WorkspaceSidebarInUseOverrideOverlay(text: inUseOverrideText, isCompact: isCompact, onOverride: {
-            activeInUseOverrideWorkspaceName = nil
-            actions.send(.overrideWorkspaceInUse(workspace.name))
-        }, onCancel: { activeInUseOverrideWorkspaceName = nil })
     }
 }
 extension WorkspaceSidebarWorkspaceSection {
@@ -579,7 +549,7 @@ extension WorkspaceSidebarWorkspaceSection {
     @ViewBuilder
     var headerSlot: some View {
         Group {
-            if !isCompact && !isRenamingWorkspace && !isShowingInUseOverlay {
+            if !isCompact && !isRenamingWorkspace {
                 headerButton
             } else {
                 header
@@ -618,7 +588,6 @@ extension WorkspaceSidebarWorkspaceSection {
         Button {
             guard allowsWorkspaceActivation else { return }
             guard shouldHandleWorkspaceSidebarActivation(isEditing: false, isSidebarDragInProgress: isWorkspaceSidebarDragInProgress()) else { return }
-            activeInUseOverrideWorkspaceName = nil
             actions.send(.selectWindow(group.representativeWindowId))
         } label: {
             WorkspaceSidebarWindowRow(
@@ -678,7 +647,6 @@ extension WorkspaceSidebarWorkspaceSection {
         Button {
             guard allowsWorkspaceActivation else { return }
             guard shouldHandleWorkspaceSidebarActivation(isEditing: false, isSidebarDragInProgress: isWorkspaceSidebarDragInProgress()) else { return }
-            activeInUseOverrideWorkspaceName = nil
             actions.send(.selectWindow(window.windowId))
         } label: {
             WorkspaceSidebarWindowRow(
