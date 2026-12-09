@@ -24,6 +24,7 @@ struct EnableCommand: Command {
             return !args.failIfNoop
         }
         if !newState {
+            disconnectAllSubscribers()
             Scratchpad.shared.release()
             persistFrozenWorldForRestartIfPossible()
         }

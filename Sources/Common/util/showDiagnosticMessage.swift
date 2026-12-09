@@ -5,7 +5,9 @@ func showDiagnosticMessage(filenameIfConsoleApp: String, title: String, message:
     if isCli {
         print(titleAndMessage)
     } else {
-        let cachesDir = URL(filePath: "/tmp/\(winMuxAppId)-\(unixUserName)/")
+        // Per-user $TMPDIR (0700), not shared /tmp: crash dumps carry command
+        // args and stack traces that other local users should not read or plant.
+        let cachesDir = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("\(winMuxAppId)-\(unixUserName)")
         Result { try FileManager.default.createDirectory(at: cachesDir, withIntermediateDirectories: true) }.getOrDie()
         let file = cachesDir.appending(component: filenameIfConsoleApp)
         Result { try (titleAndMessage + "\n").write(to: file, atomically: true, encoding: .utf8) }.getOrDie()

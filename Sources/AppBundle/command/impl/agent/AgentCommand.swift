@@ -16,6 +16,9 @@ struct AgentCommand: Command {
                     return io.err("Failed to encode agent snapshot")
                 }
                 if let path = args.path {
+                    if agentWritePathIsProtected(path) {
+                        return io.err("Refusing to write agent snapshot to a protected path: \(path)")
+                    }
                     try json.write(to: URL(filePath: path), atomically: true, encoding: .utf8)
                     return true
                 }
@@ -49,6 +52,25 @@ struct AgentCommand: Command {
                 return io.out(agentSkillText)
         }
     }
+}
+
+/// A socket caller may name any `--path`; refuse to clobber WinMuxX's own
+/// config/state files or system locations. The atomic write already replaces
+/// a symlink itself rather than following it.
+@MainActor
+private func agentWritePathIsProtected(_ path: String) -> Bool {
+    let standardized = URL(filePath: path).standardizedFileURL.path
+    if standardized == configUrl.path { return true }
+    if ["/System/", "/usr/", "/etc/", "/bin/", "/sbin/", "/Library/"].contains(where: { standardized.hasPrefix($0) }) {
+        return true
+    }
+    if let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+        .appendingPathComponent(winMuxAppSupportDirectoryName).path,
+       standardized == support || standardized.hasPrefix(support + "/")
+    {
+        return true
+    }
+    return false
 }
 
 private func describeAgentJsonError(_ error: Error) -> String {

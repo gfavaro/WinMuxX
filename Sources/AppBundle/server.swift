@@ -1,15 +1,41 @@
 import AppKit
 import Common
 import Network
+import os
+
+private let activeConnectionCount = OSAllocatedUnfairLock(initialState: 0)
 
 func startUnixSocketServer() {
-    try? FileManager.default.removeItem(atPath: socketPath)
+    if FileManager.default.fileExists(atPath: socketPath) {
+        let owner = (try? FileManager.default.attributesOfItem(atPath: socketPath))?[.ownerAccountName] as? String
+        guard owner == unixUserName else {
+            NSLog("WinMuxX: refusing to replace socket owned by another user at %@", socketPath)
+            return
+        }
+        try? FileManager.default.removeItem(atPath: socketPath)
+    }
     let params = NWParameters.tcp
     params.requiredLocalEndpoint = .unix(path: socketPath)
-    let listener = Result { try NWListener(using: params) }.getOrDie()
+    let listener: NWListener
+    do {
+        listener = try NWListener(using: params)
+    } catch {
+        NSLog("WinMuxX: cannot bind socket %@: %@", socketPath, error.localizedDescription)
+        return
+    }
+    listener.stateUpdateHandler = { state in
+        if case .ready = state {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: socketPath)
+        }
+    }
     listener.newConnectionHandler = { connection in
+        let active = activeConnectionCount.withLock { count in count += 1; return count }
+        guard active <= 64 else { connection.cancel(); return }
         Task {
-            defer { connection.cancel() }
+            defer {
+                activeConnectionCount.withLock { $0 -= 1 }
+                connection.cancel()
+            }
             connection.start(queue: .global())
             await newConnection(connection)
         }
@@ -19,7 +45,7 @@ func startUnixSocketServer() {
 
 func toggleReleaseServerIfDebug(_ state: EnableCmdArgs.State) async {
     if !isDebug { return }
-    let socketFile = "/tmp/\(stableWinMuxAppId)-\(unixUserName).sock"
+    let socketFile = socketPath
     let connection = NWConnection(to: NWEndpoint.unix(path: socketFile), using: .tcp)
     defer { connection.cancel() }
     if await connection.startBlocking().error != nil { // Can't connect, WinMuxX.app is not running
@@ -68,22 +94,24 @@ private func newConnection(_ connection: NWConnection) async { // todo add exit 
                 )
                 continue
         }
-        // Handle subscribe before parseCommand (subscribe doesn't have a Command impl)
-        if request.args.first == "subscribe" {
-            switch parseSubscribeCmdArgs(request.args.slice(1...).orDie()) {
-                case .cmd(let subscribeArgs): await handleSubscribeAndWaitTillError(connection, subscribeArgs)
-                case .help(let help): await answerToClient(exitCode: 0, stdout: help)
-                case .failure(let err): await answerToClient(exitCode: 1, stderr: err)
-            }
-            continue
-        }
-        let (command, help, err) = parseCommand(request.args).unwrap()
+        // Subscribe has no Command impl, but it is still gated like every other
+        // request: a disabled server streams nothing.
+        let isSubscribe = request.args.first == "subscribe"
+        let (command, help, err) = isSubscribe ? (nil, nil, nil) : parseCommand(request.args).unwrap()
         guard let token: RunSessionGuard = await .isServerEnabled(orIsEnableCommand: command) else {
             await answerToClient(
                 exitCode: 1,
                 stderr: "\(winMuxAppName) server is disabled and doesn't accept commands. " +
                     "You can use 'winmuxx enable on' to enable the server",
             )
+            continue
+        }
+        if isSubscribe {
+            switch parseSubscribeCmdArgs(request.args.slice(1...).orDie()) {
+                case .cmd(let subscribeArgs): await handleSubscribeAndWaitTillError(connection, subscribeArgs)
+                case .help(let help): await answerToClient(exitCode: 0, stdout: help)
+                case .failure(let err): await answerToClient(exitCode: 1, stderr: err)
+            }
             continue
         }
         if let help {
@@ -109,6 +137,7 @@ private func newConnection(_ connection: NWConnection) async { // todo add exit 
                     let env = CmdEnv.init(
                         windowId: request.windowId.flatMap { $0 },
                         workspaceName: request.workspace.flatMap { $0 },
+                        isSocketOriginated: true,
                     )
                     let cmdResult = try await command.run(env, CmdStdin(request.stdin))
                     return ServerAnswer(

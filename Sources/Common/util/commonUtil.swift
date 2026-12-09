@@ -2,7 +2,13 @@ import AppKit
 import Darwin
 import Foundation
 
-public let socketPath = "/tmp/\(winMuxAppId)-\(unixUserName).sock"
+public let socketPath: String = {
+    let fileName = "\(winMuxAppId)-\(unixUserName).sock"
+    // Per-user $TMPDIR is 0700 and invisible to sandboxed apps (each gets its
+    // own), unlike shared /tmp. Unix socket paths cap around 104 bytes.
+    let candidate = (NSTemporaryDirectory() as NSString).appendingPathComponent(fileName)
+    return candidate.utf8.count <= 100 ? candidate : "/tmp/\(fileName)"
+}()
 public let unixUserName = NSUserName()
 public let mainModeId = "main"
 

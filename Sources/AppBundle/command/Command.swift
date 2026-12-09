@@ -102,6 +102,9 @@ extension [Command] {
     func runCmdSeq(_ env: CmdEnv, _ io: sending CmdIo) async throws -> Bool {
         var isSucc = true
         for command in self {
+            if env.isSocketOriginated, command is ExecAndForgetCommand {
+                return io.err("exec-and-forget is prohibited for socket-originated commands")
+            }
             try WindowDetectionOperations.current?.check()
             let undoState = LayoutUndoHistory.shared.before(command)
             let commandSucc = try await command.run(env, io)

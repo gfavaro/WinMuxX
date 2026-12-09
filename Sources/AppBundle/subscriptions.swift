@@ -55,6 +55,7 @@ func broadcastEvent(_ event: ServerEvent) {
 @MainActor @discardableResult
 func registerSubscriber(id: UniqueToken = UniqueToken(), events: Set<ServerEventType>,
                         writer: SubscriberEventWriter, sendInitial: Bool) -> UniqueToken {
+    guard subscribers.count < 16 else { writer.close(); return id }
     subscribers[id] = Subscriber(events: events, writer: writer)
     if sendInitial {
         let f = focus
@@ -94,6 +95,13 @@ func registerSubscriber(id: UniqueToken = UniqueToken(), events: Set<ServerEvent
 
 @MainActor func unregisterSubscriber(_ id: UniqueToken) {
     subscribers.removeValue(forKey: id)?.writer.close()
+}
+
+/// Disabling the server stops all streaming immediately.
+@MainActor func disconnectAllSubscribers() {
+    let all = subscribers
+    subscribers.removeAll()
+    for subscriber in all.values { subscriber.writer.close() }
 }
 
 @MainActor var hasPendingInitialStateSubscribers: Bool {

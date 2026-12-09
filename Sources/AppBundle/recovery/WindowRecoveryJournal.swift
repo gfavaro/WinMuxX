@@ -49,12 +49,13 @@ final class WindowRecoveryJournal {
     private let write: (Data, URL) throws -> Void
 
     init(url: URL, owner: RecoveryJournalOwner,
-         write: @escaping (Data, URL) throws -> Void = { assertTestWriteIsTemporary($1); try $0.write(to: $1, options: .atomic) },
+         write: @escaping (Data, URL) throws -> Void = { assertTestWriteIsTemporary($1); try writePrivateData($0, to: $1) },
          isOwnerAlive: (RecoveryJournalOwner) -> Bool) {
         self.url = url
         self.owner = owner
         self.write = write
         guard FileManager.default.fileExists(atPath: url.path) else { return }
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
         do {
             let file = try JSONDecoder().decode(RecoveryJournalFile.self, from: Data(contentsOf: url))
             guard file.version == 1 else {

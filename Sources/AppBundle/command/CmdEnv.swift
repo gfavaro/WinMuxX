@@ -4,6 +4,8 @@ struct CmdEnv: ConvenienceCopyable {
     var extraEnvironment: [String: String] = [:]
     var windowId: UInt32?
     var workspaceName: String?
+    /// Set only for server-socket requests: gates nested exec (see runCmdSeq).
+    var isSocketOriginated: Bool = false
 
     static let defaultEnv: CmdEnv = .init()
     func withFocus(_ focus: LiveFocus) -> CmdEnv {
