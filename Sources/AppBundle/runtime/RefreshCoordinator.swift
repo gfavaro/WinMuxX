@@ -23,15 +23,31 @@ final class RefreshCoordinator {
     var activeRefreshTask: Task<(), any Error>? { active?.task }
     var activeScheduledRefreshEvent: RefreshSessionEvent? { active?.event }
     /// Advances whenever a session starts or is taken over, so a superseded session's completion
-    /// knows it no longer owns what comes next.
-    var activeScheduledRefreshGeneration: UInt64 = 0
+    /// knows it no longer owns what comes next. The `UInt64` accessors below are the raw-value
+    /// facade for event records and tests; scheduling decisions use `Generation` tokens.
+    private(set) var scheduledSessionGeneration = GenerationCounter()
+    private(set) var activationCounter = GenerationCounter()
+    /// Advances whenever the focused workspace changes, by any path, so an activation is never
+    /// attributed to a workspace the user left and returned to while AX was slow.
+    private(set) var selectionCounter = GenerationCounter()
+    var currentScheduledGeneration: Generation { scheduledSessionGeneration.current }
+    var currentActivationGeneration: Generation { activationCounter.current }
+    var currentSelectionGeneration: Generation { selectionCounter.current }
+    var activeScheduledRefreshGeneration: UInt64 {
+        get { scheduledSessionGeneration.current.raw }
+        set { scheduledSessionGeneration = GenerationCounter(startingAt: Generation(raw: newValue)) }
+    }
+    var activationGeneration: UInt64 {
+        get { activationCounter.current.raw }
+        set { activationCounter = GenerationCounter(startingAt: Generation(raw: newValue)) }
+    }
+    var workspaceSelectionGeneration: UInt64 {
+        get { selectionCounter.current.raw }
+        set { selectionCounter = GenerationCounter(startingAt: Generation(raw: newValue)) }
+    }
     var scheduledRefreshOverrideForTests: (@MainActor @Sendable (RefreshSessionEvent, Bool) async throws -> Void)? = nil
     var refreshOverrideForTests: (@MainActor @Sendable () async throws -> Void)? = nil
     var normalizeLayoutReasonOverrideForTests: (@MainActor @Sendable () async throws -> Void)? = nil
-    var activationGeneration: UInt64 = 0
-    /// Advances whenever the focused workspace changes, by any path, so an activation is never
-    /// attributed to a workspace the user left and returned to while AX was slow.
-    var workspaceSelectionGeneration: UInt64 = 0
     var pendingActivation: RefreshActivationContext?
     /// An app activated before WinMux knew any window of it, as when it launches. Focus is not
     /// taken back from it until a window of it is focused or another app is activated.
@@ -42,7 +58,7 @@ final class RefreshCoordinator {
     enum Admission {
         case dropped
         case coalesced
-        case start(RefreshSessionEvent, optimisticallyPreLayoutWorkspaces: Bool, generation: UInt64)
+        case start(RefreshSessionEvent, optimisticallyPreLayoutWorkspaces: Bool, generation: Generation)
     }
 
     /// Decides what a newly scheduled event does. A running session is never cancelled for it:
@@ -59,15 +75,14 @@ final class RefreshCoordinator {
         // A light session may cancel the active task while leaving a heavier request pending.
         let request = pendingRefreshRequest!
         pendingRefreshRequest = nil
-        activeScheduledRefreshGeneration += 1
         return .start(request.event, optimisticallyPreLayoutWorkspaces: request.optimisticallyPreLayoutWorkspaces,
-                      generation: activeScheduledRefreshGeneration)
+                      generation: scheduledSessionGeneration.advance())
     }
 
     /// A scheduled session ended. If nobody took over meanwhile (a light session, test setup), it
     /// hands back the follow-up owed; otherwise the new owner is responsible for the next refresh.
-    func finishScheduled(generation: UInt64) -> RefreshRequest? {
-        guard activeScheduledRefreshGeneration == generation else { return nil }
+    func finishScheduled(generation: Generation) -> RefreshRequest? {
+        guard scheduledSessionGeneration.isCurrent(generation) else { return nil }
         active = nil
         defer { pendingRefreshRequest = nil }
         return pendingRefreshRequest
@@ -75,18 +90,18 @@ final class RefreshCoordinator {
 
     /// A light session takes priority: work a native event already requested is kept as owed,
     /// and the running session is stopped so its completion can't start a follow-up mid-session.
-    func beginLight() -> UInt64 {
+    func beginLight() -> Generation {
         if let event = activeScheduledRefreshEvent {
             queueFollowUp(event, optimisticallyPreLayoutWorkspaces: false)
         }
         stopActive()
-        return activeScheduledRefreshGeneration
+        return scheduledSessionGeneration.current
     }
 
     /// A light session ended, even by error or cancellation: the owed work still has to run,
     /// unless a newer session owns the next refresh.
-    func owedAfterLight(generation: UInt64) -> RefreshRequest? {
-        guard activeScheduledRefreshGeneration == generation, activeRefreshTask == nil else { return nil }
+    func owedAfterLight(generation: Generation) -> RefreshRequest? {
+        guard scheduledSessionGeneration.isCurrent(generation), activeRefreshTask == nil else { return nil }
         return pendingRefreshRequest
     }
 
@@ -131,7 +146,7 @@ final class RefreshCoordinator {
     /// Cancels the running session and takes ownership away from it: its completion no longer
     /// drains the follow-up.
     func stopActive() {
-        activeScheduledRefreshGeneration &+= 1
+        scheduledSessionGeneration.advance()
         active?.task.cancel()
         active = nil
     }

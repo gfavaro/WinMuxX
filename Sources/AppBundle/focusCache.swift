@@ -94,7 +94,7 @@ func bringActivatedWindowHereVerdict(_ window: Window, activation: RefreshActiva
     guard let activation else { return "noActivation" }
     guard activation.pid == window.app.pid else { return "otherAppActivated" }
     guard activation.workspaceName == focus.workspace.name,
-          activation.selectionGeneration == runtime.refresh.workspaceSelectionGeneration
+          activation.selectionGeneration == runtime.refresh.currentSelectionGeneration
     else { return "activatedFromOtherWorkspace" }
     guard window.isFloating else { return "notFloating" }
     guard let source = window.nodeWorkspace, source !== focus.workspace else { return "alreadyHere" }

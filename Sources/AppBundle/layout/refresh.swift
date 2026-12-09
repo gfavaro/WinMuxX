@@ -35,14 +35,14 @@ private var normalizeLayoutReasonOverrideForTests: (@MainActor @Sendable () asyn
 
 /// Activation survives event coalescing and cancelled sessions until focus is reconciled.
 struct RefreshActivationContext: Equatable, Sendable {
-    let generation: UInt64
+    let generation: Generation
     let workspaceName: String
     let pid: Int32
-    var selectionGeneration: UInt64 = 0
+    var selectionGeneration: Generation = .initial
 
     func shouldRaise(currentWorkspace: String, nativeWindowId: UInt32?, logicalWindowId: UInt32?,
                      frontmostPid: Int32?, targetPid: Int32?,
-                     currentSelectionGeneration: UInt64) -> Bool {
+                     currentSelectionGeneration: Generation) -> Bool {
         // A later explicit workspace selection must win over an older Cmd-Tab raise.
         selectionGeneration == currentSelectionGeneration &&
             workspaceName != currentWorkspace && nativeWindowId != nil && nativeWindowId == logicalWindowId &&
@@ -64,8 +64,8 @@ private var pendingActivation: RefreshActivationContext? {
 @MainActor
 func recordRefreshActivation(workspaceName: String, pid: Int32) {
     activationGeneration += 1
-    pendingActivation = RefreshActivationContext(generation: activationGeneration, workspaceName: workspaceName, pid: pid,
-                                                 selectionGeneration: runtime.refresh.workspaceSelectionGeneration)
+    pendingActivation = RefreshActivationContext(generation: Generation(raw: activationGeneration), workspaceName: workspaceName, pid: pid,
+                                                 selectionGeneration: runtime.refresh.currentSelectionGeneration)
     if runtime.events.isRecording {
         runtime.events.record(.activationRecorded, source: .refresh, generation: activationGeneration,
                               workspaceID: Workspace.existing(byName: workspaceName)?.id, reason: "pid:\(pid)")
@@ -122,7 +122,7 @@ func scheduleRefreshSession(
         recordRefreshActivation(workspaceName: focus.workspace.name, pid: pid)
     }
     let request: RefreshRequest
-    let generation: UInt64
+    let generation: Generation
     switch runtime.refresh.admit(event, optimisticallyPreLayoutWorkspaces: optimisticallyPreLayoutWorkspaces) {
         case .dropped:
             debugLog(.focus, "scheduleRefreshSession dropped event=\(event) active=\(activeScheduledRefreshEvent?.description ?? "nil") pending=\(runtime.refresh.pendingRefreshRequest?.event.description ?? "nil")")
@@ -160,14 +160,14 @@ func scheduleRefreshSession(
                 try await runRefreshSessionBlocking(request.event, optimisticallyPreLayoutWorkspaces: request.optimisticallyPreLayoutWorkspaces)
             }
             recordDuration(failed: false)
-            runtime.events.record(.refreshCompleted, source: .refresh, generation: generation)
+            runtime.events.record(.refreshCompleted, source: .refresh, generation: generation.raw)
         } catch is CancellationError {
-            runtime.events.record(.cancelled, source: .refresh, generation: generation)
+            runtime.events.record(.cancelled, source: .refresh, generation: generation.raw)
             return
         } catch {
             recordDuration(failed: true)
             // Record a fixed code, never localized error text, in the opt-in trace.
-            runtime.events.record(.refreshFailed, source: .refresh, generation: generation,
+            runtime.events.record(.refreshFailed, source: .refresh, generation: generation.raw,
                                   reason: "scheduled-refresh")
             recordSessionFailure(error, request.event)
             throw error
@@ -328,7 +328,7 @@ private func performRefreshSession(
                                    nativeWindowId: nativeFocused?.windowId, logicalWindowId: logicalFocused?.windowId,
                                    frontmostPid: NSWorkspace.shared.frontmostApplication?.processIdentifier,
                                    targetPid: window.macApp.pid,
-                                   currentSelectionGeneration: runtime.refresh.workspaceSelectionGeneration
+                                   currentSelectionGeneration: runtime.refresh.currentSelectionGeneration
                                ) == true {
                                 window.macApp.nativeFocus(window.windowId, forceRaise: true)
                             }

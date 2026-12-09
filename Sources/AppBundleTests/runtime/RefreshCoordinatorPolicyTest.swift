@@ -14,7 +14,7 @@ final class RefreshCoordinatorPolicyTest: XCTestCase {
         coordinator.active = ActiveRefresh(task: Task {}, event: event)
     }
 
-    private func started(_ admission: RefreshCoordinator.Admission) -> (event: String, generation: UInt64)? {
+    private func started(_ admission: RefreshCoordinator.Admission) -> (event: String, generation: Generation)? {
         guard case .start(let event, _, let generation) = admission else { return nil }
         return (event.description, generation)
     }
@@ -23,7 +23,7 @@ final class RefreshCoordinatorPolicyTest: XCTestCase {
         let coordinator = RefreshCoordinator()
         let first = started(coordinator.admit(created, optimisticallyPreLayoutWorkspaces: false))
         XCTAssertEqual(first?.event, created.description)
-        XCTAssertEqual(first?.generation, 1)
+        XCTAssertEqual(first?.generation, Generation(raw: 1))
         XCTAssertNil(coordinator.pendingRefreshRequest)
     }
 

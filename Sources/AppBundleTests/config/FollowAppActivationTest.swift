@@ -60,22 +60,22 @@ final class FollowAppActivationTest: XCTestCase {
         XCTAssertFalse(hidden.isVisible)
         let selection = runtime.refresh.workspaceSelectionGeneration
         let fromHere = RefreshActivationContext(generation: 1, workspaceName: here.name, pid: floating.app.pid,
-                                                selectionGeneration: selection)
+                                                selectionGeneration: Generation(raw: selection))
 
         XCTAssertTrue(shouldBringActivatedWindowHere(floating, activation: fromHere))
         XCTAssertFalse(shouldBringActivatedWindowHere(floating,
             activation: RefreshActivationContext(generation: 1, workspaceName: here.name, pid: floating.app.pid,
-                                                 selectionGeneration: selection &- 1)),
+                                                 selectionGeneration: Generation(raw: selection &- 1))),
             "The user left and returned since the activation; it is not from this visit")
         XCTAssertFalse(shouldBringActivatedWindowHere(tiled, activation: fromHere), "Tiled windows keep their layout")
         XCTAssertFalse(shouldBringActivatedWindowHere(floating, activation: nil), "No activation, as when focus lags a workspace switch")
         XCTAssertFalse(shouldBringActivatedWindowHere(floating,
             activation: RefreshActivationContext(generation: 1, workspaceName: hidden.name, pid: floating.app.pid,
-                                                 selectionGeneration: selection)),
+                                                 selectionGeneration: Generation(raw: selection))),
             "Activated from another workspace than the current one")
         XCTAssertFalse(shouldBringActivatedWindowHere(floating,
             activation: RefreshActivationContext(generation: 1, workspaceName: here.name, pid: floating.app.pid + 1,
-                                                 selectionGeneration: selection)),
+                                                 selectionGeneration: Generation(raw: selection))),
             "Another app was activated")
         config.followAppActivation.excludeApps = [floating.app.rawAppBundleId ?? ""]
         XCTAssertFalse(shouldBringActivatedWindowHere(floating, activation: fromHere), "Excluded apps are left alone")

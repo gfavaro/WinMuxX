@@ -113,6 +113,14 @@ Done, each verified by focused tests then the full gate:
   tile/tab-group aggregation in `layoutRecursive.swift`; the root-Dwindle
   delegation and the no-rectangle fallback are preserved exactly.
 
+- `Generation`/`GenerationCounter` (Common) are the shared generation-token
+  types. `RefreshCoordinator`'s three counters migrated first: scheduling
+  decisions (`Admission.start`, `finishScheduled`, `beginLight`,
+  `owedAfterLight`) and `RefreshActivationContext` carry `Generation` tokens,
+  compared via `isCurrent`; the `UInt64` accessors remain as the raw-value
+  facade for event records and tests. Other owners' `UInt64` counters
+  (palette, windows, reveal/…) migrate opportunistically onto the same types.
+
 Assessed and deferred with reasons (each is its own later slice, not done
 silently here):
 
@@ -122,9 +130,6 @@ silently here):
   frame maps), and the frame computation they share is now unified above.
   A single traversal would need the AX walk to tolerate precomputed frames
   across awaits — a behavior decision of its own.
-- A shared generation-token type: generation values cross into runtime
-  event records and tests as `UInt64`, so a distinct type is an API change
-  rippling through event recording; wrap counters only with that slice.
 - Singleton/`Task {}` convergence onto `WinMuxRuntime`, the
   abstract-by-`die` `Window` base, fatal-idiom convergence, search-field
   coordinator sharing (focus logic genuinely differs per surface), and
