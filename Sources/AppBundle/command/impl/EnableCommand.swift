@@ -25,7 +25,7 @@ struct EnableCommand: Command {
         }
         if !newState {
             disconnectAllSubscribers()
-            Scratchpad.shared.release()
+            runtime.scratchpad.release()
             persistFrozenWorldForRestartIfPossible()
         }
         TrayMenuModel.shared.isEnabled = newState

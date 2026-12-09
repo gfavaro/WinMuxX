@@ -99,7 +99,7 @@ private let sequenceChordTimeoutNs: UInt64 = 300_000_000 // 300ms
     hotkeyState.pendingTapBindings = [:]
     hotkeyState.pressedTapModifiers = []
     for binding in targetBindings.values where !config.modifierSides.restricts(binding.modifiers) && !hotkeyState.hotkeys.keys.contains(binding.descriptionWithKeyCode) {
-        hotkeyState.hotkeys[binding.descriptionWithKeyCode] = CarbonHotkeyRegistry.shared.makeHotKey(key: binding.keyCode, modifiers: binding.modifiers, keyDownHandler: { [weak owner] in
+        hotkeyState.hotkeys[binding.descriptionWithKeyCode] = runtime.carbonHotkeys.makeHotKey(key: binding.keyCode, modifiers: binding.modifiers, keyDownHandler: { [weak owner] in
             let generation = MainActor.assumeIsolated { owner?.hotkeys.modeSession.generation }
             Task { @MainActor in
                 guard let owner else { return }

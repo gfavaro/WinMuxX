@@ -228,11 +228,11 @@ final class NativeActionMenu: NSObject, NSMenuDelegate {
             let stashItem = addCommand("Stash Window", script: "scratchpad stash", to: submenu, requiresWindow: true)
             if !config.scratchpadEnabled { stashItem?.isEnabled = false }
             let toggleItem = addCommand("Toggle Scratchpad", script: "scratchpad toggle", to: submenu, requiresWindow: false)
-            if !config.scratchpadEnabled || Scratchpad.shared.isEmpty { toggleItem?.isEnabled = false }
+            if !config.scratchpadEnabled || runtime.scratchpad.isEmpty { toggleItem?.isEnabled = false }
             let returnItem = addCommand("Return to Home Workspace", script: "scratchpad return", to: submenu, requiresWindow: false)
-            if !config.scratchpadEnabled || Scratchpad.shared.isEmpty { returnItem?.isEnabled = false }
+            if !config.scratchpadEnabled || runtime.scratchpad.isEmpty { returnItem?.isEnabled = false }
             let tileItem = addCommand("Tile Here", script: "scratchpad tile-here", to: submenu, requiresWindow: false)
-            if !Scratchpad.shared.canTileHere(focus.workspace) { tileItem?.isEnabled = false }
+            if !runtime.scratchpad.canTileHere(focus.workspace) { tileItem?.isEnabled = false }
         }
         menu.addItem(.separator())
         let recoverableCount = WindowRecoveryController.shared.recoverableEntries.count

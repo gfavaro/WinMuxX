@@ -66,7 +66,7 @@ final class WindowHoverBar {
         if window.isFullscreen {
             return [HoverBarAction(title: "Unfocus", symbol: "arrow.down.right.and.arrow.up.left", command: "fullscreen off --window-id \(id)", shortcut: "fullscreen")]
         }
-        if Scratchpad.shared.presentedWorkspace(for: window) != nil {
+        if runtime.scratchpad.presentedWorkspace(for: window) != nil {
             return [HoverBarAction(title: "Tile Here", symbol: "rectangle.split.2x1",
                                    command: "scratchpad stash --window-id \(id)", shortcut: "scratchpad tile-here")]
         }
@@ -98,7 +98,7 @@ final class WindowHoverBar {
     }
 
     private static func stashAction(for window: Window) -> HoverBarAction? {
-        guard Scratchpad.shared.canStash(window) else { return nil }
+        guard runtime.scratchpad.canStash(window) else { return nil }
         return HoverBarAction(title: "Stash", symbol: "archivebox",
                               command: "scratchpad stash --window-id \(window.windowId)", shortcut: "scratchpad stash")
     }

@@ -6,17 +6,17 @@ struct WindowPresentation {
     init(_ window: Window) { self.window = window }
 
     var workspace: Workspace? {
-        if Scratchpad.shared.contains(window) {
-            return Scratchpad.shared.presentedWorkspace(for: window)
+        if runtime.scratchpad.contains(window) {
+            return runtime.scratchpad.presentedWorkspace(for: window)
         }
         return window.nodeWorkspace
     }
 
     var focusWorkspace: Workspace? {
-        Scratchpad.shared.contains(window) ? workspace : window.visualWorkspace
+        runtime.scratchpad.contains(window) ? workspace : window.visualWorkspace
     }
 
-    var followsWorkspaceLayout: Bool { !Scratchpad.shared.contains(window) }
+    var followsWorkspaceLayout: Bool { !runtime.scratchpad.contains(window) }
 
     var parksWithWorkspace: Bool {
         // Modal dialogs block their app: parking one hides the very dialog the

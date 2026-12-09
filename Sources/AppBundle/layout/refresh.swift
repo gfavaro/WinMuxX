@@ -686,7 +686,7 @@ func refreshObs(_: AXObserver, _ ax: AXUIElement, notif: CFString, _ context: Un
 @MainActor
 private func layoutWorkspaces() async throws {
     if WindowRecoveryController.shared.suppressAutomaticFrameWrites { return }
-    try await skippingUnansweredApp { try await Scratchpad.shared.reconcile() }
+    try await skippingUnansweredApp { try await runtime.scratchpad.reconcile() }
     let monitors = monitors
     var monitorToOptimalHideCorner: [CGPoint: OptimalHideCorner] = [:]
     for monitor in monitors {

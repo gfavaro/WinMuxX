@@ -264,9 +264,9 @@ final class SwitcherPalettePanel: NSPanelHud {
                         return
                     }
                 }
-                if let window = window as? MacWindow, Scratchpad.shared.contains(window) {
-                    let workspace = Scratchpad.shared.presentedWorkspace(for: window) ?? focus.workspace
-                    if try await !Scratchpad.shared.reveal(window, on: workspace) {
+                if let window = window as? MacWindow, runtime.scratchpad.contains(window) {
+                    let workspace = runtime.scratchpad.presentedWorkspace(for: window) ?? focus.workspace
+                    if try await !runtime.scratchpad.reveal(window, on: workspace) {
                         MessageModel.shared.message = Message(description: "Could not show scratchpad window",
                                                               body: "Try again from the Scratchpad menu.")
                     }
@@ -370,7 +370,7 @@ func makeSwitcherPaletteItem(
     let title = await getSessionWindowTitle(window) ?? appName
     let presentation = WindowPresentation(window)
     let isMinimized = window.parent is MacosMinimizedWindowsContainer
-    let isStashed = Scratchpad.shared.contains(window) && presentation.workspace == nil
+    let isStashed = runtime.scratchpad.contains(window) && presentation.workspace == nil
     let destination = presentation.focusWorkspace
     let destinationDisplay = destination.map(\.workspaceMonitor)
     let changesDisplay = destinationDisplay.map {

@@ -174,7 +174,7 @@ extension Workspace {
 
     @MainActor func toLiveFocus(excluding excludedWindow: Window?) -> LiveFocus {
         if let wd = mostRecentWorkspaceFocusableWindowRecursive(
-            excluding: excludedWindow, including: { !Scratchpad.shared.contains($0) }
+            excluding: excludedWindow, including: { !runtime.scratchpad.contains($0) }
         ) {
             LiveFocus(windowOrNil: wd, workspace: self)
         } else {

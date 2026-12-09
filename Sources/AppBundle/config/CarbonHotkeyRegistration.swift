@@ -64,9 +64,11 @@ private final class CarbonHotkeyEventHandler {
 @MainActor
 final class CarbonHotkeyRegistry {
     static let signature: FourCharCode = 0x574D7858 // "WMxX"
-    static let shared = CarbonHotkeyRegistry(backend: NativeCarbonHotkeyBackend(), installEventHandler: {
-        CarbonHotkeyEventHandler.shared.installIfNeeded()
-    })
+    static func live() -> CarbonHotkeyRegistry {
+        CarbonHotkeyRegistry(backend: NativeCarbonHotkeyBackend(), installEventHandler: {
+            CarbonHotkeyEventHandler.shared.installIfNeeded()
+        })
+    }
 
     private final class WeakHotkey {
         weak var value: CarbonHotKey?
@@ -106,8 +108,17 @@ final class CarbonHotkeyRegistry {
     }
 
     fileprivate func remove(_ hotkey: CarbonHotKey) {
-        _ = backend.unregister(id: hotkey.id)
-        if hotkeys[hotkey.id]?.value === hotkey { hotkeys[hotkey.id] = nil }
+        let status = backend.unregister(id: hotkey.id)
+        if status == noErr, hotkeys[hotkey.id]?.value === hotkey { hotkeys[hotkey.id] = nil }
+    }
+
+    /// Unregister every hotkey this registry ever made (runtime replacement in tests).
+    func shutdown() {
+        for (id, weak) in hotkeys {
+            _ = backend.unregister(id: id)
+            weak.value?.invalidate()
+        }
+        hotkeys.removeAll()
     }
 
     fileprivate func dispatch(_ event: EventRef?) -> OSStatus {
@@ -116,10 +127,18 @@ final class CarbonHotkeyRegistry {
         let status = GetEventParameter(event, UInt32(kEventParamDirectObject), UInt32(typeEventHotKeyID), nil,
             MemoryLayout<EventHotKeyID>.size, nil, &eventID)
         guard status == noErr else { return status }
-        guard eventID.signature == Self.signature,
-              let hotkey = hotkeys[eventID.id]?.value,
-              hotkey.isEnabled,
-              hotkey.registrationStatus == .registered else { return OSStatus(eventNotHandledErr) }
+        guard eventID.signature == Self.signature else { return OSStatus(eventNotHandledErr) }
+        guard let hotkey = hotkeys[eventID.id]?.value else {
+            // A hotkey whose unregister failed at teardown leaked its backend
+            // registration: clean it up now so later presses reach the app.
+            // (Alive-but-disabled hotkeys keep their entry for re-enable.)
+            if let weak = hotkeys[eventID.id], weak.value == nil {
+                _ = backend.unregister(id: eventID.id)
+                hotkeys[eventID.id] = nil
+            }
+            return OSStatus(eventNotHandledErr)
+        }
+        guard hotkey.isEnabled, hotkey.registrationStatus == .registered else { return OSStatus(eventNotHandledErr) }
         hotkey.keyDownHandler?()
         return noErr
     }
@@ -138,7 +157,10 @@ final class CarbonHotKey {
     var isEnabled: Bool {
         get { enabled }
         set {
-            guard newValue != enabled || (newValue && registrationStatus != .registered) else { return }
+            // Retry a failed unregister too: status stays .failed while enabled
+            // is already false, and the old guard made that state unrecoverable.
+            guard newValue != enabled || (newValue && registrationStatus != .registered)
+                || (!newValue && registrationStatus != .inactive) else { return }
             enabled = newValue
             registrationStatus = registry?.setEnabled(self, newValue) ?? .failed(OSStatus(paramErr))
         }
@@ -154,10 +176,8 @@ final class CarbonHotKey {
     }
 
     func invalidate() {
-        enabled = false
-        registry?.remove(self)
-        registrationStatus = .inactive
-        registry = nil
+        isEnabled = false
+        if registrationStatus == .inactive { registry = nil }
     }
 
     isolated deinit { registry?.remove(self) }
@@ -169,5 +189,5 @@ private func winmuxxCarbonHotkeyEventHandler(
     userData: UnsafeMutableRawPointer?
 ) -> OSStatus {
     nonisolated(unsafe) let borrowedEvent = event
-    return MainActor.assumeIsolated { CarbonHotkeyRegistry.shared.dispatch(borrowedEvent) }
+    return MainActor.assumeIsolated { runtime.carbonHotkeys.dispatch(borrowedEvent) }
 }

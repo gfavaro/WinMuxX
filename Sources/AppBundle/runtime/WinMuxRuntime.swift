@@ -17,6 +17,8 @@ final class WinMuxRuntime {
     let events = RuntimeEventRecorder()
     let frameRecovery = FrameRecovery()
     let windowMotion = WindowMotion()
+    let scratchpad = Scratchpad()
+    let carbonHotkeys = CarbonHotkeyRegistry.live()
     var windowServer = WindowServerQueries.live
     let workMetrics = RuntimeWorkMetrics.shared
 
@@ -50,6 +52,8 @@ final class WinMuxRuntime {
     static func replaceForTests() {
         precondition(isUnitTest)
         precondition(bound == nil, "Replace the fixture outside a scoped runtime binding")
+        process.carbonHotkeys.shutdown()
+        process.scratchpad.release()
         process.hotkeys.modeSession.invalidate()
         process.refresh.invalidate()
         process.recovery.reset()
