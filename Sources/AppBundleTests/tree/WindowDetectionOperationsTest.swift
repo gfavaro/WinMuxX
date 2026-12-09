@@ -146,10 +146,10 @@ extension WindowDetectionOperationsTest {
     func testPopupRechecksAreBoundedAndDoNotNeedAnotherEvent() async {
         let window = TestWindow.new(id: 8204, parent: macosPopupWindowsContainer)
         defer { window.unbindFromParent() }
-        let timers = expectation(description: "Two popup checks scheduled")
-        timers.expectedFulfillmentCount = 2
-        let refreshed = expectation(description: "Both checks requested refresh")
-        refreshed.expectedFulfillmentCount = 2
+        let timers = expectation(description: "Four popup checks scheduled")
+        timers.expectedFulfillmentCount = 4
+        let refreshed = expectation(description: "All checks requested refresh")
+        refreshed.expectedFulfillmentCount = 4
         let gate = PopupTimerGate { timers.fulfill() }
         let coordinator = WindowDetectionOperations(isCurrent: { $0 === window }, sleep: { await gate.sleep($0) },
                                                     requestRefresh: { refreshed.fulfill() })
@@ -161,11 +161,11 @@ extension WindowDetectionOperationsTest {
         await fulfillment(of: [refreshed], timeout: 2)
     }
 
-    func testResolvedPopupCancelsBothRechecks() async {
+    func testResolvedPopupCancelsAllRechecks() async {
         let window = TestWindow.new(id: 8205, parent: macosPopupWindowsContainer)
         defer { window.unbindFromParent() }
-        let timers = expectation(description: "Two popup checks scheduled")
-        timers.expectedFulfillmentCount = 2
+        let timers = expectation(description: "Four popup checks scheduled")
+        timers.expectedFulfillmentCount = 4
         let completed = expectation(description: "Cancelled checks drained")
         let gate = PopupTimerGate { timers.fulfill() }
         let coordinator = WindowDetectionOperations(isCurrent: { $0 === window }, sleep: { await gate.sleep($0) },

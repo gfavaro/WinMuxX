@@ -50,6 +50,11 @@ open class Window: TreeNode, Hashable {
     @MainActor private(set) var lastKnownNativeFullscreen: Bool? = nil
     @MainActor private(set) var lastKnownNativeMinimized: Bool? = nil
     @MainActor private var lastKnownNativeStateCounter = GenerationCounter()
+    /// Classification from the last binding decision. Dialogs/modals are exempt
+    /// from parking and tab-hiding (their apps block on them); see WindowPresentation.
+    @MainActor var axClassification: AxUiElementWindowType = .window
+    @MainActor var isDialogOrModal: Bool { axClassification == .dialog || axClassification == .modalDialog }
+    @MainActor var isModalDialog: Bool { axClassification == .modalDialog }
 
     @MainActor
     func invalidateLastKnownNativeState() {

@@ -81,10 +81,20 @@ final class RefreshCoordinator {
 
     /// A scheduled session ended. If nobody took over meanwhile (a light session, test setup), it
     /// hands back the follow-up owed; otherwise the new owner is responsible for the next refresh.
+    /// Consecutive sessions handed straight to a coalesced follow-up. A feedback
+    /// source (an app moving its window every layout) can chain these forever;
+    /// the scheduler spaces follow-ups out once the chain is long (refresh.swift).
+    private(set) var chainedSessionCount = 0
+
     func finishScheduled(generation: Generation) -> RefreshRequest? {
         guard scheduledSessionGeneration.isCurrent(generation) else { return nil }
         active = nil
         defer { pendingRefreshRequest = nil }
+        if pendingRefreshRequest != nil {
+            chainedSessionCount += 1
+        } else {
+            chainedSessionCount = 0
+        }
         return pendingRefreshRequest
     }
 

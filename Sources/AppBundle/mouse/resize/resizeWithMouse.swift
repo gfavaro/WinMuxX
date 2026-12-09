@@ -1,9 +1,10 @@
 import AppKit
 import Common
 
-func resizedObs(_: AXObserver, ax: AXUIElement, notif: CFString, _: UnsafeMutableRawPointer?) {
+func resizedObs(_: AXObserver, ax: AXUIElement, notif: CFString, context: UnsafeMutableRawPointer?) {
     let notif = notif as String
-    let windowId = ax.containingWindowId()
+    // Subscriptions carry the windowId as context; see movedObs.
+    let windowId = context?.assumingMemoryBound(to: UInt32.self).pointee ?? ax.containingWindowId()
     Task { @MainActor in
         if let windowId, runtime.windowMotion.isAnimating(windowId), NSEvent.pressedMouseButtons & 1 == 0 {
             Window.get(byId: windowId)?.invalidateLastKnownNativeState()

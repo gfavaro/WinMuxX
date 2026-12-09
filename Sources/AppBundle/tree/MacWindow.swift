@@ -280,6 +280,7 @@ final class MacWindow: Window {
     @MainActor
     func hideInCorner(_ corner: OptimalHideCorner, force: Bool = false) async throws {
                 guard let nodeMonitor else { return }
+        let wasHiddenInCorner = isHiddenInCorner
         // Don't accidentally override prevUnhiddenEmulationPosition in case of subsequent `hideInCorner` calls
         if !isHiddenInCorner {
             guard let windowRect = try await getAxRect() else { return }
@@ -317,11 +318,18 @@ final class MacWindow: Window {
         let p = workspaceParkingPoint(corner: effectiveCorner,
             visibleRect: CGRect(origin: nodeMonitor.visibleRect.topLeftCorner, size: nodeMonitor.visibleRect.size),
             windowSize: windowSize, zeroOffset: macApp.appId == .zoom)
-        guard !WindowRecoveryController.shared.suppressAutomaticFrameWrites else { return }
+        guard !WindowRecoveryController.shared.suppressAutomaticFrameWrites else {
+            // No write was attempted: don't leave the window logically hidden.
+            if !wasHiddenInCorner { prevUnhiddenProportionalPositionInsideWorkspaceRect = nil }
+            return
+        }
         // A queued animation must not write its visible destination after parking.
         runtime.windowMotion.cancel(windowId)
         guard workspaceShouldRepark(parked: parkedFrame, requested: p,
-            displays: monitors.map { CGRect(origin: $0.rect.topLeftCorner, size: $0.rect.size) }, budget: &reparkBudget) else { return }
+            displays: monitors.map { CGRect(origin: $0.rect.topLeftCorner, size: $0.rect.size) }, budget: &reparkBudget) else {
+            if !wasHiddenInCorner { prevUnhiddenProportionalPositionInsideWorkspaceRect = nil }
+            return
+        }
         // Complete parking before another workspace is revealed. AX frame writes
         // are otherwise queued, allowing outgoing windows to overlap the destination.
         workspaceReveal.park()
@@ -334,6 +342,9 @@ final class MacWindow: Window {
         guard workspaceReveal.generation == parkingGeneration else { return }
         guard written else {
             // Not recording the corner keeps the window unparked, so the next refresh tries again.
+            // Clear the saved un-hidden position too, or the window stays logically
+            // hidden (unfocusable) while natively visible.
+            if !wasHiddenInCorner { prevUnhiddenProportionalPositionInsideWorkspaceRect = nil }
             reportUnmovableWindow(self)
             return
         }

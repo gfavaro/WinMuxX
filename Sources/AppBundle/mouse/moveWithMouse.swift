@@ -4,8 +4,10 @@ import Common
 @MainActor private var moveWithMouseSessionWindowIdsInFlight: Set<UInt32> = []
 @MainActor private var moveWithMouseTrailingRerunWindowIds: Set<UInt32> = []
 
-func movedObs(_: AXObserver, ax: AXUIElement, notif: CFString, _: UnsafeMutableRawPointer?) {
-    let windowId = ax.containingWindowId()
+func movedObs(_: AXObserver, ax: AXUIElement, notif: CFString, context: UnsafeMutableRawPointer?) {
+    // Subscriptions carry the windowId as context; only fall back to a
+    // synchronous AX round-trip for context-less (app-level) observers.
+    let windowId = context?.assumingMemoryBound(to: UInt32.self).pointee ?? ax.containingWindowId()
     let notif = notif as String
     Task { @MainActor in
         await handleMovedEvent(windowId: windowId, notif: notif)

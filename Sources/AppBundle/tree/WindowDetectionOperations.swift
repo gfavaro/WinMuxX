@@ -66,11 +66,11 @@ final class WindowDetectionOperations {
         if let existing = popupChecks[window.windowId], existing.window === window { return existing.tasks }
         popupChecks.removeValue(forKey: window.windowId)?.tasks.forEach { $0.cancel() }
         let sleep = sleep
-        let tasks = [1, 3].map { seconds in
+        let tasks = [1, 3, 10, 30].map { seconds in
             Task { @MainActor [weak self, weak window] in
                 do { try await sleep(.seconds(seconds)) } catch { return }
                 guard !Task.isCancelled, let self, let window else { return }
-                if seconds == 3 { self.popupChecks.removeValue(forKey: window.windowId) }
+                if seconds == 30 { self.popupChecks.removeValue(forKey: window.windowId) }
                 guard self.isCurrent(window), window.parent is MacosPopupWindowsContainer else { return }
                 self.requestRefresh()
             }

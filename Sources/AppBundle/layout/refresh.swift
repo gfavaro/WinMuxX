@@ -203,8 +203,18 @@ func scheduleRefreshSession(
         }
         defer {
             if let pending = runtime.refresh.finishScheduled(generation: generation) {
-                scheduleRefreshSession(pending.event, optimisticallyPreLayoutWorkspaces: pending.optimisticallyPreLayoutWorkspaces,
-                                       recordsActivation: false)
+                if runtime.refresh.chainedSessionCount > 100 {
+                    // Break a feedback chain's back-to-back saturation with a
+                    // brief spacing delay; the follow-up itself is unchanged.
+                    runtime.task {
+                        try? await Task.sleep(for: .milliseconds(50))
+                        scheduleRefreshSession(pending.event, optimisticallyPreLayoutWorkspaces: pending.optimisticallyPreLayoutWorkspaces,
+                                               recordsActivation: false)
+                    }
+                } else {
+                    scheduleRefreshSession(pending.event, optimisticallyPreLayoutWorkspaces: pending.optimisticallyPreLayoutWorkspaces,
+                                           recordsActivation: false)
+                }
             }
         }
         do {
@@ -632,7 +642,8 @@ func refreshObs(_: AXObserver, _ ax: AXUIElement, notif: CFString, _ context: Un
     // app's AX thread, not on the main thread.
     let isMinimizeStateNotif =
         notif == kAXWindowMiniaturizedNotification as String || notif == kAXWindowDeminiaturizedNotification as String
-    let invalidateNativeStateWindowId: UInt32? = isMinimizeStateNotif ? ax.containingWindowId() : nil
+    let invalidateNativeStateWindowId: UInt32? = isMinimizeStateNotif
+        ? (context?.assumingMemoryBound(to: UInt32.self).pointee ?? ax.containingWindowId()) : nil
     // A busy app can time out the windowId resolution. Losing this invalidation would poison
     // the cache permanently (a minimized window emits no further geometry events), so fall
     // back to invalidating every window of the emitting app.

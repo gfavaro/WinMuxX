@@ -29,14 +29,14 @@ final class WindowClassificationTest: XCTestCase {
         }
     }
 
-    func testNativeModalDialogUsesPopupHandling() {
+    func testNativeModalDialogIsModalDialogType() {
         let window = Element.window(fullscreen: true)
         window.attributes[kAXSubroleAttribute] = kAXDialogSubrole
         window.attributes[kAXModalAttribute] = false
         let nonmodal = window.getWindowType(axApp: Element(), nil, .regular, .normalWindow, accessory: false)
         XCTAssertNotEqual(nonmodal, .popup)
         window.attributes[kAXModalAttribute] = true
-        XCTAssertEqual(window.getWindowType(axApp: Element(), nil, .regular, .normalWindow, accessory: false), .popup)
+        XCTAssertEqual(window.getWindowType(axApp: Element(), nil, .regular, .normalWindow, accessory: false), .modalDialog)
     }
 
     func testAccessoryBundleDeclarationAcceptsSupportedPlistTypes() {

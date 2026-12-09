@@ -441,7 +441,7 @@ extension TreeNode {
 extension Window {
     @MainActor
     fileprivate func parkHiddenLayoutWindow() async throws {
-        guard WindowPresentation(self).followsWorkspaceLayout else { return }
+        guard WindowPresentation(self).followsWorkspaceLayout, !isDialogOrModal else { return }
         lastAppliedLayoutPhysicalRect = nil
         lastAppliedLayoutVirtualRect = nil
         if let macWindow = self as? MacWindow, let monitor = macWindow.nodeMonitor {

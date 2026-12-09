@@ -29,9 +29,10 @@ func unbindAndGetBindingDataForNewWindow(_ windowId: UInt32, _ macApp: any Windo
 /// may itself be nil). Explicit moves and tiling commands leave it nil and are never redirected.
 func bindingDataForNewWindow(type: AxUiElementWindowType, workspace: Workspace, window: Window?,
                              newlyOpenedBundleId: String?? = nil) -> BindingData {
-    switch type {
+    window?.axClassification = type
+    return switch type {
         case .popup: BindingData(parent: macosPopupWindowsContainer, adaptiveWeight: WEIGHT_AUTO, index: INDEX_BIND_LAST)
-        case .dialog: BindingData(parent: workspace, adaptiveWeight: WEIGHT_AUTO, index: INDEX_BIND_LAST)
+        case .dialog, .modalDialog: BindingData(parent: workspace, adaptiveWeight: WEIGHT_AUTO, index: INDEX_BIND_LAST)
         case .window: bindingDataForNewRegularWindow(workspace, window: window, newlyOpenedBundleId: newlyOpenedBundleId)
     }
 }

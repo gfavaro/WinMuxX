@@ -19,11 +19,16 @@ struct WindowPresentation {
     var followsWorkspaceLayout: Bool { !Scratchpad.shared.contains(window) }
 
     var parksWithWorkspace: Bool {
-        followsWorkspaceLayout && workspace?.isVisible == false
+        // Modal dialogs block their app: parking one hides the very dialog the
+        // app is waiting on, so modals never park with a hidden workspace.
+        followsWorkspaceLayout && workspace?.isVisible == false && !window.isModalDialog
     }
 
     func revealsWithWorkspace(fullscreenTarget: TreeNode?) -> Bool {
         guard followsWorkspaceLayout, workspace?.isVisible == true else { return false }
+        // Dialogs/modals stay visible even behind a fullscreen sibling or as an
+        // inactive tab: their apps are blocked on them.
+        if window.isDialogOrModal { return true }
         if let target = fullscreenTarget,
            !window.parentsWithSelf.contains(where: { $0 === target }) { return false }
         guard let group = window.nearestWindowTabGroup, group.usesWindowTabBehavior else { return true }

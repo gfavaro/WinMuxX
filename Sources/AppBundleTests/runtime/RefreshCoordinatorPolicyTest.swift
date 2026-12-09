@@ -68,6 +68,26 @@ final class RefreshCoordinatorPolicyTest: XCTestCase {
         XCTAssertNotNil(coordinator.pendingRefreshRequest)
     }
 
+    func testChainedSessionCountTracksFollowUpHandoffsAndResetsWhenIdle() {
+        let coordinator = RefreshCoordinator()
+        guard let first = started(coordinator.admit(.hotkeyBinding, optimisticallyPreLayoutWorkspaces: false)) else { return XCTFail() }
+        running(coordinator, .hotkeyBinding)
+        _ = coordinator.admit(created, optimisticallyPreLayoutWorkspaces: false)
+        XCTAssertNotNil(coordinator.finishScheduled(generation: first.generation))
+        XCTAssertEqual(coordinator.chainedSessionCount, 1)
+
+        guard let second = started(coordinator.admit(.hotkeyBinding, optimisticallyPreLayoutWorkspaces: false)) else { return XCTFail() }
+        running(coordinator, .hotkeyBinding)
+        _ = coordinator.admit(created, optimisticallyPreLayoutWorkspaces: false)
+        XCTAssertNotNil(coordinator.finishScheduled(generation: second.generation))
+        XCTAssertEqual(coordinator.chainedSessionCount, 2)
+
+        guard let third = started(coordinator.admit(.hotkeyBinding, optimisticallyPreLayoutWorkspaces: false)) else { return XCTFail() }
+        running(coordinator, .hotkeyBinding)
+        XCTAssertNil(coordinator.finishScheduled(generation: third.generation))
+        XCTAssertEqual(coordinator.chainedSessionCount, 0)
+    }
+
     func testALightSessionKeepsTheInterruptedWorkOwed() {
         let coordinator = RefreshCoordinator()
         guard let session = started(coordinator.admit(created, optimisticallyPreLayoutWorkspaces: false)) else { return XCTFail() }

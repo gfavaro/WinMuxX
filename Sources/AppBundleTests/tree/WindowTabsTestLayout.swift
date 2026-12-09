@@ -20,6 +20,32 @@ import XCTest
         XCTAssertTrue(WindowPresentation(floating).revealsWithWorkspace(fullscreenTarget: workspace.fullscreenLayoutTarget))
     }
 
+    func testDialogsRevealDespiteFullscreenAndModalsNeverParkWithWorkspace() {
+        setUpWorkspacesForTests()
+        let workspace = focus.workspace
+        let tile = TestWindow.new(id: 9406, parent: workspace.rootTilingContainer)
+        let dialog = TestWindow.new(id: 9407, parent: workspace)
+        let modal = TestWindow.new(id: 9408, parent: workspace)
+        tile.markAsMostRecentChild()
+        tile.isFullscreen = true
+        dialog.axClassification = .dialog
+        modal.axClassification = .modalDialog
+
+        // Unlike the regular floating window above, dialogs/modals reveal even
+        // while a fullscreen sibling is up: their apps are blocked on them.
+        XCTAssertTrue(WindowPresentation(dialog).revealsWithWorkspace(fullscreenTarget: workspace.fullscreenLayoutTarget))
+        XCTAssertTrue(WindowPresentation(modal).revealsWithWorkspace(fullscreenTarget: workspace.fullscreenLayoutTarget))
+
+        let hidden = Workspace.get(byName: "other")
+        XCTAssertFalse(hidden.isVisible)
+        let hiddenModal = TestWindow.new(id: 9409, parent: hidden)
+        hiddenModal.axClassification = .modalDialog
+        let hiddenDialog = TestWindow.new(id: 9410, parent: hidden)
+        hiddenDialog.axClassification = .dialog
+        XCTAssertFalse(WindowPresentation(hiddenModal).parksWithWorkspace)
+        XCTAssertTrue(WindowPresentation(hiddenDialog).parksWithWorkspace)
+    }
+
     func testWorkspaceRevealSkipsInactiveTabsAndWindowsOutsideFullscreenTabGroup() {
         setUpWorkspacesForTests()
         let workspace = focus.workspace

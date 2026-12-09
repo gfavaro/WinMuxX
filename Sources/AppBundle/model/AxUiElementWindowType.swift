@@ -3,6 +3,9 @@ import AppKit
 enum AxUiElementWindowType: String {
     case window
     case dialog
+    /// An explicit app-modal dialog (AXDialog subrole + AXModal): its app is
+    /// blocked on it, so it must never be parked or ignored like a popup.
+    case modalDialog
     /// Not even a real window
     case popup
 
@@ -211,9 +214,11 @@ extension AxUiElementMock {
         _ windowLevel: MacOsWindowLevel?,
         accessory: Bool,
     ) -> AxUiElementWindowType {
-        // Native modal dialogs follow their app's placement. Some regular windows
-        // also advertise AXDialog, so only an explicit modal flag qualifies.
-        if get(Ax.subroleAttr) == kAXDialogSubrole, get(Ax.isModalAttr) == true { return .popup }
+        // Native modal dialogs follow their app's placement and block their app,
+        // so they get their own type: binding/parking treat them as dialogs that
+        // must stay visible. Some regular windows also advertise AXDialog, so
+        // only an explicit modal flag qualifies.
+        if get(Ax.subroleAttr) == kAXDialogSubrole, get(Ax.isModalAttr) == true { return .modalDialog }
         return .new(
             isWindow: isWindowHeuristic(axApp: axApp, id, activationPolicy, windowLevel),
             isDialog: { isDialogHeuristic(id, windowLevel, accessory: accessory) },

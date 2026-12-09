@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 import Common
 
 enum ShortcutHealth: Equatable {
@@ -120,6 +121,12 @@ private let sideFilteredCallback: CGEventTapCallBack = { _, type, event, _ in
                 TrayMenuModel.shared.shortcutHealth = .unavailable
                 scheduleRecovery()
             }
+            return false
+        }
+        if IsSecureEventInputEnabled() {
+            // A password/auth dialog owns the keyboard: never eat chords (or their
+            // key-ups) while Secure Event Input is on.
+            consumedKeys.removeAll()
             return false
         }
         let key = event.getIntegerValueField(.keyboardEventKeycode)

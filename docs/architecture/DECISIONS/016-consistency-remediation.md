@@ -172,6 +172,24 @@ Done, each verified by focused tests then the full gate:
   `persistConfig` one-liners from one extension; Mode options keeps its own
   document-edit save, which is a different mechanism.
 
+Post-audit hardening (same day, from the dialog/loop/blocking review):
+modal dialogs are their own classification (`.modalDialog`) bound floating
+instead of to the popup container; the classification is stored on the
+window (`axClassification`) and dialogs/modals are exempt from
+tab/fullscreen parking (`parkHiddenLayoutWindow`, `revealsWithWorkspace`),
+modals additionally never park with a hidden workspace; popup rechecks now
+run at 1/3/10/30s; a failed park write no longer leaves the window logically
+hidden; the side-filtered hotkey tap stands down while Secure Event Input
+is on. Observer callbacks take the windowId from their subscription context
+instead of a synchronous AX round-trip; refresh follow-up chains are spaced
+50ms apart after 100 consecutive handoffs. Bounded waits elsewhere: fatal
+cleanup gets the signal path's 10s deadline, the one-shot CLI read times out
+at 120s, server connections cap at 1000 requests, the `.git` ancestor walk
+stops at the filesystem root, and the AX dump aborts on the first unanswered
+read under a 10s budget with 1s element timeouts. Deliberately unchanged:
+synchronous config/state writes on quit/save paths (by design — async would
+risk data loss at exit) and modal confirmation alerts.
+
 Assessed and deferred with reasons (each is its own later slice, not done
 silently here):
 
