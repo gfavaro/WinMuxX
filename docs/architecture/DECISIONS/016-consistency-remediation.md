@@ -132,6 +132,20 @@ Done, each verified by focused tests then the full gate:
   at execution; they migrate only where a stored task can outlive its
   originating binding.
 
+- Fatal-idiom inventory argued to a policy rather than a sweep: `die`/`dieT`
+  stays the diagnostic crash for unreachable internal invariants (tree
+  mutation contracts, parser invariants, uninitialized task-local state) —
+  continuing silently there would corrupt the tree, and the dump is the
+  bug-report artifact. `try!` is zero in production. Converted where failure
+  was actually reachable: `TreeNode` user-data reads now cast conditionally
+  (`as?`), the debug-dump `prettyValue` walk now type-ID-guards its element
+  cast (previously the one unguarded `as!`), and the `Window` base-class
+  stubs name their method in the `die` message, with the abstract-by-`die`
+  pattern and the default-`false` state queries documented on the class.
+  All other AX `as!` casts sit directly behind `CFGetTypeID` checks (Swift
+  rejects conditional casts to CoreFoundation types outright), and the
+  remaining `orDie()` sites are invariant- or parser-guarded.
+
 Assessed and deferred with reasons (each is its own later slice, not done
 silently here):
 
@@ -144,8 +158,7 @@ silently here):
 - Full singleton convergence onto `WinMuxRuntime` (the process-lifetime UI
   singletons `TrayMenuModel`, sidebar/palette controllers, `WindowMotion`,
   `FrameRecovery` themselves stay process-wide by design; only their async
-  spawns bind the runtime, above), the
-  abstract-by-`die` `Window` base, fatal-idiom convergence, search-field
+  spawns bind the runtime, above), search-field
   coordinator sharing (focus logic genuinely differs per surface), and
   Settings persistence shims (one-line delegations with per-view model
   sources): each assessed; none is a mechanical dedup, so none was forced.

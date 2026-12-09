@@ -1,6 +1,11 @@
 import AppKit
 import Common
 
+/// Abstract by convention (Swift classes cannot be abstract): action/geometry
+/// methods `die` with the method named until a subclass (`MacWindow`, test
+/// windows) overrides them; state queries default to `false`. Reaching a base
+/// stub is a programming error and crashes with the diagnostic dump on purpose —
+/// continuing with a guessed frame/title would corrupt the tree silently.
 open class Window: TreeNode, Hashable {
     let windowId: UInt32
     let app: any AbstractApp
@@ -104,24 +109,26 @@ open class Window: TreeNode, Hashable {
     }
 
     @MainActor
-    func closeAxWindow() { die("Not implemented") }
+    func closeAxWindow() { die("Window.closeAxWindow: subclass must override") }
 
     public func hash(into hasher: inout Hasher) {
         hasher.combine(windowId)
     }
 
-    func getAxSize() async throws -> CGSize? { die("Not implemented") }
-    var title: String { get async throws { die("Not implemented") } }
+    func getAxSize() async throws -> CGSize? { die("Window.getAxSize: subclass must override") }
+    var title: String { get async throws { die("Window.title: subclass must override") } }
+    // State queries default to false (MacWindow overrides with native AX state);
+    // the action/geometry methods here must be overridden, and `die` names the method.
     var isMacosFullscreen: Bool { get async throws { false } }
     var isMacosMinimized: Bool { get async throws { false } } // todo replace with enum MacOsWindowNativeState { normal, fullscreen, invisible }
-    var isHiddenInCorner: Bool { die("Not implemented") }
+    var isHiddenInCorner: Bool { die("Window.isHiddenInCorner: subclass must override") }
     @MainActor
-    func nativeFocus() { die("Not implemented") }
-    func getAxRect() async throws -> Rect? { die("Not implemented") }
+    func nativeFocus() { die("Window.nativeFocus: subclass must override") }
+    func getAxRect() async throws -> Rect? { die("Window.getAxRect: subclass must override") }
     func getCenter() async throws -> CGPoint? { try await getAxRect()?.center }
 
     @MainActor
-    func setAxFrame(_ topLeft: CGPoint?, _ size: CGSize?) { die("Not implemented") }
+    func setAxFrame(_ topLeft: CGPoint?, _ size: CGSize?) { die("Window.setAxFrame: subclass must override") }
 }
 
 enum LayoutReason: Codable, Equatable, Sendable {

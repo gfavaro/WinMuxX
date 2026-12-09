@@ -145,12 +145,12 @@ open class TreeNode: Equatable, WinMuxAny {
     }
 
     private var userData: [String: Any] = [:]
-    func getUserData<T>(key: TreeNodeUserDataKey<T>) -> T? { userData[key.key] as! T? }
+    func getUserData<T>(key: TreeNodeUserDataKey<T>) -> T? { userData[key.key] as? T }
     func putUserData<T>(key: TreeNodeUserDataKey<T>, data: T) {
         userData[key.key] = data
     }
     @discardableResult
-    func cleanUserData<T>(key: TreeNodeUserDataKey<T>) -> T? { userData.removeValue(forKey: key.key) as! T? }
+    func cleanUserData<T>(key: TreeNodeUserDataKey<T>) -> T? { userData.removeValue(forKey: key.key) as? T }
 }
 
 // periphery:ignore - Generic T is used

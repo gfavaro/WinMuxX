@@ -55,8 +55,8 @@ private func prettyValue(_ value: Any?, recursionDepth: Int) -> Json {
     if let value = value as? Bool {
         return .bool(value)
     }
-    if let value {
-        let ax = value as! AXUIElement
+    if let value, let cfValue = value as? CFTypeRef, CFGetTypeID(cfValue) == AXUIElementGetTypeID() {
+        let ax = cfValue as! AXUIElement
         if ax.get(Ax.roleAttr) == kAXButtonRole {
             return .dict(dumpAxRecursive(ax, .button, recursionDepth: recursionDepth))
         }
@@ -66,8 +66,8 @@ private func prettyValue(_ value: Any?, recursionDepth: Int) -> Json {
             let subrole = ax.get(Ax.subroleAttr)?.doubleQuoted ?? "nil"
             return .string("AXUIElement(AxWindowId=\(windowId), title=\(title), role=\(role), subrole=\(subrole))")
         }
-        return .string(String(describing: value))
     }
+    if let value { return .string(String(describing: value)) }
     return .null
 }
 
