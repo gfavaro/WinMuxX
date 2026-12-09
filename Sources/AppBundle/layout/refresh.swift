@@ -644,6 +644,8 @@ func refreshObs(_: AXObserver, _ ax: AXUIElement, notif: CFString, _ context: Un
         notif == kAXWindowMiniaturizedNotification as String || notif == kAXWindowDeminiaturizedNotification as String
     let invalidateNativeStateWindowId: UInt32? = isMinimizeStateNotif
         ? (context?.assumingMemoryBound(to: UInt32.self).pointee ?? ax.containingWindowId()) : nil
+    let sheetOwnerWindowId: UInt32? = notif == kAXSheetCreatedNotification as String
+        ? (context?.assumingMemoryBound(to: UInt32.self).pointee ?? ax.containingWindowId()) : nil
     // A busy app can time out the windowId resolution. Losing this invalidation would poison
     // the cache permanently (a minimized window emits no further geometry events), so fall
     // back to invalidating every window of the emitting app.
@@ -672,6 +674,9 @@ func refreshObs(_: AXObserver, _ ax: AXUIElement, notif: CFString, _ context: Un
             for window in MacWindow.allWindows where window.macApp.pid == invalidateNativeStateAppPid {
                 window.invalidateLastKnownNativeState()
             }
+        }
+        if let sheetOwnerWindowId, let owner = Window.get(byId: sheetOwnerWindowId) {
+            revealWorkspaceForBlockingDialog(owner)
         }
         if !TrayMenuModel.shared.isEnabled { return }
         scheduleRefreshSession(.ax(notif))

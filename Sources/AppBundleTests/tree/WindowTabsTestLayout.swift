@@ -63,6 +63,20 @@ import XCTest
         XCTAssertFalse(WindowPresentation(floating).revealsWithWorkspace(fullscreenTarget: target))
     }
 
+    func testBlockingDialogRevealActivatesHiddenOwnerWorkspace() {
+        setUpWorkspacesForTests()
+        let hidden = Workspace.get(byName: "other")
+        XCTAssertFalse(hidden.isVisible)
+        let owner = TestWindow.new(id: 9411, parent: hidden.rootTilingContainer)
+
+        revealWorkspaceForBlockingDialog(owner)
+
+        XCTAssertTrue(hidden.isVisible)
+        // Already visible: revealing again is a no-op, not a re-activation.
+        revealWorkspaceForBlockingDialog(owner)
+        XCTAssertTrue(hidden.isVisible)
+    }
+
     func testMovedObservationRoutingForDragOriginsAndSubjects() {
         let cases: [(String, WindowDragSubject, TabDetachOrigin, Bool, Bool)] = [
             ("sidebar", .window, .window, true, true),

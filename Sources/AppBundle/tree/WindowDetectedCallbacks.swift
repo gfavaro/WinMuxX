@@ -12,6 +12,7 @@ func tryOnWindowDetected(_ window: Window) async throws {
             try await onWindowDetected(window)
             // Rules may move the window to another workspace or change its layout.
             if let layout { try await applyDetectedWindowLayout(layout, to: window) }
+            if window.axClassification == .modalDialog { revealWorkspaceForBlockingDialog(window) }
         case .macosMinimizedWindowsContainer, .macosFullscreenWindowsContainer, .macosHiddenAppsWindowsContainer:
             try await onWindowDetected(window)
         case .macosPopupWindowsContainer:
@@ -44,6 +45,16 @@ func isWindowRelocation(_ command: any Command) -> Bool {
 @MainActor
 func windowRuleCommands(_ commands: [any Command], isDialog: Bool) -> [any Command] {
     isDialog ? commands.filter { !isWindowRelocation($0) } : commands
+}
+
+/// A sheet or modal dialog blocks its app until answered. If it appears on a
+/// hidden workspace, surface that workspace (ordinary selection semantics:
+/// display ownership is preserved) so the dialog is visible where macOS put
+/// it — we never move the dialog itself.
+@MainActor
+func revealWorkspaceForBlockingDialog(_ window: Window) {
+    guard let workspace = window.nodeWorkspace, !workspace.isVisible else { return }
+    _ = activateWorkspaceForUser(workspace, on: workspace.workspaceMonitor)
 }
 
 /// Asked only when a matching rule would relocate the window, and at most once.
