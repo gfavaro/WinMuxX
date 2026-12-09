@@ -16,6 +16,7 @@ enum GlobalObserver {
     @MainActor private static var notificationObserverTokens: [NSObjectProtocol] = []
     @MainActor private static var eventMonitorTokens: [Any] = []
     @MainActor private static var focusFollowsMouseTask: Task<Void, Never>?
+    @MainActor private static var mouseUpTask: Task<Void, Never>?
 
     @MainActor
     static func desktopWorkspaceToFocus(at point: CGPoint) -> Workspace? {
@@ -224,7 +225,12 @@ enum GlobalObserver {
             // todo reduce number of refreshSession in the callback
             //  resetManipulatedWithMouseIfPossible might call its own refreshSession
             //  The end of the callback calls refreshSession
-            Task { @MainActor in
+            runOnMainActor {
+                // One in-flight mouse-up at a time: a rapid second click cancels
+                // the first instead of completing out of order against fresh
+                // mouse locations read after awaits below.
+                mouseUpTask?.cancel()
+                mouseUpTask = runtime.task {
                 finishWorkspaceSidebarDragAfterGlobalMouseUp()
                 guard let token: RunSessionGuard = .isServerEnabled else { return }
                 await resetManipulatedWithMouseIfPossible()
@@ -249,6 +255,7 @@ enum GlobalObserver {
                                                        managedWindowIds: managedWindowIds) {
                         scheduleRefreshSession(.globalObserverLeftMouseUp)
                     }
+                }
                 }
             }
         })

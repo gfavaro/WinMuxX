@@ -7,10 +7,14 @@ extension SwitcherPalettePanel {
             .filter { $0 !== source }
         await showWorkspaceDestinations(workspaces, source: source, searchLabel: "Send window to workspace") { [weak window] destination in
             guard let window else { return }
-            Task {
+            // Bind to the owning runtime and re-check the source inside the
+            // session body: the light session suspends (focus observation)
+            // before running it, and the outer guard alone expires there.
+            runtime.task {
                 guard Window.get(byId: window.windowId) === window, window.nodeWorkspace === source,
                       let token: RunSessionGuard = .isServerEnabled else { return }
                 await runUnattendedLightSession(.menuBarButton, token, shouldSchedulePostRefresh: true) {
+                    guard Window.get(byId: window.windowId) === window, window.nodeWorkspace === source else { return }
                     let args = MoveNodeToWorkspaceCmdArgs(rawArgs: []).copy(\.windowId, window.windowId)
                         .copy(\.failIfNoop, true)
                     let command = MoveNodeToWorkspaceCommand(args: args, selectedWorkspaceId: destination.id)
@@ -28,7 +32,7 @@ extension SwitcherPalettePanel {
         let source = focus.workspace
         let workspaces = orderedUserFacingWorkspaces(in: source.projectId, focusedWorkspace: source)
         await showWorkspaceDestinations(workspaces, source: source, searchLabel: "Go to workspace") { workspace in
-            Task {
+            runtime.task {
                 guard let token: RunSessionGuard = .isServerEnabled else { return }
                 await runUnattendedLightSession(.menuBarButton, token, shouldSchedulePostRefresh: true) {
                     guard runtime.workspaces.workspaceById[workspace.id] === workspace,
