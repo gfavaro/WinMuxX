@@ -104,26 +104,38 @@ final class SettingsRefinementRenderingTest: WorkspaceTestCase {
             (.sidebar, AnyView(ShortcutSidebarSettingsView(model: model))),
             (.windows, AnyView(ShortcutBehaviorSettingsView(model: model))),
             (.workspaces, AnyView(ShortcutSettingsWorkspacePane(model: model))),
+            (.shortcuts, AnyView(ShortcutSettingsShortcutsView(model: model, query: .constant("")))),
+            (.automation, AnyView(ShortcutAutomationSettingsView(model: model,
+                                                                 rules: SettingsWindowRulesModel(readText: { "" }),
+                                                                 onRawEditor: {}))),
         ]
         for (page, view) in pages {
-            let size = CGSize(width: settingsWindowWidth, height: 8000)
-            let revealTarget: SettingsSearchDestination? = switch page {
-                case .general: SettingsSearchDestination(id: SettingsControl.autoReloadConfig.id)
-                case .windows: SettingsSearchDestination(id: SettingsControl.gapInnerHorizontal.id)
-                default: nil
+            // One render per disclosure a search target can expand; identifiers union across renders.
+            let revealTargets: [SettingsSearchDestination?] = switch page {
+                case .general: [SettingsSearchDestination(id: SettingsControl.autoReloadConfig.id)]
+                case .appearance: [SettingsSearchDestination(id: SettingsControl.borderExclusions.id)]
+                case .windows: [SettingsSearchDestination(id: SettingsControl.gapInnerHorizontal.id),
+                                SettingsSearchDestination(id: SettingsControl.flattenContainers.id)]
+                case .automation: [SettingsSearchDestination(id: SettingsControl.afterStartupCommand.id)]
+                default: [nil]
             }
-            let host = NSHostingView(rootView: view.environment(\.settingsSearchTarget, revealTarget))
-            let window = NSWindow(contentRect: CGRect(origin: CGPoint(x: -20000, y: -20000), size: size), styleMask: [.borderless], backing: .buffered, defer: false)
-            window.isReleasedWhenClosed = false
-            window.contentView = host
-            window.orderFront(nil)
-            defer { window.close() }
-            host.layoutSubtreeIfNeeded()
-            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
-            let identifiers = accessibilityIdentifiers(host)
+            var identifiers: Set<String> = []
+            for revealTarget in revealTargets {
+                let size = CGSize(width: settingsWindowWidth, height: 8000)
+                let host = NSHostingView(rootView: view.environment(\.settingsSearchTarget, revealTarget))
+                let window = NSWindow(contentRect: CGRect(origin: CGPoint(x: -20000, y: -20000), size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                window.contentView = host
+                window.orderFront(nil)
+                host.layoutSubtreeIfNeeded()
+                RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+                identifiers.formUnion(accessibilityIdentifiers(host))
+                window.close()
+            }
             for control in SettingsControl.allCases.filter({ $0.page == page }) {
                 // Numeric controls expose their editable child as <anchor>.value.
-                XCTAssertTrue(identifiers.contains(control.id) || identifiers.contains(control.id + ".value"), "Missing \(control.id) on \(page)")
+                XCTAssertTrue(identifiers.contains(control.id) || identifiers.contains(control.id + ".value")
+                    || identifiers.contains(control.id + ".accent"), "Missing \(control.id) on \(page)")
             }
         }
         XCTAssertEqual(writes, 0, "Rendering search destinations must not save config")

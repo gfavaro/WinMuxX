@@ -57,7 +57,9 @@ public final class ShortcutSettingsModel {
     var failedSaveRevision: Int = 0
     var settingsRevision: Int = 0
     var savingSettingIDs: Set<String> = []
-    var failedSettingID: String? = nil
+    var failedSettingIDs: Set<String> = []
+    /// Set by the save banner's "Show" button; consumed by the settings window.
+    var pendingSearchDestination: SettingsSearchDestination?
     var retrySettingsSave: (() -> Void)?
     var configurationDraft: RawConfigDraft?
     var failedSettingTitle: String? = nil

@@ -51,6 +51,8 @@ final class SettingsWorkspaceMapModel {
 struct SettingsWorkspaceMapView: View {
     var model: ShortcutSettingsModel
     @State private var map = SettingsWorkspaceMapModel()
+    @State private var confirmsUnpin: Int?
+    @State private var confirmsRemoveApp: String?
 
     var body: some View {
         SettingsScrollView {
@@ -66,6 +68,34 @@ struct SettingsWorkspaceMapView: View {
             }
         }
         .onAppear { map.load() }
+        .confirmationDialog("Unpin this workspace?", isPresented: Binding(
+            get: { confirmsUnpin != nil },
+            set: { if !$0 { confirmsUnpin = nil } }
+        ), titleVisibility: .visible) {
+            Button("Unpin", role: .destructive) {
+                if let number = confirmsUnpin { map.unpin(number, using: model) }
+                confirmsUnpin = nil
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            if let number = confirmsUnpin {
+                Text("Workspace \(number) will close automatically when empty again.")
+            }
+        }
+        .confirmationDialog("Stop opening this app here?", isPresented: Binding(
+            get: { confirmsRemoveApp != nil },
+            set: { if !$0 { confirmsRemoveApp = nil } }
+        ), titleVisibility: .visible) {
+            Button("Stop Opening Here", role: .destructive) {
+                if let appId = confirmsRemoveApp { map.remove(appId, using: model) }
+                confirmsRemoveApp = nil
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            if let appId = confirmsRemoveApp {
+                Text("\(appName(appId)) will open on the focused workspace again. Windows already open stay where they are.")
+            }
+        }
         .navigationTitle("Automation")
     }
 
@@ -77,7 +107,7 @@ struct SettingsWorkspaceMapView: View {
                 Text(isNew ? "\(number) · New" : String(number)).font(.headline)
                 Spacer()
                 if isPinned {
-                    Button { map.unpin(number, using: model) } label: { Image(systemName: "pin.fill") }
+                    Button { confirmsUnpin = number } label: { Image(systemName: "pin.fill") }
                         .buttonStyle(.plain).foregroundStyle(.secondary)
                         .help("Kept even when empty. Click to let it go.")
                         .accessibilityLabel("Unpin workspace \(number)")
@@ -88,7 +118,7 @@ struct SettingsWorkspaceMapView: View {
                     Image(nsImage: appIcon(appId)).resizable().frame(width: 32, height: 32)
                         .help(appName(appId))
                         .draggable(appId)
-                        .contextMenu { Button("Stop opening \(appName(appId)) here") { map.remove(appId, using: model) } }
+                        .contextMenu { Button("Stop opening \(appName(appId)) here") { confirmsRemoveApp = appId } }
                         .accessibilityLabel(appName(appId))
                 }
                 addMenu(number)

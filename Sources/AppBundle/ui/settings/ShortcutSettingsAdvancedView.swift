@@ -13,6 +13,8 @@ struct ShortcutAdvancedView: View {
     @State private var savedText = ""
     @State private var diskTextAtLoad: String?
     @State private var isSaving = false
+    @State private var confirmsReload = false
+    @State private var liveValidationTask: Task<Void, Never>?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -31,7 +33,7 @@ struct ShortcutAdvancedView: View {
                 Spacer()
 
                 Button("Reload From Disk") {
-                    loadFromDisk()
+                    if configText != savedText { confirmsReload = true } else { loadFromDisk() }
                 }
                 .controlSize(.regular)
                 Button("Validate") {
@@ -78,7 +80,22 @@ struct ShortcutAdvancedView: View {
         .onChange(of: model.settingsRevision) {
             if configText == savedText { loadFromDisk(preservingDraft: true) }
         }
-        .onChange(of: configText) { _, newValue in model.configurationDraft = newValue == savedText ? nil : RawConfigDraft(text: newValue, baseline: diskTextAtLoad) }
+        .onChange(of: configText) { _, newValue in
+            model.configurationDraft = newValue == savedText ? nil : RawConfigDraft(text: newValue, baseline: diskTextAtLoad)
+            liveValidationTask?.cancel()
+            liveValidationTask = Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(650))
+                guard !Task.isCancelled else { return }
+                let parsed = parseConfig(configText)
+                validationMessage = parsed.errors.isEmpty ? nil : parsed.errors.map(\.description).joined(separator: "\n\n")
+            }
+        }
+        .confirmationDialog("Discard unsaved edits?", isPresented: $confirmsReload, titleVisibility: .visible) {
+            Button("Reload From Disk", role: .destructive) { loadFromDisk() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Reloading from disk will discard your edits since the last save.")
+        }
         .task {
             guard !hasLoaded else { return }
             hasLoaded = true

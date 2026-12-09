@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct ShortcutAppearanceSettingsView: View, SettingsPersisting {
+    @Environment(\.settingsSearchTarget) private var searchTarget
+    @State private var showsBorderExclusions = false
     var model: ShortcutSettingsModel
     var settingsModel: ShortcutSettingsModel { model }
     @SettingsDraft("appearance", load: { config.appearance }) private var appearance: AppAppearance
@@ -107,7 +109,7 @@ struct ShortcutAppearanceSettingsView: View, SettingsPersisting {
                     persist("borders", "order", "'\(borderOrder.rawValue)'")
                 }
                 .disabled(!bordersEnabled)
-                DisclosureGroup("App exclusions") {
+                DisclosureGroup("App exclusions", isExpanded: $showsBorderExclusions) {
                     SettingsTextField("Excluded app bundle IDs", id: "borders.exclude-apps", text: $excludedBorderApps, help: "Comma-separated bundle IDs, for example com.apple.finder.") {
                         persist("borders", "exclude-apps", tomlCommaSeparatedStringArray(excludedBorderApps))
                     }
@@ -121,6 +123,9 @@ struct ShortcutAppearanceSettingsView: View, SettingsPersisting {
             }
         }
         .navigationTitle("Appearance")
+        .onChange(of: searchTarget, initial: true) {
+            if searchTarget?.id == SettingsControl.borderExclusions.id { showsBorderExclusions = true }
+        }
     }
 
 

@@ -6,6 +6,7 @@ struct SettingsModeOptionsView: View {
     var model: ShortcutSettingsModel
     @State private var selected = mainModeId
     @State private var newModeName = ""
+    @State private var confirmsDeleteMode = false
 
     init(model: ShortcutSettingsModel, initialMode: String = mainModeId) {
         self.model = model
@@ -32,11 +33,30 @@ struct SettingsModeOptionsView: View {
                     }) { current in try addingSettingsMode(name, to: current) }
                 }.disabled(newModeName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.savingSettingIDs.contains("mode"))
             }
+            if selected != mainModeId {
+                Button("Delete Mode \u{201C}\(selected)\u{201D}…", role: .destructive) { confirmsDeleteMode = true }
+            }
             SettingsDescription("Modes use the shortcuts defined in Configuration. New modes include Escape to return to main; add an entry shortcut there when ready.")
         }
         .onChange(of: model.settingsRevision) {
             if config.modes[selected] == nil { selected = mainModeId }
         }
+        .confirmationDialog("Delete this mode?", isPresented: $confirmsDeleteMode, titleVisibility: .visible) {
+            Button("Delete Mode", role: .destructive) { deleteSelectedMode() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Mode \u{201C}\(selected)\u{201D} and its shortcuts will be removed from the configuration. This cannot be undone from here.")
+        }
+    }
+}
+
+extension SettingsModeOptionsView {
+    private func deleteSelectedMode() {
+        let name = selected
+        model.activeSettingTitle = "Binding mode"
+        persistSettingsDocumentEdit(model: model, settingIDs: ["mode"], onSaved: {
+            selected = mainModeId
+        }) { current in removeSettingsMode(in: current, name: name) }
     }
 }
 

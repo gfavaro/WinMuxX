@@ -12,6 +12,20 @@ func updateSettingsScalarConfig(in text: String, section: String?, key: String, 
     editSettingsConfig(in: text, section: section, key: key, renderedValue: renderedValue)
 }
 
+/// Drops every `[mode.<name>]` table (and its subtables) from the document.
+func removeSettingsMode(in text: String, name: String) -> String {
+    let lines = text.components(separatedBy: "\n")
+    let statements = settingsTomlStatements(lines)
+    let headerStarts = statements.filter { $0.headerPath != nil || $0.arrayHeaderPath != nil }.map(\.start)
+    var drop: Set<Int> = []
+    for statement in statements {
+        guard let path = statement.headerPath, path.count >= 2, path[0] == "mode", path[1] == name else { continue }
+        let blockEnd = headerStarts.filter { $0 > statement.start }.min() ?? lines.count
+        drop.formUnion(statement.start..<blockEnd)
+    }
+    return lines.enumerated().filter { !drop.contains($0.offset) }.map(\.element).joined(separator: "\n")
+}
+
 func removeSettingsConfigValue(in text: String, section: String?, key: String) -> String {
     editSettingsConfig(in: text, section: section, key: key, renderedValue: nil)
 }

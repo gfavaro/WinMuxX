@@ -63,7 +63,7 @@ struct SettingsGapSlider: View {
         guard value != savedValue else { return }
         value = max(0, value)
         maximum = max(maximum, value)
-        guard value != savedValue, lastSubmitted != value || model.failedSettingID == id else { return }
+        guard value != savedValue, lastSubmitted != value || model.failedSettingIDs.contains(id) else { return }
         lastSubmitted = value
         model.activeSettingTitle = title
         save()

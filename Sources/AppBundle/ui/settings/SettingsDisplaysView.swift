@@ -87,6 +87,7 @@ struct SettingsDisplaysView: View {
     @State private var selectedDisplay: String?
     @State private var pendingMove: (workspace: String, selector: String, visibleWorkspace: String?, displayName: String)?
     @State private var confirmsMove = false
+    @State private var confirmsRemoveName: String?
     @State private var error: String?
     var onGeneral: () -> Void
 
@@ -152,7 +153,7 @@ struct SettingsDisplaysView: View {
                         }
                         Spacer()
                         Button("Edit") { editAssignment(name) }
-                        Button("Remove") { removeAssignment(name) }
+                        Button("Remove") { confirmsRemoveName = name }
                     }
                 }
                 assignmentEditor
@@ -165,6 +166,19 @@ struct SettingsDisplaysView: View {
         .onChange(of: tray.workspaceSidebarWorkspaces) { displays.refresh() }
         .onChange(of: tray.workspaceSidebarMonitorScopes) { displays.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification).receive(on: RunLoop.main)) { _ in displays.refresh() }
+        .alert("Remove this assignment?", isPresented: Binding(
+            get: { confirmsRemoveName != nil },
+            set: { if !$0 { confirmsRemoveName = nil } }
+        )) {
+            Button("Cancel", role: .cancel) { confirmsRemoveName = nil }
+            Button("Remove", role: .destructive) {
+                if let name = confirmsRemoveName { confirmsRemoveName = nil; removeAssignment(name) }
+            }
+        } message: {
+            if let name = confirmsRemoveName {
+                Text("\(workspaceDisplayName(name)) will no longer be forced to its display; it can show anywhere again.")
+            }
+        }
         .alert("Bring this workspace here?", isPresented: $confirmsMove) {
             Button("Cancel", role: .cancel) { pendingMove = nil }
             Button("Bring Here") {

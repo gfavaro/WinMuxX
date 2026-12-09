@@ -73,7 +73,7 @@ final class SettingsSaveQueueTest: WorkspaceTestCase {
         model.saveQueue.enqueue { done.fulfill() }
         await fulfillment(of: [done], timeout: 1)
         XCTAssertEqual(model.failedSaveRevision, before + 2, "Each failure is counted")
-        XCTAssertEqual(model.failedSettingID, "gaps.inner.horizontal")
+        XCTAssertEqual(model.failedSettingIDs, ["gaps.inner.horizontal"])
     }
 
     func testReloadFailureRetainsDraftAndRetryDoesNotClearNewerEdit() async {
@@ -98,7 +98,7 @@ final class SettingsSaveQueueTest: WorkspaceTestCase {
         model.saveQueue.enqueue { completed.fulfill() }
         await fulfillment(of: [completed], timeout: 1)
         XCTAssertNotNil(model.errorMessage)
-        XCTAssertEqual(model.failedSettingID, "gaps.outer.left")
+        XCTAssertEqual(model.failedSettingIDs, ["gaps.outer.left"])
         XCTAssertEqual(model.failedSettingTitle, "Left gap")
         XCTAssertEqual(model.failedSaveRevision, 1)
         XCTAssertFalse(drafts.entries.isEmpty)

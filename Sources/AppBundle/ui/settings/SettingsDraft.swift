@@ -82,13 +82,36 @@ struct SettingsSaveSummary: View {
                     .font(.headline)
                 if let retry = model.retrySettingsSave {
                     SettingsDescription("Your changes have been kept. Review the field or retry the save.")
-                    Button("Retry save", action: retry)
+                    HStack(spacing: 8) {
+                        Button("Retry save", action: retry)
+                        if let failed = model.failedSettingIDs.sorted().first,
+                           let control = SettingsControl(rawValue: failed) {
+                            Button("Show \(control.title)") {
+                                model.pendingSearchDestination = SettingsSearchDestination(id: control.id)
+                            }
+                        }
+                    }
                 }
                 DisclosureGroup("Error details") { Text(error).textSelection(.enabled) }
             }
             .accessibilityElement(children: .contain)
         } else if additionalUnsaved || !drafts.entries.isEmpty || model.bindingsDraftRevision != model.savedBindingsRevision || model.configurationDraft != nil {
-            Label("Unsaved changes", systemImage: "pencil").foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                Label(drafts.entries.isEmpty ? "Unsaved changes" : "Unsaved changes (\(drafts.entries.count))", systemImage: "pencil")
+                    .foregroundStyle(.secondary)
+                if !drafts.entries.isEmpty {
+                    Menu("Review") {
+                        ForEach(drafts.entries.keys.sorted(), id: \.self) { id in
+                            Button("Discard \(SettingsControl(rawValue: id)?.title ?? id)") {
+                                drafts.acknowledge(drafts.entries.filter { $0.key == id })
+                            }
+                        }
+                        Divider()
+                        Button("Discard All", role: .destructive) { drafts.acknowledge(drafts.entries) }
+                    }
+                    .menuStyle(.borderlessButton)
+                }
+            }
         }
     }
 }

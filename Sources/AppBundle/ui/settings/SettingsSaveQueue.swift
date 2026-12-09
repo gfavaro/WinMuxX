@@ -38,7 +38,7 @@ extension ShortcutSettingsModel {
             savingSettingIDs.formUnion(ids)
             defer { savingSettingIDs.subtract(ids) }
             retrySettingsSave = nil
-            failedSettingID = nil
+            failedSettingIDs = []
             failedSettingTitle = nil
             errorMessage = nil
             do {
@@ -46,7 +46,7 @@ extension ShortcutSettingsModel {
             } catch {
                 retrySettingsSave = retry
                 errorMessage = error.localizedDescription
-                failedSettingID = ids.sorted().first
+                failedSettingIDs = Set(ids)
                 failedSettingTitle = title
                 failedSaveRevision += 1
             }

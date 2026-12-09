@@ -3,6 +3,8 @@ import SwiftUI
 import Common
 
 struct ShortcutBehaviorSettingsView: View, SettingsPersisting {
+    @Environment(\.settingsSearchTarget) private var searchTarget
+    @State private var showsNormalization = false
     private var minimums = PersistedAppMinimums.shared
     var model: ShortcutSettingsModel
     var settingsModel: ShortcutSettingsModel { model }
@@ -28,6 +30,7 @@ struct ShortcutBehaviorSettingsView: View, SettingsPersisting {
     @SettingsDraft("enable-normalization-opposite-orientation-for-nested-containers", load: { config.enableNormalizationOppositeOrientationForNestedContainers }) private var normalizeNestedContainers: Bool
     @SettingsDraft("focus-follows-mouse", load: { config.focusFollowsMouse }) private var focusFollowsMouse: Bool
     @State private var confirmsForgetAllMinimums = false
+    @State private var confirmsForgetApp: AppMinimumEvidence?
     @State private var fitIssues: [WorkspaceFitIssue] = []
 
     @SettingsDraft("fullscreen-height", load: { config.fullscreenHeight ?? 1.0 }) private var fullscreenHeight: Double
@@ -60,9 +63,10 @@ struct ShortcutBehaviorSettingsView: View, SettingsPersisting {
                         .init(value: DefaultRootLayoutChoice.container(.tabGroup), title: "Tabbed", pictogram: .tabbed),
                         .init(value: DefaultRootLayoutChoice.scrolling, title: "Scrolling", pictogram: .scrolling),
                     ],
-                    help: "Used for new workspaces. Dwindle splits the focused area for each new window; Master keeps one main window with the others beside it; Scrolling lays the windows out as a strip of columns. Selecting Dwindle also updates existing tiled workspaces.") {
+                    help: "Used for new workspaces. Dwindle splits the focused area for each new window; Master keeps one main window with the others beside it; Scrolling lays the windows out as a strip of columns.") {
                     persistRootString("default-root-container-layout", defaultLayout.rawValue)
                 }
+                SettingsDescription("Note: choosing Dwindle also updates existing tiled workspaces, not just new ones.")
                 SettingsPicker(.defaultOrientation, selection: $defaultOrientation, help: "Controls how new tiled containers split.") {
                     Text("Automatic").tag(DefaultContainerOrientation.auto)
                     Text("Horizontal").tag(DefaultContainerOrientation.horizontal)
@@ -155,7 +159,7 @@ struct ShortcutBehaviorSettingsView: View, SettingsPersisting {
                     fitDiagnosticsSection
                 }
                 SettingsToggle(.shakeToToggleTiling, isOn: $enableShakeToToggleTiling, help: "Shake a window by its title bar to switch between floating and tiled.") { persistRootBool("enable-shake-to-toggle-tiling", enableShakeToToggleTiling) }
-                DisclosureGroup("Container normalization") {
+                DisclosureGroup("Container normalization", isExpanded: $showsNormalization) {
                 SettingsToggle("Flatten matching containers", id: "enable-normalization-flatten-containers", isOn: $flattenContainers, help: "Simplify adjacent containers with the same layout orientation.") { persistRootBool("enable-normalization-flatten-containers", flattenContainers) }
                 SettingsToggle("Normalize nested orientations", id: "enable-normalization-opposite-orientation-for-nested-containers", isOn: $normalizeNestedContainers, help: "Avoid nested tiled containers with the same orientation.") { persistRootBool("enable-normalization-opposite-orientation-for-nested-containers", normalizeNestedContainers) }
                 }
@@ -163,12 +167,32 @@ struct ShortcutBehaviorSettingsView: View, SettingsPersisting {
 
         }
         .navigationTitle("Layout & Input")
+        .onChange(of: searchTarget, initial: true) {
+            if let id = searchTarget?.id,
+               [SettingsControl.flattenContainers.id, SettingsControl.normalizeNestedContainers.id].contains(id) {
+                showsNormalization = true
+            }
+        }
         .onAppear { refreshFitDiagnostics() }
         .onChange(of: minimums.revision) { refreshFitDiagnostics() }
         .confirmationDialog("Forget all learned minimum sizes?", isPresented: $confirmsForgetAllMinimums, titleVisibility: .visible) {
             Button("Forget All", role: .destructive) { minimums.forgetAll() }
         } message: {
             Text("WinMuxX will relearn app minimums from future resize attempts.")
+        }
+        .confirmationDialog("Forget this app's learned minimum size?", isPresented: Binding(
+            get: { confirmsForgetApp != nil },
+            set: { if !$0 { confirmsForgetApp = nil } }
+        ), titleVisibility: .visible) {
+            Button("Forget", role: .destructive) {
+                if let evidence = confirmsForgetApp { minimums.forget(evidence.bundleId) }
+                confirmsForgetApp = nil
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            if let evidence = confirmsForgetApp {
+                Text("\(minimumAppName(evidence.bundleId)) (\(evidence.bundleId)) will be tiled without its learned minimum until relearned.")
+            }
         }
 
     }
@@ -195,7 +219,7 @@ struct ShortcutBehaviorSettingsView: View, SettingsPersisting {
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                         }
-                        Button("Forget") { minimums.forget(evidence.bundleId) }
+                        Button("Forget") { confirmsForgetApp = evidence }
                             .buttonStyle(.borderless)
                     }
                     .padding(.vertical, 4)

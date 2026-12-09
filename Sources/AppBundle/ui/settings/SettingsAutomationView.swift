@@ -6,6 +6,7 @@ enum SettingsAutomationSection: String, CaseIterable {
 }
 
 struct ShortcutAutomationSettingsView: View {
+    @Environment(\.settingsSearchTarget) private var searchTarget
     @AppStorage("settings.automationSection") private var storedSection = SettingsAutomationSection.rules.rawValue
     var model: ShortcutSettingsModel
     var rules: SettingsWindowRulesModel
@@ -31,6 +32,14 @@ struct ShortcutAutomationSettingsView: View {
             }
         }
         .navigationTitle("Automation")
+        .onChange(of: searchTarget, initial: true) {
+            let eventIds = [SettingsControl.afterStartupCommand.id, SettingsControl.execOnWorkspaceChange.id,
+                            SettingsControl.onFocusChanged.id, SettingsControl.onFocusedMonitorChanged.id,
+                            SettingsControl.onDisplayChanged.id, SettingsControl.onModeChanged.id]
+            if let id = searchTarget?.id, eventIds.contains(id) {
+                storedSection = SettingsAutomationSection.events.rawValue
+            }
+        }
     }
 
     private var events: some View {
@@ -44,7 +53,7 @@ struct ShortcutAutomationSettingsView: View {
             }
             SettingsSection("Startup") {
                 SettingsMultilineField(
-                    "After startup",
+                    "After startup", id: "after-startup-command",
                     text: $startupCommands,
                     help: "One command per line. Commands run after WinMuxX finishes starting.",
                     savedValue: config.afterStartupCommand.map { $0.args.description }.joined(separator: "\n")

@@ -156,6 +156,7 @@ struct SettingsDoubleStepper: View {
                 Spacer()
                 TextField(title, value: $value, format: .number)
                     .labelsHidden().multilineTextAlignment(.trailing).frame(width: 80, height: 28)
+                    .accessibilityIdentifier(id)
                     .focused($focused).onSubmit { commit() }
                     .accessibilityLabel(title).accessibilityValue("\(value) points")
                 Text("pt").foregroundStyle(.secondary).accessibilityHidden(true)
@@ -331,6 +332,7 @@ struct SettingsMultilineField: View {
                 text = value
                 wasEdited = true
             }))
+                .accessibilityIdentifier(id)
                 .font(.system(.body, design: .monospaced))
                 .frame(minHeight: 80)
                 .accessibilityLabel(title).accessibilityHint(help)
@@ -344,7 +346,7 @@ struct SettingsMultilineField: View {
         .settingsAutosave(value: text, enabled: wasEdited && !isSaving) { commit() }
         // The revision counts every failure: the same field failing twice in one turn is still seen.
         .onChange(of: ShortcutSettingsModel.shared.failedSaveRevision) {
-            if ShortcutSettingsModel.shared.failedSettingID == id { isSaving = false }
+            if ShortcutSettingsModel.shared.failedSettingIDs.contains(id) { isSaving = false }
         }
     }
 
@@ -512,7 +514,7 @@ struct SettingsFieldFeedback: ViewModifier {
     func body(content: Content) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             content
-            if model.failedSettingID == id, let error = model.errorMessage {
+            if model.failedSettingIDs.contains(id), let error = model.errorMessage {
                 Label(error, systemImage: "exclamationmark.triangle")
                     .font(.callout).textSelection(.enabled)
                     .accessibilityLabel("Could not save \(title). \(error)")

@@ -269,6 +269,11 @@ struct ShortcutSettingsView: View {
             }
 
             .environment(\.settingsSearchTarget, searchTarget)
+            .onChange(of: model.pendingSearchDestination) { _, destination in
+                guard let destination, let control = SettingsControl(rawValue: destination.id) else { return }
+                select(.control(control))
+                model.pendingSearchDestination = nil
+            }
             .onChange(of: settingsSearch) { searchTarget = nil; selectedControl = nil }
             .navigationTitle(selectedItem?.label ?? "")
         }

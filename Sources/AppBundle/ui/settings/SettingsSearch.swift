@@ -88,6 +88,23 @@ enum SettingsControl: String, CaseIterable, Identifiable {
     case gapOuterRight = "gaps.outer.right"
     case gapOuterTop = "gaps.outer.top"
     case gapOuterBottom = "gaps.outer.bottom"
+    case afterStartupCommand = "after-startup-command"
+    case execOnWorkspaceChange = "exec-on-workspace-change"
+    case onFocusChanged = "on-focus-changed"
+    case onFocusedMonitorChanged = "on-focused-monitor-changed"
+    case onDisplayChanged = "on-display-changed"
+    case onModeChanged = "on-mode-changed"
+    case borderWidth = "borders.width"
+    case activeBorderColor = "borders.active-color"
+    case borderExclusions = "borders.exclude-apps"
+    case flattenContainers = "enable-normalization-flatten-containers"
+    case normalizeNestedContainers = "enable-normalization-opposite-orientation-for-nested-containers"
+    case persistentWorkspaces = "persistent-workspaces"
+    case shortcutsPreset = "shortcuts-preset"
+    case modifierAlt = "modifiers.alt"
+    case modifierCmd = "modifiers.cmd"
+    case modifierCtrl = "modifiers.ctrl"
+    case modifierShift = "modifiers.shift"
 
     var id: String { rawValue }
 
@@ -117,8 +134,8 @@ enum SettingsControl: String, CaseIterable, Identifiable {
             case .automaticallyUnhideApps: "Unhide macOS-hidden apps"
             case .defaultLayout: "Root layout"
             case .defaultOrientation: "Root orientation"
-            case .fullscreenHeight: "Height"
-            case .fullscreenWidth: "Width"
+            case .fullscreenHeight: "Fullscreen height"
+            case .fullscreenWidth: "Fullscreen width"
             case .workspaceSwipes: "Workspace gesture"
             case .focusFollowsMouse: "Focus windows under the pointer"
             case .windowActionsHold: "Hold to show window actions"
@@ -149,6 +166,23 @@ enum SettingsControl: String, CaseIterable, Identifiable {
             case .gapOuterRight: "Outer right gap"
             case .gapOuterTop: "Outer top gap"
             case .gapOuterBottom: "Outer bottom gap"
+            case .afterStartupCommand: "After startup"
+            case .execOnWorkspaceChange: "On workspace change"
+            case .onFocusChanged: "On focus change"
+            case .onFocusedMonitorChanged: "On focused monitor change"
+            case .onDisplayChanged: "On display change"
+            case .onModeChanged: "On mode change"
+            case .borderWidth: "Border width"
+            case .activeBorderColor: "Active border color"
+            case .borderExclusions: "Border-excluded apps"
+            case .flattenContainers: "Flatten matching containers"
+            case .normalizeNestedContainers: "Normalize nested orientations"
+            case .persistentWorkspaces: "Persistent workspaces"
+            case .shortcutsPreset: "Shortcuts preset"
+            case .modifierAlt: "Alt modifier side"
+            case .modifierCmd: "Command modifier side"
+            case .modifierCtrl: "Control modifier side"
+            case .modifierShift: "Shift modifier side"
         }
     }
 
@@ -163,6 +197,11 @@ enum SettingsControl: String, CaseIterable, Identifiable {
             case .menuBarIconAppearance, .inactiveBorderColor, .accentColor: .appearance
             case .workspaceSwipes: .workspaces
             case .gapInnerHorizontal, .gapInnerVertical, .gapOuterLeft, .gapOuterRight, .gapOuterTop, .gapOuterBottom: .windows
+            case .afterStartupCommand, .execOnWorkspaceChange, .onFocusChanged, .onFocusedMonitorChanged, .onDisplayChanged, .onModeChanged: .automation
+            case .borderWidth, .activeBorderColor, .borderExclusions: .appearance
+            case .flattenContainers, .normalizeNestedContainers: .windows
+            case .persistentWorkspaces: .workspaces
+            case .shortcutsPreset, .modifierAlt, .modifierCmd, .modifierCtrl, .modifierShift: .shortcuts
         }
     }
 }
