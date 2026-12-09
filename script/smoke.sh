@@ -17,6 +17,9 @@ fail() { echo "FAIL  $1"; failures=$((failures + 1)); }
 skip() { echo "SKIP  $1"; }
 wm() { "${cli[@]}" "$@" 2>&1; }
 space_of() { wm list-windows --monitor all --format '%{window-id} %{workspace}' | awk -v id="$1" '$1 == id { print $2 }'; }
+# Numeric workspace targets are sidebar slots (ADR-015), not names: resolve a
+# workspace name to its 1-based slot among numbered workspaces in presentation order.
+ws_index() { wm list-workspaces --all | awk -v target="$1" '/^[0-9]+$/ { n++; if ($0 == target) { print n; exit } }'; }
 crash_count() { ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -c '^WinMux'; }
 # The app macOS has in front, not WinMuxX's own focus record.
 front_app() { lsappinfo info -only name "$(lsappinfo front)" | head -1 | sed 's/.*"\(.*\)".*/\1/'; }
@@ -80,13 +83,13 @@ else
         # Another desktop on any display that has more than one; the window can join any desktop.
         other=$(wm list-workspaces --all --format '%{workspace} %{workspace-is-visible}' | awk -v home="$home" '$2 == "false" && $1 != home { print $1; exit }')
         if [ -n "$other" ]; then
-            wm move-node-to-workspace --window-id "$window" "$other" >/dev/null
+            wm move-node-to-workspace --window-id "$window" "$(ws_index "$other")" >/dev/null
             sleep 0.5
             [ "$(space_of "$window")" = "$other" ] && pass "move-node-to-workspace $other" || fail "move-node-to-workspace $other"
             # Virtual workspaces hide a window that is not showing by parking it off screen.
             { [ "$(win shown "$window")" = hidden ] && pass "a window on a hidden workspace is out of sight" ||
                 fail "a window on a hidden workspace is out of sight: $(win frame "$window")"; }
-            wm move-node-to-workspace --window-id "$window" "$home" >/dev/null
+            wm move-node-to-workspace --window-id "$window" "$(ws_index "$home")" >/dev/null
             sleep 0.5
             [ "$(space_of "$window")" = "$home" ] && pass "move back to workspace $home" || fail "move back to workspace $home"
             { [ "$(win shown "$window")" = shown ] && pass "and it is shown again" ||
@@ -96,18 +99,18 @@ else
         fi
         if [ -n "$other" ]; then
             start=$(wm list-workspaces --monitor focused --visible)
-            wm move-node-to-workspace --window-id "$window" --focus-follows-window "$other" >/dev/null
+            wm move-node-to-workspace --window-id "$window" --focus-follows-window "$(ws_index "$other")" >/dev/null
             sleep 1.5
             [ "$(front_app)" = "TextEdit" ] && pass "focus follows a moved window (macOS front app)" || fail "focus follows a moved window: front is $(front_app)"
-            wm workspace "$home" >/dev/null
+            wm workspace "$(ws_index "$home")" >/dev/null
             sleep 1.5
             wm focus --window-id "$window" >/dev/null
             sleep 1.5
             [ "$(front_app)" = "TextEdit" ] && [ "$(space_of "$window")" = "$other" ] && pass "focus --window-id on a workspace not showing" ||
                 fail "focus --window-id on a workspace not showing: front is $(front_app)"
-            wm move-node-to-workspace --window-id "$window" "$home" >/dev/null
+            wm move-node-to-workspace --window-id "$window" "$(ws_index "$home")" >/dev/null
             sleep 0.5
-            wm workspace "$start" >/dev/null 2>&1
+            wm workspace "$(ws_index "$start")" >/dev/null 2>&1
         fi
         if [ "$monitors" -ge 2 ]; then
             before=$(space_of "$window")
@@ -116,7 +119,7 @@ else
             away=$(space_of "$window")
             [ -n "$away" ] && [ "$away" != "$before" ] && pass "move-node-to-monitor next (desktop $away)" ||
                 fail "move-node-to-monitor next: from $before, now ${away:-unknown}: ${output:-no output}"
-            wm move-node-to-workspace --window-id "$window" "$home" >/dev/null
+            wm move-node-to-workspace --window-id "$window" "$(ws_index "$home")" >/dev/null
             sleep 0.5
             [ "$(space_of "$window")" = "$home" ] && pass "move back from the other display" || fail "move back from the other display"
         else
@@ -144,7 +147,7 @@ if [ -z "$away_target" ]; then
     skip "switch the other display's workspace (no display without the pointer has two workspaces)"
 else
     started=$(perl -MTime::HiRes=time -e 'printf "%d", time * 1000')
-    wm workspace "$away_target" >/dev/null
+    wm workspace "$(ws_index "$away_target")" >/dev/null
     for _ in $(seq 1 30); do [ "$(shown "$away_target")" = true ] && break; sleep 0.1; done
     landed=$(( $(perl -MTime::HiRes=time -e 'printf "%d", time * 1000') - started ))
     [ "$(shown "$away_target")" = true ] && pass "switch the other display to workspace $away_target (${landed} ms)" ||
@@ -157,14 +160,14 @@ else
         { [ "$now_mouse" = "$now_focused" ] && pass "pointer followed focus to display $now_focused (config callback)" ||
             fail "pointer left on display $now_mouse; focus is on display $now_focused"; }
     # Two requests back to back, as rapid sidebar clicks send them: the last one wins.
-    wm workspace "$away_shown" >/dev/null & wm workspace "$away_target" >/dev/null; wait
-    wm workspace "$away_shown" >/dev/null
+    wm workspace "$(ws_index "$away_shown")" >/dev/null & wm workspace "$(ws_index "$away_target")" >/dev/null; wait
+    wm workspace "$(ws_index "$away_shown")" >/dev/null
     sleep 0.3
     [ "$(shown "$away_shown")" = true ] && pass "rapid switches on the other display end on workspace $away_shown" ||
         fail "rapid switches on the other display: workspace $away_shown not showing"
 fi
 
-restore_output=$([ -n "$start_focus" ] && wm workspace "$start_focus")
+restore_output=$([ -n "$start_focus" ] && wm workspace "$(ws_index "$start_focus")")
 # Focus lands after the command returns.
 for _ in $(seq 1 30); do [ "$(wm list-workspaces --focused)" = "$start_focus" ] && break; sleep 0.1; done
 [ "$(wm list-workspaces --focused)" = "$start_focus" ] && pass "focus returned to workspace $start_focus" ||
