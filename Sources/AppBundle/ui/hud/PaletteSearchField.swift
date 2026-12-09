@@ -45,10 +45,8 @@ struct PaletteSearchField: NSViewRepresentable {
         field.target = nil
     }
 
-    @MainActor final class Coordinator: NSObject, NSSearchFieldDelegate {
+    @MainActor final class Coordinator: SearchFieldCoordinatorBase<PaletteSearchCommand> {
         var parent: PaletteSearchField
-        var isAttached = true
-        private var didFocus = false
         private var focusScheduled = false
 
         init(parent: PaletteSearchField) { self.parent = parent }
@@ -65,29 +63,22 @@ struct PaletteSearchField: NSViewRepresentable {
             }
         }
 
-        func controlTextDidChange(_ notification: Notification) {
-            guard let field = notification.object as? NSSearchField else { return }
-            searchChanged(field)
+        override func shouldApplyText(_ field: NSSearchField) -> Bool {
+            isAttached && !overlayHasMarkedText(field.currentEditor())
         }
 
-        @objc func searchChanged(_ field: NSSearchField) {
-            guard isAttached, !overlayHasMarkedText(field.currentEditor()) else { return }
-            parent.text = field.stringValue
-        }
+        override func applyText(_ string: String) { parent.text = string }
 
-        func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
-            guard isAttached, !textView.hasMarkedText() else { return false }
-            let command: PaletteSearchCommand
+        override func command(for selector: Selector) -> PaletteSearchCommand? {
             switch selector {
-            case #selector(NSResponder.moveUp(_:)): command = .previous
-            case #selector(NSResponder.moveDown(_:)): command = .next
-            case #selector(NSResponder.insertNewline(_:)): command = .activate
-            case #selector(NSResponder.cancelOperation(_:)): command = .dismiss
-            default: return false
+            case #selector(NSResponder.moveUp(_:)): return .previous
+            case #selector(NSResponder.moveDown(_:)): return .next
+            case #selector(NSResponder.insertNewline(_:)): return .activate
+            case #selector(NSResponder.cancelOperation(_:)): return .dismiss
+            default: return nil
             }
-            parent.text = textView.string
-            parent.onCommand(command)
-            return true
         }
+
+        override func perform(_ command: PaletteSearchCommand) { parent.onCommand(command) }
     }
 }

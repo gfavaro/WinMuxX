@@ -6,6 +6,34 @@ func persistSettingsConfig(section: String?, key: String, renderedValue: String,
     persistSettingsConfigEdits([SettingsConfigEdit(section: section, key: key, renderedValue: renderedValue)], model: model, onSaved: onSaved)
 }
 
+/// Settings panes persist through the shared save queue; the helpers below are the
+/// one-line shims panes used to copy per-view (`persist`, `persistRootBool`, …).
+/// A pane conforms by exposing its model as `settingsModel`; call sites keep
+/// their names. Panes with genuinely different saves (mode options) keep their own.
+@MainActor
+protocol SettingsPersisting {
+    var settingsModel: ShortcutSettingsModel { get }
+}
+
+@MainActor
+extension SettingsPersisting {
+    func persist(_ section: String?, _ key: String, _ value: String) {
+        persistSettingsConfig(section: section, key: key, renderedValue: value, model: settingsModel)
+    }
+
+    func persistConfig(section: String?, key: String, value: String) {
+        persist(section, key, value)
+    }
+
+    func persistRootBool(_ key: String, _ value: Bool) {
+        persist(nil, key, value ? "true" : "false")
+    }
+
+    func persistRootString(_ key: String, _ value: String) {
+        persist(nil, key, "'\(value)'")
+    }
+}
+
 @MainActor
 func persistSettingsConfigEdits(_ edits: [SettingsConfigEdit], model: ShortcutSettingsModel, draftIDs: Set<String> = [], draftSnapshot: [String: SettingsDraftStore.Entry]? = nil, onSaved: (() -> Void)? = nil) {
     let settingIDs = Set(edits.map { [$0.section, $0.key].compactMap { $0 }.joined(separator: ".") })

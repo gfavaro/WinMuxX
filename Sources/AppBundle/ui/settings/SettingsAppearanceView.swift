@@ -1,7 +1,8 @@
 import SwiftUI
 
-struct ShortcutAppearanceSettingsView: View {
+struct ShortcutAppearanceSettingsView: View, SettingsPersisting {
     var model: ShortcutSettingsModel
+    var settingsModel: ShortcutSettingsModel { model }
     @SettingsDraft("appearance", load: { config.appearance }) private var appearance: AppAppearance
     @SettingsDraft("menu-bar.indicator", load: { config.menuBar.indicator }) private var menuBarIndicator: MenuBarIndicator
     @SettingsDraft("menu-bar.icon-appearance", load: { config.menuBar.iconAppearance }) private var menuBarIconAppearance: MenuBarIconAppearance
@@ -175,7 +176,6 @@ struct ShortcutAppearanceSettingsView: View {
         }
     }
 
-    private func persist(_ section: String?, _ key: String, _ value: String) { persistSettingsConfig(section: section, key: key, renderedValue: value, model: model) }
 }
 
 private func settingsConstantValue(_ value: DynamicConfigValue<Int>) -> Int {

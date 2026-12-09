@@ -46,10 +46,8 @@ struct WorkspaceSidebarSearchField: NSViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
 
     @MainActor
-    final class Coordinator: NSObject, NSSearchFieldDelegate {
+    final class Coordinator: SearchFieldCoordinatorBase<WorkspaceSidebarInlineTextKey> {
         var parent: WorkspaceSidebarSearchField
-        var didFocus = false
-        var isAttached = true
 
         init(parent: WorkspaceSidebarSearchField) { self.parent = parent }
 
@@ -77,29 +75,20 @@ struct WorkspaceSidebarSearchField: NSViewRepresentable {
             parent.onEditorReady(panel)
         }
 
-        func controlTextDidChange(_ notification: Notification) {
-            guard let field = notification.object as? NSSearchField else { return }
-            parent.text = field.stringValue
-        }
+        override func applyText(_ string: String) { parent.text = string }
 
-        @objc func searchChanged(_ field: NSSearchField) {
-            parent.text = field.stringValue
-        }
-
-        func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
-            // Composition and all editing commands belong to the native editor.
-            guard !textView.hasMarkedText() else { return false }
-            let command: WorkspaceSidebarInlineTextKey
+        override func command(for selector: Selector) -> WorkspaceSidebarInlineTextKey? {
+            // Composition and all editing commands belong to the native editor
+            // (the base template refuses marked text before mapping).
             switch selector {
-                case #selector(NSResponder.moveUp(_:)): command = .moveUp
-                case #selector(NSResponder.moveDown(_:)): command = .moveDown
-                case #selector(NSResponder.insertNewline(_:)): command = .commit
-                case #selector(NSResponder.cancelOperation(_:)): command = .cancel
-                default: return false
+                case #selector(NSResponder.moveUp(_:)): return .moveUp
+                case #selector(NSResponder.moveDown(_:)): return .moveDown
+                case #selector(NSResponder.insertNewline(_:)): return .commit
+                case #selector(NSResponder.cancelOperation(_:)): return .cancel
+                default: return nil
             }
-            parent.text = textView.string
-            parent.onCommand(command)
-            return true
         }
+
+        override func perform(_ command: WorkspaceSidebarInlineTextKey) { parent.onCommand(command) }
     }
 }

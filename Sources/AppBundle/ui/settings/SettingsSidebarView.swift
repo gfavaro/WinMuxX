@@ -1,7 +1,8 @@
 import SwiftUI
 
-struct ShortcutSidebarSettingsView: View {
+struct ShortcutSidebarSettingsView: View, SettingsPersisting {
     var model: ShortcutSettingsModel
+    var settingsModel: ShortcutSettingsModel { model }
     @SettingsDraft("workspace-sidebar.enabled", load: { config.workspaceSidebar.enabled }) private var sidebarEnabled: Bool
     @SettingsDraft("workspace-sidebar.enable-focus", load: { config.workspaceSidebar.enableFocus }) private var sidebarFocusEnabled: Bool
     @SettingsDraft("workspace-sidebar.display-mode", load: { SettingsSidebarDisplayMode(config.workspaceSidebar) }) private var sidebarDisplayMode: SettingsSidebarDisplayMode
@@ -90,5 +91,4 @@ struct ShortcutSidebarSettingsView: View {
     }
     private func sidebarBool(_ key: String, _ value: Bool) { persist("workspace-sidebar", key, value ? "true" : "false") }
     private func sidebarInt(_ key: String, _ value: Int) { persist("workspace-sidebar", key, "\(value)") }
-    private func persist(_ section: String?, _ key: String, _ value: String) { persistSettingsConfig(section: section, key: key, renderedValue: value, model: model) }
 }

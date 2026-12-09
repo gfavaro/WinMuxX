@@ -2,9 +2,10 @@ import AppKit
 import SwiftUI
 import Common
 
-struct ShortcutBehaviorSettingsView: View {
+struct ShortcutBehaviorSettingsView: View, SettingsPersisting {
     private var minimums = PersistedAppMinimums.shared
     var model: ShortcutSettingsModel
+    var settingsModel: ShortcutSettingsModel { model }
     @SettingsDraft("window-tabs.enabled", load: { config.windowTabs.enabled }) private var tabEnabled: Bool
     @SettingsDraft("window-tabs.height", load: { config.windowTabs.height }) private var tabHeight: Int
     @SettingsDraft("workspace-swipe.enabled", load: { config.workspaceSwipe.enabled }) private var workspaceSwipes: Bool
@@ -255,14 +256,6 @@ struct ShortcutBehaviorSettingsView: View {
         }
     }
 
-    private func persistRootBool(_ key: String, _ value: Bool) {
-        persistConfig(section: nil, key: key, value: value ? "true" : "false")
-    }
-
-    private func persistRootString(_ key: String, _ value: String) { persistConfig(section: nil, key: key, value: "'\(value)'") }
-    private func persistConfig(section: String?, key: String, value: String) {
-        persistSettingsConfig(section: section, key: key, renderedValue: value, model: model)
-    }
 }
 
 

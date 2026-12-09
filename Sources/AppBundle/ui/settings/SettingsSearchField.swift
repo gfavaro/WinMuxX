@@ -1,6 +1,10 @@
 import AppKit
 import SwiftUI
 
+enum SettingsSearchSubmit {
+    case submit
+}
+
 /// The Settings sidebar search field. SwiftUI's `.searchable` field ignored ⌘F and never
 /// reported Return on the supported macOS versions; this AppKit field handles both.
 struct SettingsSearchField: NSViewRepresentable {
@@ -33,27 +37,22 @@ struct SettingsSearchField: NSViewRepresentable {
         field.target = nil
     }
 
-    @MainActor final class Coordinator: NSObject, NSSearchFieldDelegate {
+    @MainActor final class Coordinator: SearchFieldCoordinatorBase<SettingsSearchSubmit> {
         var parent: SettingsSearchField
 
         init(parent: SettingsSearchField) { self.parent = parent }
 
-        func controlTextDidChange(_ notification: Notification) {
-            guard let field = notification.object as? NSSearchField else { return }
-            searchChanged(field)
+        override func shouldApplyText(_ field: NSSearchField) -> Bool {
+            !overlayHasMarkedText(field.currentEditor())
         }
 
-        @objc func searchChanged(_ field: NSSearchField) {
-            guard !overlayHasMarkedText(field.currentEditor()) else { return }
-            parent.text = field.stringValue
+        override func applyText(_ string: String) { parent.text = string }
+
+        override func command(for selector: Selector) -> SettingsSearchSubmit? {
+            selector == #selector(NSResponder.insertNewline(_:)) ? .submit : nil
         }
 
-        func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
-            guard selector == #selector(NSResponder.insertNewline(_:)), !textView.hasMarkedText() else { return false }
-            parent.text = textView.string
-            parent.onSubmit()
-            return true
-        }
+        override func perform(_ command: SettingsSearchSubmit) { parent.onSubmit() }
     }
 }
 

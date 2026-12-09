@@ -1,7 +1,8 @@
 import SwiftUI
 
-struct ShortcutGeneralSettingsView: View {
+struct ShortcutGeneralSettingsView: View, SettingsPersisting {
     var model: ShortcutSettingsModel
+    var settingsModel: ShortcutSettingsModel { model }
     @SettingsDraft("start-at-login", load: { config.startAtLogin }) private var startAtLogin: Bool
     @SettingsDraft("auto-reload-config", load: { config.autoReloadConfig }) private var autoReloadConfig: Bool
 
@@ -40,7 +41,4 @@ struct ShortcutGeneralSettingsView: View {
         .navigationTitle("General")
     }
 
-    private func persistRootBool(_ key: String, _ value: Bool) {
-        persistSettingsConfig(section: nil, key: key, renderedValue: value ? "true" : "false", model: model)
-    }
 }

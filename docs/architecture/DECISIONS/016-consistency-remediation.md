@@ -146,22 +146,41 @@ Done, each verified by focused tests then the full gate:
   rejects conditional casts to CoreFoundation types outright), and the
   remaining `orDie()` sites are invariant- or parser-guarded.
 
+- The AX layout walk now consumes the same `splitChildFrames` dispatch
+  (extended with each tile's virtual frame), still recomputing frames per
+  container between awaits as before.
+- Contained `UInt64` counters migrated to `GenerationCounter`:
+  SwitcherPalette presentation, NoticePanel, scrolling minimap, monitor
+  configuration observer, SettingsDraft saved-values, SideFilteredHotkeys
+  recovery, `MacWindow` frame requests, `Window` native-state observations
+  (token API now returns `Generation`; event records use `.raw`), and
+  `TreeNode` binding generation (read-only `UInt64` facade kept for frozen
+  snapshots). Persisted counters (`PersistedAppMinimums`) and exported
+  session/wallpaper generations keep their `UInt64` shapes.
+- `FrameRecovery` and `WindowMotion` are runtime-owned (`runtime.frameRecovery`,
+  `runtime.windowMotion`) instead of process singletons, so test fixtures get
+  fresh budgets/jobs per runtime; their display-link clocks already retained
+  the instance directly. The remaining process-lifetime UI singletons
+  (`TrayMenuModel`, sidebar/palette controllers) stay shared by design —
+  they own AppKit surfaces that outlive any one runtime binding.
+- `SearchFieldCoordinatorBase<Command>` carries the shared search-field
+  delegate plumbing (text-change routing, marked-text policy hook,
+  selector-to-command template); the palette, sidebar and Settings fields
+  keep their genuinely different focus scheduling and command mapping as
+  overrides. Settings panes conform to `SettingsPersisting`, which supplies
+  the formerly per-view `persist`/`persistRootBool`/`persistRootString`/
+  `persistConfig` one-liners from one extension; Mode options keeps its own
+  document-edit save, which is a different mechanism.
+
 Assessed and deferred with reasons (each is its own later slice, not done
 silently here):
 
-- Merging the remaining *walkers* (`layoutRecursive` vs the pure geometry
-  walk) into one traversal: their outputs and side effects differ (AX
-  application with per-container frame recomputation between awaits vs pure
-  frame maps), and the frame computation they share is now unified above.
-  A single traversal would need the AX walk to tolerate precomputed frames
-  across awaits — a behavior decision of its own.
-- Full singleton convergence onto `WinMuxRuntime` (the process-lifetime UI
-  singletons `TrayMenuModel`, sidebar/palette controllers, `WindowMotion`,
-  `FrameRecovery` themselves stay process-wide by design; only their async
-  spawns bind the runtime, above), search-field
-  coordinator sharing (focus logic genuinely differs per surface), and
-  Settings persistence shims (one-line delegations with per-view model
-  sources): each assessed; none is a mechanical dedup, so none was forced.
+- Merging the AX layout *traversal* with the pure geometry walk into one
+  traversal: outputs and side effects still differ (AX application with
+  per-container frame recomputation between awaits vs pure frame maps);
+  frame computation is unified above, and a single traversal would need the
+  AX walk to tolerate precomputed frames across awaits — a behavior
+  decision of its own.
 
 ## Evidence
 
