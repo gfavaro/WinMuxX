@@ -43,11 +43,13 @@ public final class SecureInputPanel: NSPanelHud {
 }
 
 struct SecureInputView: View {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State var isMinimized: Bool = true
 
     var body: some View {
         ZStack(alignment: .center) {
-            GlassSurface(shape: RoundedRectangle(cornerRadius: RadiusToken.section, style: .continuous))
+            GlassSurface(shape: RoundedRectangle(cornerRadius: RadiusToken.section, style: .continuous),
+                         style: reduceTransparency ? .solid : .liquidGlass)
             if isMinimized {
                 Image(systemName: "lock.shield.fill")
                     .resizable()

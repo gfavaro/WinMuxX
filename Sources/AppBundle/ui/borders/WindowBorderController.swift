@@ -493,7 +493,7 @@ private struct Appearance: Equatable {
     let rgba: UInt32
     init(settings: WindowBordersConfig, active: Bool) {
         self.settings = settings
-        rgba = windowBorderRGBA(active ? settings.activeColor : settings.inactiveColor)
+        rgba = windowBorderDisplayRGBA(active: active, settings: settings)
     }
 }
 
@@ -555,7 +555,7 @@ private final class WindowBorderFallbackPanel: NSPanelHud {
         // The path is rebuilt for every update: compared by identity it always differed, and
         // every piece redrew on each focus or geometry refresh even when nothing changed.
         let geometryChanged = borderView.outerSize != outer.size || borderView.piece != piece || borderView.radius != radius || borderView.path != path
-        let rgba = windowBorderRGBA(active ? settings.activeColor : settings.inactiveColor)
+        let rgba = windowBorderDisplayRGBA(active: active, settings: settings)
         if geometryChanged || borderView.rgba != rgba {
             borderView.rgba = rgba
             borderView.outerSize = outer.size

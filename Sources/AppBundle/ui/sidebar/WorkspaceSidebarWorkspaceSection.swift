@@ -520,6 +520,7 @@ extension WorkspaceSidebarWorkspaceSection {
             Color.clear.contentShape(sectionShape)
         }
         .buttonStyle(.plain)
+        .accessibilityHidden(true)  // the header button carries the same label
         .workspaceAccessibility(name: workspaceTitle(workspace.displayName), isFocused: workspace.isFocused, shownOn: shownOnDisplayName)
     }
 
@@ -641,6 +642,7 @@ extension WorkspaceSidebarWorkspaceSection {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(window.title.map { "\(window.appName), \($0)" } ?? window.appName)
         .accessibilityAddTraits(window.isFocused ? .isSelected : [])
         .id(WorkspaceSidebarSearchSelection.window(window.windowId))
         .frame(maxWidth: .infinity, alignment: .leading)

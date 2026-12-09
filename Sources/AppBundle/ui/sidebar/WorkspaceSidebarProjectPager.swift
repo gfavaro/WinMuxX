@@ -20,6 +20,7 @@ struct WorkspaceSidebarProjectPager: View {
     let onDeleteProject: (WorkspaceSidebarProjectViewModel) -> Void
     var measuring = false
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State var isHovered = false
     @State var hoveredProjectDotId: WorkspaceProjectId? = nil
     @State var projectTrackScrollTargetId: WorkspaceProjectId? = nil
@@ -76,8 +77,8 @@ struct WorkspaceSidebarProjectPager: View {
                 .onHover { hovering in
                     isHovered = hovering
                 }
-                .animation(.interactiveSpring(response: 0.24, dampingFraction: 0.86), value: isHovered)
-                .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .bottom)))
+                .animation(reduceMotion ? nil : .interactiveSpring(response: 0.24, dampingFraction: 0.86), value: isHovered)
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.98, anchor: .bottom)))
         }
     }
 

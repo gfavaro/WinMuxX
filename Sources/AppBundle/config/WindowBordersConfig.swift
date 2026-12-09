@@ -63,6 +63,15 @@ func windowBorderHexRGBA(_ hex: String) -> UInt32 {
     return hasAlpha ? value : (value << 8) | 255
 }
 
+/// With Differentiate Without Color on, inactive borders also dim in alpha so
+/// active vs inactive is not carried by hue alone.
+@MainActor
+func windowBorderDisplayRGBA(active: Bool, settings: WindowBordersConfig) -> UInt32 {
+    let rgba = windowBorderRGBA(active ? settings.activeColor : settings.inactiveColor)
+    guard NSWorkspace.shared.accessibilityDisplayShouldDifferentiateWithoutColor, !active else { return rgba }
+    return (rgba & 0xFFFF_FF00) | ((rgba & 0xFF) / 2)
+}
+
 func parseWindowBorders(_ raw: TOMLValueConvertible, _ trace: TomlBacktrace, _ errors: inout [TomlParseError]) -> WindowBordersConfig {
     parseTable(raw, WindowBordersConfig(), borderParsers, trace, &errors)
 }

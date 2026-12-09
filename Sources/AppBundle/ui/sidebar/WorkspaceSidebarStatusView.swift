@@ -8,6 +8,7 @@ extension EnvironmentValues {
 
 struct WorkspaceSidebarStatusView: View {
     @Environment(\.workspaceSidebarClockDate) private var clockDate
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let sectionWidth: CGFloat
     let isCompact: Bool
     let showsSeconds: Bool
@@ -30,7 +31,7 @@ struct WorkspaceSidebarStatusView: View {
         }
         .frame(width: sectionWidth, alignment: .leading)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .animation(.easeInOut(duration: 0.16), value: isCompact)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: isCompact)
     }
 
     @ViewBuilder

@@ -180,6 +180,7 @@ extension WorkspaceSidebarProjectPager {
                 .modifier(WorkspaceSidebarDropdownControlStyle(isActive: false))
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("New Project")
         .help("New Project")
         .frame(height: workspaceSidebarPagerHeight, alignment: .center)
     }

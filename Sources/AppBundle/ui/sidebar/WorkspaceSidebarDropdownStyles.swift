@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct WorkspaceSidebarDropdownControlStyle: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @SidebarColors var sidebarColors: WorkspaceSidebarPalette
     let isActive: Bool
     var activeFill: Color? = nil
@@ -27,7 +28,7 @@ struct WorkspaceSidebarDropdownControlStyle: ViewModifier {
             .onHover { hovering in
                 isHovered = hovering
             }
-            .animation(.easeOut(duration: 0.12), value: isHovered)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isHovered)
     }
 
     private var controlFill: Color {
