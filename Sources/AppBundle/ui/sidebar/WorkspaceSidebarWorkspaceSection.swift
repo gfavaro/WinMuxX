@@ -388,10 +388,23 @@ extension WorkspaceSidebarWorkspaceSection {
         }
         .buttonStyle(.plain)
         .workspaceAccessibility(name: workspaceTitle(workspace.displayName), isFocused: workspace.isFocused, shownOn: shownOnDisplayName)
+        .accessibilityActions {
+            Button("Move Up") { moveWorkspaceByAccessibility(offset: -1) }
+            Button("Move Down") { moveWorkspaceByAccessibility(offset: 1) }
+        }
         .frame(maxWidth: .infinity, alignment: isCompact ? .center : .leading)
         .contentShape(Rectangle())
         .frame(maxWidth: .infinity, alignment: .leading)
         .modifier(workspaceReorderDrag)
+    }
+
+    /// VoiceOver equivalents of the pointer reorder drag (no-ops at either end,
+    /// and for configured-persistent workspaces whose slots are fixed).
+    private func moveWorkspaceByAccessibility(offset: Int) {
+        guard let target = Workspace.existing(byName: workspace.name) else { return }
+        if moveWorkspaceInOrder(target, by: offset) {
+            scheduleRefreshSession(.menuBarButton)
+        }
     }
 
     var workspaceReorderDrag: WorkspaceSidebarOptionalDragModifier {
@@ -614,6 +627,19 @@ extension WorkspaceSidebarWorkspaceSection {
     }
 }
 extension WorkspaceSidebarWorkspaceSection {
+    private var moveDestinations: [Workspace] {
+        orderedUserFacingWorkspaces(in: workspace.projectId, focusedWorkspace: focus.workspace)
+            .filter { $0.name != workspace.name }
+    }
+
+    private func moveWindowByAccessibility(windowId: UInt32, subject: WindowDragSubject, toWorkspace name: String) {
+        if subject == .group {
+            moveTabGroupFromSidebar(windowId, toWorkspace: name)
+        } else {
+            moveWindowFromSidebar(windowId, toWorkspace: name)
+        }
+    }
+
     func workspaceWindowButton(
         _ window: WorkspaceSidebarWindowViewModel,
         allowsDrag: Bool,
@@ -644,6 +670,13 @@ extension WorkspaceSidebarWorkspaceSection {
         .buttonStyle(.plain)
         .accessibilityLabel(window.title.map { "\(window.appName), \($0)" } ?? window.appName)
         .accessibilityAddTraits(window.isFocused ? .isSelected : [])
+        .accessibilityActions {
+            ForEach(moveDestinations, id: \.id) { destination in
+                Button("Move to \(workspaceTitle(workspaceDisplayName(destination.name)))") {
+                    moveWindowByAccessibility(windowId: window.windowId, subject: subject, toWorkspace: destination.name)
+                }
+            }
+        }
         .id(WorkspaceSidebarSearchSelection.window(window.windowId))
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
