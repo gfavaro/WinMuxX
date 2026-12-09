@@ -8,6 +8,7 @@ struct ShortcutGeneralSettingsView: View, SettingsPersisting {
     @State private var showsAdvanced = false
     var onConfiguration: () -> Void = {}
     @SettingsDraft("start-at-login", load: { config.startAtLogin }) private var startAtLogin: Bool
+    @SettingsDraft("noop-beep", load: { config.noopBeep }) private var noopBeep: Bool
     @SettingsDraft("auto-reload-config", load: { config.autoReloadConfig }) private var autoReloadConfig: Bool
 
     @SettingsDraft("start-workspaces-on-main-monitor", load: { config.startWorkspacesOnMainMonitor }) private var startWorkspacesOnMain: Bool
@@ -23,6 +24,9 @@ struct ShortcutGeneralSettingsView: View, SettingsPersisting {
                 }
                 SettingsToggle(.startAtLogin, isOn: $startAtLogin, help: "Launch WinMuxX after you sign in.") {
                     persistRootBool("start-at-login", startAtLogin)
+                }
+                SettingsToggle(.noopBeep, isOn: $noopBeep, help: "Beep when a shortcut finds nothing to do, like focus with no neighbouring window.") {
+                    persistRootBool("noop-beep", noopBeep)
                 }
             }
             SettingsSection("Configuration") {

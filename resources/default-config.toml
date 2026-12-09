@@ -20,6 +20,8 @@ appearance = 'system'
 # and mode indicators. Omit it to follow the macOS accent color.
 # accent-color = '#5E9EFF'
 start-at-login = false
+# Beep when a shortcut finds nothing to do (e.g. focus with no neighbour there).
+# noop-beep = false
 # Reset workspace placement at launch; explicit assignments still apply.
 start-workspaces-on-main-monitor = false
 after-startup-command = []

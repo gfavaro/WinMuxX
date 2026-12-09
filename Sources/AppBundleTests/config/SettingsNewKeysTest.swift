@@ -14,11 +14,13 @@ final class SettingsNewKeysTest: XCTestCase {
 
     func testSettingsWritesForEveryNewKeyParseBack() {
         let config = write("", [
+            (nil, "noop-beep", "true"),
             ("master", "size", "0.7"), ("master", "side", "'right'"),
             ("dimming", "inactive-windows", "0.25"),
             ("follow-app-activation", "enabled", "false"),
             ("follow-app-activation", "exclude-apps", tomlCommaSeparatedStringArray("com.apple.finder")),
         ])
+        XCTAssertTrue(config.noopBeep)
         XCTAssertEqual(config.master.size, 0.7)
         XCTAssertEqual(config.master.side, .right)
         XCTAssertEqual(config.dimming.inactiveWindows, 0.25)

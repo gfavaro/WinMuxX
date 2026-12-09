@@ -19,6 +19,7 @@
     "default-root-container-orientation": {"$ref": "#/$defs/orientation"},
     "start-workspaces-on-main-monitor": {"type": "boolean"},
     "start-at-login": {"type": "boolean"},
+    "noop-beep": {"type": "boolean"},
     "auto-reload-config": {"type": "boolean"},
     "automatically-unhide-macos-hidden-apps": {"type": "boolean"},
     "automatically-tile-new-windows": {"type": "boolean"},

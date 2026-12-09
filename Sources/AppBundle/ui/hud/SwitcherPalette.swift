@@ -250,7 +250,11 @@ final class SwitcherPalettePanel: NSPanelHud {
         Task { @MainActor in
             guard let token: RunSessionGuard = .isServerEnabled else { return }
             await runUnattendedLightSession(.menuBarButton, token, shouldSchedulePostRefresh: true) {
-                guard let window = Window.get(byId: windowId) else { return }
+                guard let window = Window.get(byId: windowId) else {
+                    MessageModel.shared.message = Message(description: "Window no longer available",
+                                                          body: "It closed before the palette selection ran.")
+                    return
+                }
                 if window.parent is MacosMinimizedWindowsContainer, let nativeWindow = window as? MacWindow {
                     do {
                         guard try await restoreMinimizedWindow(nativeWindow) else {

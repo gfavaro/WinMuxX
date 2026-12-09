@@ -34,6 +34,7 @@ extension EnvironmentValues {
 enum SettingsControl: String, CaseIterable, Identifiable {
     case startWorkspacesOnMain = "start-workspaces-on-main-monitor"
     case startAtLogin = "start-at-login"
+    case noopBeep = "noop-beep"
     case autoReloadConfig = "auto-reload-config"
     case appearance = "appearance"
     case chromeStyle = "workspace-sidebar.chrome-style"
@@ -94,6 +95,7 @@ enum SettingsControl: String, CaseIterable, Identifiable {
         switch self {
             case .startWorkspacesOnMain: "Start workspaces on main display"
             case .startAtLogin: "Start at login"
+            case .noopBeep: "Beep for no-op shortcuts"
             case .autoReloadConfig: "Reload config when it changes"
             case .appearance: "Theme"
             case .chromeStyle: "Shared appearance"
@@ -152,7 +154,7 @@ enum SettingsControl: String, CaseIterable, Identifiable {
 
     var page: SettingsSidebarItem {
         switch self {
-            case .startWorkspacesOnMain, .startAtLogin, .autoReloadConfig: .general
+            case .startWorkspacesOnMain, .startAtLogin, .autoReloadConfig, .noopBeep: .general
             case .appearance, .chromeStyle, .menuBarIndicator, .glideEnabled, .glideDuration, .bordersEnabled, .borderOrder, .dimInactive: .appearance
             case .sidebarEnabled, .sidebarDisplayMode, .sidebarPosition, .showClock, .showSeconds, .showDate, .showWeekday: .sidebar
             case .automaticallyTileNewWindows, .autoAddNewWindowsToTabGroup, .automaticallyUnhideApps, .defaultLayout, .defaultOrientation, .fullscreenWidth, .fullscreenHeight, .windowActionsHold, .focusFollowsMouse, .followAppActivation, .tabEnabled, .shakeToToggleTiling: .windows

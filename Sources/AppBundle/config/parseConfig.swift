@@ -76,6 +76,7 @@ private let configParser: [String: any ParserProtocol<Config>] = [
 
     "start-workspaces-on-main-monitor": Parser(\.startWorkspacesOnMainMonitor, parseBool),
     "start-at-login": Parser(\.startAtLogin, parseBool),
+    "noop-beep": Parser(\.noopBeep, parseBool),
     "auto-reload-config": Parser(\.autoReloadConfig, parseBool),
     "automatically-unhide-macos-hidden-apps": Parser(\.automaticallyUnhideMacosHiddenApps, parseBool),
     "automatically-tile-new-windows": Parser(\.automaticallyTileNewWindows, parseBool),

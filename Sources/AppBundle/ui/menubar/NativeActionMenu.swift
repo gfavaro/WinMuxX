@@ -577,8 +577,12 @@ final class NativeActionMenu: NSObject, NSMenuDelegate {
                 let environment = CmdEnv.defaultEnv.withFocus(target.focus)
                 Task {
                     do {
-                        try await runLightSession(.menuBarButton, .forceRun, shouldSchedulePostRefresh: true) {
-                            _ = try await [command].runCmdSeq(environment, .emptyStdin)
+                        let result = try await runLightSession(.menuBarButton, .forceRun, shouldSchedulePostRefresh: true) {
+                            try await [command].runCmdSeq(environment, .emptyStdin)
+                        }
+                        if result.exitCode != 0 {
+                            self.showQuickRuleMessage("Rule saved, but the window could not be floated",
+                                                      details: result.stderr.joined(separator: "\n"))
                         }
                     } catch { self.showQuickRuleMessage("Rule saved, but the window could not be floated", details: error.localizedDescription) }
                 }

@@ -14,7 +14,11 @@ extension SwitcherPalettePanel {
                 guard Window.get(byId: window.windowId) === window, window.nodeWorkspace === source,
                       let token: RunSessionGuard = .isServerEnabled else { return }
                 await runUnattendedLightSession(.menuBarButton, token, shouldSchedulePostRefresh: true) {
-                    guard Window.get(byId: window.windowId) === window, window.nodeWorkspace === source else { return }
+                    guard Window.get(byId: window.windowId) === window, window.nodeWorkspace === source else {
+                        MessageModel.shared.message = Message(description: "Window no longer available",
+                                                              body: "It moved or closed before the palette selection ran.")
+                        return
+                    }
                     let args = MoveNodeToWorkspaceCmdArgs(rawArgs: []).copy(\.windowId, window.windowId)
                         .copy(\.failIfNoop, true)
                     let command = MoveNodeToWorkspaceCommand(args: args, selectedWorkspaceId: destination.id)

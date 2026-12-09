@@ -179,6 +179,9 @@ private let sequenceChordTimeoutNs: UInt64 = 300_000_000 // 300ms
                     }
                 } catch {
                     recordSessionFailure(error, .hotkeyBinding)
+                    if !(error is CancellationError) {
+                        NoticePanel.shared.show(title: "\(binding) failed", body: error.localizedDescription, seconds: 2.5)
+                    }
                 }
             }
         }
@@ -186,10 +189,15 @@ private let sequenceChordTimeoutNs: UInt64 = 300_000_000 // 300ms
 }
 
 /// A shortcut has no terminal to print to, so its error shows briefly on screen.
-/// Failures without a message (an ordinary no-op) stay silent.
+/// Failures without a message (an ordinary no-op) stay silent unless the
+/// no-op beep is on, so a dead-feeling shortcut is distinguishable from a missing one.
 @MainActor func showShortcutFailure(_ binding: String, _ result: CmdResult) {
-    guard result.exitCode != 0, let message = result.stderr.first(where: { !$0.isEmpty }) else { return }
-    NoticePanel.shared.show(title: "\(binding) did not run", body: message, seconds: 2.5)
+    guard result.exitCode != 0 else { return }
+    if let message = result.stderr.first(where: { !$0.isEmpty }) {
+        NoticePanel.shared.show(title: "\(binding) did not run", body: message, seconds: 2.5)
+    } else if config.noopBeep {
+        NSSound.beep()
+    }
 }
 
 /// Called from the local keyDown monitor when the Escape key (or other prefix key)

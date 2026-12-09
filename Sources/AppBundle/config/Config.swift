@@ -62,6 +62,7 @@ struct Config: ConvenienceCopyable {
     var defaultRootContainerOrientation: DefaultContainerOrientation = .auto
     var startWorkspacesOnMainMonitor: Bool = false
     var startAtLogin: Bool = false
+    var noopBeep: Bool = false
     var autoReloadConfig: Bool = false
     var automaticallyUnhideMacosHiddenApps: Bool = false
     var automaticallyTileNewWindows: Bool = true
