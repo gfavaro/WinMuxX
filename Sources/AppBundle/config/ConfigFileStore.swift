@@ -69,6 +69,10 @@ enum ConfigFileStore {
     private static func commit(_ text: String, original: String?, to target: URL) throws -> Bool {
         guard text != original else { return false }
         try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        // Re-check before touching backups or the primary: never knowingly
+        // overwrite an external edit, and never destroy backup history for one.
+        guard try read(target) == original else { throw Conflict() }
+        try writePrivateData(Data(text.utf8), to: target)
         if let original {
             for index in stride(from: backupCount, through: 2, by: -1) {
                 let previous = target.appendingPathExtension("backup.\(index - 1)")
@@ -78,9 +82,6 @@ enum ConfigFileStore {
             }
             try writePrivateData(Data(original.utf8), to: target.appendingPathExtension("backup.1"))
         }
-        // Re-check after backup I/O as well: never knowingly overwrite an external edit.
-        guard try read(target) == original else { throw Conflict() }
-        try writePrivateData(Data(text.utf8), to: target)
         return true
     }
 }

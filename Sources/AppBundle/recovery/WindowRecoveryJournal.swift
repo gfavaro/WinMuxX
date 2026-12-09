@@ -59,8 +59,8 @@ final class WindowRecoveryJournal {
         do {
             let file = try JSONDecoder().decode(RecoveryJournalFile.self, from: Data(contentsOf: url))
             guard file.version == 1 else {
-                canWrite = false
-                lastError = "Unsupported recovery journal version; file preserved."
+                quarantineJournalFile()
+                lastError = "Unsupported recovery journal version; file quarantined, starting fresh."
                 return
             }
             guard !isOwnerAlive(file.owner) else {
@@ -70,16 +70,24 @@ final class WindowRecoveryJournal {
             }
             guard Set(file.entries.map { $0.identity.windowId }).count == file.entries.count,
                   file.entries.allSatisfy(\.hasValidFrame) else {
-                canWrite = false
-                lastError = "Invalid recovery entries; file preserved."
+                quarantineJournalFile()
+                lastError = "Invalid recovery entries; file quarantined, starting fresh."
                 return
             }
             entries = Dictionary(uniqueKeysWithValues: file.entries.map { ($0.identity.windowId, $0) })
             carriedIds = Set(entries.keys)
         } catch {
-            canWrite = false
-            lastError = "Unable to read recovery journal; file preserved: \(error.localizedDescription)"
+            quarantineJournalFile()
+            lastError = "Unable to read recovery journal; file quarantined, starting fresh: \(error.localizedDescription)"
         }
+    }
+
+    /// Move an unreadable journal aside (preserved for inspection) instead of
+    /// disabling recovery for every future session.
+    private func quarantineJournalFile() {
+        let quarantine = url.appendingPathExtension("quarantined")
+        try? FileManager.default.removeItem(at: quarantine)
+        try? FileManager.default.moveItem(at: url, to: quarantine)
     }
 
     /// Persist synchronously before the first frame write, not after a debounce that a crash

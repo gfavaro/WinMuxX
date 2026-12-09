@@ -95,8 +95,9 @@ func compactPendingRestartSnapshots() {
     guard recovery.restartRestorationsInFlight == 0, _isStartup != true,
           recovery.lateRestartTreeDeadline == nil else { return }
     let snapshots = discardSupersededRestartAssignments(recovery.restartSnapshots.map(\.snapshot))
-    recovery.restartSnapshots = snapshots.filter { !$0.remainingWindowIds.isEmpty && !$0.isExpired() }
-        .map { RestartSnapshotState(snapshot: $0) }
+    var kept = snapshots.filter { !$0.remainingWindowIds.isEmpty && !$0.isExpired() }
+    if kept.count > 512 { kept.removeFirst(kept.count - 512) }
+    recovery.restartSnapshots = kept.map { RestartSnapshotState(snapshot: $0) }
 }
 /// Runtime-only bookkeeping; the persisted snapshot schema remains separate.
 struct RestartSnapshotState {
@@ -258,7 +259,7 @@ func makeRestartEnvelope() -> PersistedFrozenWorldEnvelope {
     let snapshots = discardSupersededRestartAssignments(recovery.restartSnapshots.map(\.snapshot) +
         [PendingRestartSnapshot(world: world, remainingWindowIds: world.windowIds)])
     return PersistedFrozenWorldEnvelope(version: persistedFrozenWorldVersion, world: world,
-        pending: snapshots.dropLast().filter { !$0.remainingWindowIds.isEmpty && !$0.isExpired() })
+        pending: Array(snapshots.dropLast().filter { !$0.remainingWindowIds.isEmpty && !$0.isExpired() }.suffix(256)))
 }
 
 @discardableResult
@@ -268,11 +269,13 @@ func saveRestartEnvelope(_ envelope: PersistedFrozenWorldEnvelope, to url: URL) 
     let decoded = previous.flatMap { try? JSONDecoder().decode(PersistedFrozenWorldEnvelope.self, from: $0) }
     guard decoded != envelope else { return false }
     let data = try JSONEncoder.winMuxDefault.encode(envelope)
+    try writePrivateData(data, to: url)
+    // Previous generation becomes the backup only after the new primary is
+    // safely published; a failed primary write leaves both files untouched.
     if let previous, let decoded,
        (1...persistedFrozenWorldVersion).contains(decoded.version) {
         try writePrivateData(previous, to: url.appendingPathExtension("backup"))
     }
-    try writePrivateData(data, to: url)
     return true
 }
 

@@ -89,26 +89,28 @@ final class WindowRecoveryJournalTest: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: url), previousData)
     }
 
-    func testCorruptJournalIsPreserved() throws {
+    func testCorruptJournalIsQuarantinedAndFreshJournalIsWritable() throws {
         let corrupt = Data("not json".utf8)
         try corrupt.write(to: url)
         let store = journal()
-        XCTAssertFalse(store.canWrite)
+        XCTAssertTrue(store.canWrite)
         XCTAssertNotNil(store.lastError)
+        // The corrupt file is preserved beside the journal, not in place.
+        XCTAssertEqual(try Data(contentsOf: url.appendingPathExtension("quarantined")), corrupt)
         store.record(identity: identity, originalFrame: frame)
-        XCTAssertEqual(try Data(contentsOf: url), corrupt)
+        XCTAssertNotEqual(try Data(contentsOf: url), corrupt)
     }
 
-    func testUnsupportedVersionIsPreserved() throws {
+    func testUnsupportedVersionIsQuarantined() throws {
         journal().record(identity: identity, originalFrame: frame)
         var file = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         file["version"] = 99
         let unsupported = try JSONSerialization.data(withJSONObject: file)
         try unsupported.write(to: url)
         let store = journal()
-        XCTAssertFalse(store.canWrite)
+        XCTAssertTrue(store.canWrite)
+        XCTAssertEqual(try Data(contentsOf: url.appendingPathExtension("quarantined")), unsupported)
         store.finishCleanly()
-        XCTAssertEqual(try Data(contentsOf: url), unsupported)
     }
 
     func testOnlySuccessfulOrClosedWindowsAreForgotten() {
