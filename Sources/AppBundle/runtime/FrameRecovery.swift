@@ -22,7 +22,7 @@ final class FrameRecovery {
         guard Self.tile(of: window) != nil else { return putBack() }
         let id = window.windowId
         pending[id]?.cancel()
-        pending[id] = Task { @MainActor [weak self] in
+        pending[id] = runtime.task { [weak self] in
             guard let self else { return }
             try? await Task.sleep(for: settleDelay)
             guard !Task.isCancelled else { return }

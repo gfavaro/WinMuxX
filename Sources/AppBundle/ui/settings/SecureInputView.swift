@@ -6,7 +6,7 @@ private let iconSize = CGSize(width: 50, height: 50)
 private let textSize = CGSize(width: 440, height: 110)
 
 public final class SecureInputPanel: NSPanelHud {
-    @MainActor public static var shared: SecureInputPanel = SecureInputPanel()
+    @MainActor public static let shared: SecureInputPanel = SecureInputPanel()
     private var hostingView = NSHostingView(rootView: SecureInputView())
 
     override private init() {

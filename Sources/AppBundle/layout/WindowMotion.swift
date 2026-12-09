@@ -38,7 +38,7 @@ final class WindowMotion: NSObject {
         let clock: WindowMotionClock
         var lastTick: Double?
         var deadlineTask: Task<Void, Never>?
-        var deadlineGeneration: UInt64 = 0
+        var deadlineCounter = GenerationCounter()
     }
     private var displayClocks: [CGDirectDisplayID: DisplayClockState] = [:]
 
@@ -218,18 +218,17 @@ final class WindowMotion: NSObject {
     private func scheduleDeadline(for displayID: CGDirectDisplayID) {
         guard var clock = displayClocks[displayID] else { return }
         clock.deadlineTask?.cancel()
-        clock.deadlineGeneration &+= 1
-        let generation = clock.deadlineGeneration
+        let generation = clock.deadlineCounter.advance()
         let earliest = jobs.values.filter { $0.displayID == displayID }.map(\.deadline).min()
         guard let earliest else {
             displayClocks[displayID] = clock
             retireClockIfIdle(displayID)
             return
         }
-        clock.deadlineTask = Task { @MainActor [weak self] in
+        clock.deadlineTask = runtime.task { [weak self] in
             do { try await Task.sleep(for: .seconds(max(0, earliest - ProcessInfo.processInfo.systemUptime))) }
             catch { return }
-            guard let self, self.displayClocks[displayID]?.deadlineGeneration == generation else { return }
+            guard let self, self.displayClocks[displayID]?.deadlineCounter.isCurrent(generation) == true else { return }
             self.finishExpired(displayID)
         }
         displayClocks[displayID] = clock

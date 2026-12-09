@@ -175,18 +175,14 @@ func stateColorHex(_ color: NSColor) -> String {
     store.changed()
     if structural { store.structureDirty = true }
     guard hasPublicStateSubscribers, store.transactionDepth == 0, store.publicationTask == nil else { return }
-    let owner = runtime
-    store.publicationTask = Task { @MainActor [weak owner] in
-        guard let owner else { return }
-        owner.withValue {
-            store.publicationTask = nil
-            guard store.transactionDepth == 0 else { return }
-            let snapshot = publicStateSnapshot()
-            let changed = store.lastPublished != snapshot.state
-            guard changed || hasPendingInitialStateSubscribers else { return }
-            store.lastPublished = snapshot.state
-            broadcastPublicState(snapshot, changed: changed)
-        }
+    store.publicationTask = runtime.task {
+        store.publicationTask = nil
+        guard store.transactionDepth == 0 else { return }
+        let snapshot = publicStateSnapshot()
+        let changed = store.lastPublished != snapshot.state
+        guard changed || hasPendingInitialStateSubscribers else { return }
+        store.lastPublished = snapshot.state
+        broadcastPublicState(snapshot, changed: changed)
     }
 }
 

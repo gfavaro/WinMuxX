@@ -58,7 +58,7 @@ final class HiddenWorkspaceWindowRecovery {
     }
     private func scheduleBatch() {
         guard task == nil, !pending.isEmpty else { return }
-        task = Task { @MainActor [weak self] in
+        task = runtime.task { [weak self] in
             await Task.yield()
             guard let self else { return }
             let candidates = self.pending.sorted()

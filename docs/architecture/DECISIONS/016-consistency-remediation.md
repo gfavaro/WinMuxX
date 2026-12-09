@@ -121,6 +121,17 @@ Done, each verified by focused tests then the full gate:
   facade for event records and tests. Other owners' `UInt64` counters
   (palette, windows, reveal/…) migrate opportunistically onto the same types.
 
+- Stored-task owners schedule through `runtime.task`, binding the task to the
+  owning runtime at creation instead of inheriting whatever context the
+  callback happened to run in: public-state publication (replacing a manual
+  weak-owner + `withValue` dance), `FrameRecovery` settle tasks,
+  `HiddenWorkspaceWindowRecovery` batches, and `WindowMotion` deadline tasks
+  (whose counter also migrated to `GenerationCounter`). `SecureInputPanel.shared`
+  is now a `let`, like every other singleton. Remaining bare `Task` sites are
+  mostly UI/event-callback spawns whose bodies already resolve `runtime`
+  at execution; they migrate only where a stored task can outlive its
+  originating binding.
+
 Assessed and deferred with reasons (each is its own later slice, not done
 silently here):
 
@@ -130,7 +141,10 @@ silently here):
   frame maps), and the frame computation they share is now unified above.
   A single traversal would need the AX walk to tolerate precomputed frames
   across awaits — a behavior decision of its own.
-- Singleton/`Task {}` convergence onto `WinMuxRuntime`, the
+- Full singleton convergence onto `WinMuxRuntime` (the process-lifetime UI
+  singletons `TrayMenuModel`, sidebar/palette controllers, `WindowMotion`,
+  `FrameRecovery` themselves stay process-wide by design; only their async
+  spawns bind the runtime, above), the
   abstract-by-`die` `Window` base, fatal-idiom convergence, search-field
   coordinator sharing (focus logic genuinely differs per surface), and
   Settings persistence shims (one-line delegations with per-view model
