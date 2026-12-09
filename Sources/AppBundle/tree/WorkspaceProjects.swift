@@ -107,14 +107,21 @@ func ensureMinimumWorkspace(for projectId: WorkspaceProjectId, monitor: Monitor 
 
 @MainActor
 func renameWorkspaceForSidebar(workspaceName: String, displayName: String) throws {
-    guard Workspace.existing(byName: workspaceName) != nil else {
+    guard let workspace = Workspace.existing(byName: workspaceName) else {
         throw WorkspaceMutationError.workspaceNotFound(workspaceName)
     }
     let trimmedName = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmedName.isEmpty else {
         throw WorkspaceMutationError.emptyName
     }
-    if trimmedName == workspaceDefaultDisplayName(workspaceName) {
+    // Untouched commits (outside click, unchanged text) and numeric text on
+    // an automatically named workspace are resets, never labels: storing
+    // "5" or "7" as a label corrupts slot numbering/display (the computed
+    // slot number wins; see workspaceSidebarEffectiveLabel).
+    if trimmedName == workspaceName
+        || trimmedName == workspaceDefaultDisplayName(workspaceName)
+        || (workspace.usesAutomaticDisplayName && parsePositiveWorkspaceDisplayIndex(trimmedName) != nil)
+    {
         try resetWorkspaceSidebarName(workspaceName: workspaceName)
         return
     }

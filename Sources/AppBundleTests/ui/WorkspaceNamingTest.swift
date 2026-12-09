@@ -508,6 +508,44 @@ final class WorkspaceNamingTest: XCTestCase {
         XCTAssertNil(config.workspaceSidebar.workspaceLabels[workspace.name])
     }
 
+    // Regression: an unchanged-number rename commit (outside click with the
+    // editor text untouched, or stray digits captured by the editor) stored
+    // a numeric label like "7" on an automatic workspace, making it display
+    // as "Workspace 7" regardless of its slot. Numeric text on an automatic
+    // workspace is a reset, never a label — for every workspace.
+    func testRenamingAutomaticWorkspacesToNumericTextClearsLabels() throws {
+        for name in ["1", "2", "3"] {
+            let workspace = Workspace.get(byName: name)
+            workspace.markAsAutomaticallyNamed()
+            _ = TestWindow.new(id: UInt32(300 + (Int(name) ?? 0)), parent: workspace.rootTilingContainer)
+            _ = workspace.focusWorkspace()
+
+            try renameWorkspaceForSidebar(workspaceName: name, displayName: "7")
+            XCTAssertNil(config.workspaceSidebar.workspaceLabels[name], "numeric rename must not store a label for \(name)")
+            XCTAssertEqual(workspaceDisplayName(name), "Workspace \(name)")
+
+            // A stored numeric label (existing configs) is ignored at display.
+            config.workspaceSidebar.workspaceLabels[name] = "9"
+            XCTAssertEqual(workspaceDisplayName(name), "Workspace \(name)")
+            XCTAssertEqual(sidebarWorkspaceDisplayName(name, labels: config.workspaceSidebar.workspaceLabels), "Workspace \(name)")
+            config.workspaceSidebar.workspaceLabels[name] = nil
+        }
+    }
+
+    func testRenamingAutomaticWorkspaceToItsOwnNameClearsLabel() throws {
+        let workspace = Workspace.get(byName: "1")
+        workspace.markAsAutomaticallyNamed()
+        _ = TestWindow.new(id: 214, parent: workspace.rootTilingContainer)
+        _ = workspace.focusWorkspace()
+        try renameWorkspaceForSidebar(workspaceName: workspace.name, displayName: "Code")
+        XCTAssertEqual(config.workspaceSidebar.workspaceLabels[workspace.name], "Code")
+
+        try renameWorkspaceForSidebar(workspaceName: workspace.name, displayName: workspace.name)
+
+        XCTAssertNil(config.workspaceSidebar.workspaceLabels[workspace.name])
+        XCTAssertEqual(workspaceDisplayName(workspace.name), "Workspace 1")
+    }
+
     func testWorkspaceRenameRejectsEmptyDisplayName() throws {
         let workspace = Workspace.get(byName: "1")
         workspace.markAsAutomaticallyNamed()

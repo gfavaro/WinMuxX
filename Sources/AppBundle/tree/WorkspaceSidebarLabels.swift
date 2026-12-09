@@ -70,11 +70,29 @@ func workspaceDefaultDisplayName(_ workspaceName: String) -> String {
     return workspaceName
 }
 
+/// The label to honor for a workspace, if any. A label that is only a number
+/// on an automatically named workspace is always corruption — an
+/// unchanged-number rename commit or stray keystrokes captured by the rename
+/// editor — because slot numbers are computed, never labeled. Ignoring such
+/// labels here self-heals existing configs (e.g. `workspace-labels.5 = "7"`,
+/// which made that workspace display as "Workspace 7").
+@MainActor
+func workspaceSidebarEffectiveLabel(_ workspaceName: String, labels: [String: String]) -> String? {
+    guard let label = labels[workspaceName]?.trimmingCharacters(in: .whitespacesAndNewlines),
+          !label.isEmpty
+    else { return nil }
+    if let workspace = Workspace.existing(byName: workspaceName),
+       workspace.usesAutomaticDisplayName,
+       parsePositiveWorkspaceDisplayIndex(label) != nil
+    {
+        return nil
+    }
+    return label
+}
+
 @MainActor
 func workspaceDisplayName(_ workspaceName: String) -> String {
-    if let configuredName = config.workspaceSidebar.workspaceLabels[workspaceName]?.trimmingCharacters(in: .whitespacesAndNewlines),
-       !configuredName.isEmpty
-    {
+    if let configuredName = workspaceSidebarEffectiveLabel(workspaceName, labels: config.workspaceSidebar.workspaceLabels) {
         return configuredName
     }
     return workspaceDefaultDisplayName(workspaceName)

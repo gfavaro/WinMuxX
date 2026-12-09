@@ -49,7 +49,7 @@ private func makeWorkspaceSidebarWorkspaceViewModel(
 
 @MainActor
 func sidebarWorkspaceDisplayName(_ name: String, labels: [String: String], displayIndex: Int? = nil) -> String {
-    if let label = labels[name]?.trimmingCharacters(in: .whitespacesAndNewlines), !label.isEmpty { return label }
+    if let label = workspaceSidebarEffectiveLabel(name, labels: labels) { return label }
     if let workspace = Workspace.existing(byName: name),
        let key = workspace.explicitWorkspaceLetter ?? workspaceNavigationShortcut(workspace)?.key { return key }
     if let displayIndex { return "Workspace \(displayIndex)" }
