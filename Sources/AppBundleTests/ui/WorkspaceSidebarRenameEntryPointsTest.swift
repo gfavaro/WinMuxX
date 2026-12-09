@@ -27,9 +27,23 @@ final class WorkspaceSidebarRenameEntryPointsTest: XCTestCase {
         XCTAssertFalse(renameBegun)
     }
 
+    // The header button detects double-clicks by timestamp (the simultaneous
+    // tap gesture was intermittently swallowed when the first click's focus
+    // change rebuilt the section): a second click inside the interval is a
+    // double-click; the decision is pure so it can be tested directly.
+    func testHeaderDoubleClickDecision() {
+        let t0 = Date(timeIntervalSince1970: 1_000)
+        XCTAssertFalse(workspaceSidebarIsDoubleClick(nil, now: t0))
+        XCTAssertTrue(workspaceSidebarIsDoubleClick(t0, now: t0.addingTimeInterval(0.2)))
+        XCTAssertTrue(workspaceSidebarIsDoubleClick(t0, now: t0.addingTimeInterval(0.39)))
+        XCTAssertFalse(workspaceSidebarIsDoubleClick(t0, now: t0.addingTimeInterval(0.41)))
+        XCTAssertFalse(workspaceSidebarIsDoubleClick(t0, now: t0.addingTimeInterval(2)))
+    }
+
     private func makeSection(allowsActivation: Bool,
                              renaming: Binding<String?>,
-                             onBeginRename: @escaping @MainActor () -> Void) -> WorkspaceSidebarWorkspaceSection {
+                             onBeginRename: @escaping @MainActor () -> Void,
+                             actions: WorkspaceSidebarActions = WorkspaceSidebarActions()) -> WorkspaceSidebarWorkspaceSection {
         var layout = WorkspaceSidebarConfiguration.empty
         layout.collapsedWidth = 44
         layout.expandedWidth = 240
@@ -47,6 +61,6 @@ final class WorkspaceSidebarRenameEntryPointsTest: XCTestCase {
             renamingWorkspaceName: renaming, renamingWorkspaceText: .constant(""),
             onBeginRenameWorkspace: onBeginRename, onCommitRenameWorkspace: {}, onCancelRenameWorkspace: {},
             selectedSearchTarget: nil, isSearchFiltering: false,
-            actions: WorkspaceSidebarActions())
+            actions: actions)
     }
 }

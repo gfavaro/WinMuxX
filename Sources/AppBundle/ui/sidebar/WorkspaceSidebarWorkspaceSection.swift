@@ -29,6 +29,11 @@ struct WorkspaceSidebarWorkspaceSection: View {
     let isSearchFiltering: Bool
     var searchTerms: [String] = []
     let actions: WorkspaceSidebarActions
+    /// Last header click, for double-click-to-rename. Timestamp detection in
+    /// the button action (not a tap gesture): the simultaneous gesture was
+    /// intermittently swallowed when the first click's focus change rebuilt
+    /// the section, so a real double-click sometimes only focused.
+    @State var lastHeaderClickAt: Date? = nil
 
     /// The workspace under the pointer. The panel sets it from the pointer position, so it does not
     /// depend on SwiftUI having been told the pointer entered the tile.
@@ -164,6 +169,14 @@ struct WorkspaceSidebarWorkspaceSection: View {
             }
     }
 }
+/// Double-click = a previous header click less than 0.4s ago. Pure so the
+/// decision is testable; the timestamp itself lives in @State (retained per
+/// view identity across snapshot rebuilds, unlike a tap gesture).
+func workspaceSidebarIsDoubleClick(_ lastClickAt: Date?, now: Date) -> Bool {
+    guard let lastClickAt else { return false }
+    return now.timeIntervalSince(lastClickAt) < 0.4
+}
+
 extension WorkspaceSidebarWorkspaceSection {
     func handleSectionClick() {
         guard allowsWorkspaceActivation else { return }
@@ -173,6 +186,19 @@ extension WorkspaceSidebarWorkspaceSection {
         ) {
             actions.send(.selectWorkspace(workspace.name))
         }
+    }
+
+    /// Header click: a second click within the double-click interval begins
+    /// renaming instead of selecting again. Single clicks behave exactly as
+    /// before (focus the workspace).
+    func handleHeaderClick(now: Date = Date()) {
+        if workspaceSidebarIsDoubleClick(lastHeaderClickAt, now: now) {
+            lastHeaderClickAt = nil
+            handleHeaderDoubleClick()
+            return
+        }
+        lastHeaderClickAt = now
+        handleSectionClick()
     }
 
     /// Double-click (and the VoiceOver Rename action) on the header: begin
@@ -373,7 +399,7 @@ extension WorkspaceSidebarWorkspaceSection {
 }
 extension WorkspaceSidebarWorkspaceSection {
     var headerButton: some View {
-        Button(action: handleSectionClick) {
+        Button(action: { handleHeaderClick() }) {
             header
                 .frame(maxWidth: .infinity, alignment: isCompact ? .center : .leading)
                 .contentShape(Rectangle())
@@ -386,7 +412,6 @@ extension WorkspaceSidebarWorkspaceSection {
             Button("Move Down") { moveWorkspaceByAccessibility(offset: 1) }
         }
         .help("Click to focus · Double-click to rename · Drag to reorder")
-        .simultaneousGesture(TapGesture(count: 2).onEnded { handleHeaderDoubleClick() })
         .onHover { hovering in
             if hovering { NSCursor.openHand.set() } else { NSCursor.arrow.set() }
         }
