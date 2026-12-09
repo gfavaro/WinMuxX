@@ -101,6 +101,13 @@ Done, each verified by focused tests then the full gate:
   state containers, window-tab container collection) use it. Pruning and
   `nodeCases`-keyed walks (agent pane info/relations, tab-group walks) keep
   their own recursion by design.
+- `TilingContainer.splitChildFrames(in:gaps:physical:asLayout:…)` is the one
+  layout-to-child-frames dispatch for split layouts; `dwindleGeometry`,
+  `materializeDwindle` and `adoptDwindleSpirals` all consume it (with the
+  Master/tab-group full-rect fallback and explicit-layout override preserved
+  per caller). The AX layout walk deliberately does not: it needs physical
+  *and* virtual tile frames and frames recomputed per container between
+  awaits, so it keeps using `tileChildFrames` directly.
 - `TreeNode.minimumLayoutExtent` now reduces over `LayoutMinimumSnapshot`
   (the same core Dwindle placement measures with) instead of re-implementing
   tile/tab-group aggregation in `layoutRecursive.swift`; the root-Dwindle
@@ -109,11 +116,12 @@ Done, each verified by focused tests then the full gate:
 Assessed and deferred with reasons (each is its own later slice, not done
 silently here):
 
-- The Dwindle/Tile *walkers* (`dwindleGeometry`, `layoutRecursive`,
-  `DwindleExplicitTree`) already converge on the shared pure cores
-  (`DwindleLayoutGeometry.calculate`, `TileLayoutGeometry`,
-  `LayoutMinimumSnapshot`); merging the walkers themselves is a separate
-  proposal, since their outputs and side effects differ.
+- Merging the remaining *walkers* (`layoutRecursive` vs the pure geometry
+  walk) into one traversal: their outputs and side effects differ (AX
+  application with per-container frame recomputation between awaits vs pure
+  frame maps), and the frame computation they share is now unified above.
+  A single traversal would need the AX walk to tolerate precomputed frames
+  across awaits — a behavior decision of its own.
 - A shared generation-token type: generation values cross into runtime
   event records and tests as `UInt64`, so a distinct type is an API change
   rippling through event recording; wrap counters only with that slice.

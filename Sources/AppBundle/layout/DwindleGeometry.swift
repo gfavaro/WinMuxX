@@ -22,28 +22,24 @@ func dwindleGeometry(in workspace: Workspace, weightMap: WindowResizePreviewWeig
                             height: max(rect.height - resolvedWindowTabReservedHeight() - windowTabGroupShellTopInset() - windowTabGroupShellBottomInset(), 0)) : rect
                     visit(active, content)
                 }
-            case .dwindle:
+            case .dwindle, .tiles, .master:
                 var ratios: [CGFloat] = []
                 for index in container.children.indices {
                     ratios.append(weightMap.dwindleRatio(for: container, at: index))
                 }
-                let frames = container.dwindleChildFrames(in: rect, gaps: gaps,
-                    ratioAt: { ratios[$0] }, enforceMinimums: physical)
-                for (child, frame) in zip(container.children, frames) { visit(child, frame) }
-            case .tiles, .master:
                 var weights: [ObjectIdentifier: CGFloat] = [:]
                 for child in container.children {
                     weights[ObjectIdentifier(child)] = weightMap.weight(for: child, orientation: container.orientation)
                 }
-                let frames = container.tileChildFrames(in: rect, gaps: gaps) {
-                    guard let weight = weights[ObjectIdentifier($0)] else {
-                        preconditionFailure("Tile frame requested for a child outside the container")
-                    }
-                    return weight
-                }
-                for (child, frame) in zip(container.children, frames) {
-                    visit(child, physical ? frame.physical : frame.virtual)
-                }
+                let frames = container.splitChildFrames(in: rect, gaps: gaps, physical: physical,
+                    weightAt: {
+                        guard let weight = weights[ObjectIdentifier($0)] else {
+                            preconditionFailure("Tile frame requested for a child outside the container")
+                        }
+                        return weight
+                    },
+                    dwindleRatioAt: { ratios[$0] }, enforceMinimums: physical)
+                for frame in frames { visit(frame.node, frame.frame) }
         }
     }
     let rect = workspaceTilingRect(workspace)

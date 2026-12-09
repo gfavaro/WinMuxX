@@ -62,4 +62,40 @@ extension TilingContainer {
     @MainActor var dwindleChildShares: [CGFloat] {
         dwindleShares(count: children.count)
     }
+
+    /// The one layout-to-child-frames dispatch for split layouts: Dwindle splits come from
+    /// `dwindleChildFrames`, Tiles/Master from `tileChildFrames` (physical or virtual rects).
+    /// Tab groups have no split frames — every child gets the full rect — and Master can ask
+    /// for the same treatment (`fullRectForMasterAndTabGroup`) for conversions that walk into
+    /// containers by their whole area. Callers needing both physical and virtual tile frames
+    /// (the AX layout walk) use `tileChildFrames` directly.
+    @MainActor
+    func splitChildFrames(in rect: Rect, gaps: ResolvedGaps, physical: Bool = true,
+                          asLayout: Layout? = nil,
+                          fullRectForMasterAndTabGroup: Bool = false,
+                          weightAt: ((TreeNode) -> CGFloat)? = nil,
+                          dwindleRatioAt: ((Int) -> CGFloat)? = nil,
+                          enforceMinimums: Bool = true) -> [(node: TreeNode, frame: Rect, weight: CGFloat?)] {
+        func tileFrames() -> [(node: TreeNode, frame: Rect, weight: CGFloat?)] {
+            zip(children, tileChildFrames(in: rect, gaps: gaps, weightAt: weightAt)).map { child, frame in
+                (node: child, frame: physical ? frame.physical : frame.virtual, weight: frame.weight)
+            }
+        }
+        func rectEach() -> [(node: TreeNode, frame: Rect, weight: CGFloat?)] {
+            children.map { (node: $0, frame: rect, weight: nil) }
+        }
+        switch asLayout ?? layout {
+        case .dwindle:
+            return zip(children, dwindleChildFrames(in: rect, gaps: gaps, ratioAt: dwindleRatioAt,
+                                                    enforceMinimums: enforceMinimums)).map {
+                (node: $0.0, frame: $0.1, weight: nil)
+            }
+        case .tiles:
+            return tileFrames()
+        case .master:
+            return fullRectForMasterAndTabGroup ? rectEach() : tileFrames()
+        case .tabGroup:
+            return rectEach()
+        }
+    }
 }

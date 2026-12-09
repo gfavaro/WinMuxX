@@ -40,15 +40,14 @@ extension TilingContainer {
     @MainActor
     fileprivate func materializeDwindle(in rect: Rect, gaps: ResolvedGaps) {
         if layout == .tiles {
-            let frames = tileChildFrames(in: rect, gaps: gaps)
+            let frames = splitChildFrames(in: rect, gaps: gaps)
             layout = .dwindle
             dwindleOrientation = orientation
-            dwindleChildRatios = frames.map { $0.physical.getDimension(orientation) }
+            dwindleChildRatios = frames.map { $0.frame.getDimension(orientation) }
         }
         if layout == .tabGroup { return }
-        let frames = dwindleChildFrames(in: rect, gaps: gaps)
-        for (node, frame) in zip(children, frames) {
-            (node as? TilingContainer)?.materializeDwindle(in: frame, gaps: gaps)
+        for frame in splitChildFrames(in: rect, gaps: gaps, asLayout: .dwindle) {
+            (frame.node as? TilingContainer)?.materializeDwindle(in: frame.frame, gaps: gaps)
         }
     }
 
@@ -79,13 +78,8 @@ extension TilingContainer {
     @MainActor
     fileprivate func adoptDwindleSpirals(_ spirals: [ObjectIdentifier: [CGFloat]], in rect: Rect, gaps: ResolvedGaps) {
         if let ratios = spirals[ObjectIdentifier(self)] { adoptDwindleSpiral(ratios: ratios, in: rect, gaps: gaps) }
-        let frames: [Rect] = switch layout {
-            case .dwindle: dwindleChildFrames(in: rect, gaps: gaps)
-            case .tiles: tileChildFrames(in: rect, gaps: gaps).map(\.physical)
-            case .tabGroup, .master: children.map { _ in rect }
-        }
-        for (node, frame) in zip(children, frames) {
-            (node as? TilingContainer)?.adoptDwindleSpirals(spirals, in: frame, gaps: gaps)
+        for frame in splitChildFrames(in: rect, gaps: gaps, fullRectForMasterAndTabGroup: true) {
+            (frame.node as? TilingContainer)?.adoptDwindleSpirals(spirals, in: frame.frame, gaps: gaps)
         }
     }
 
