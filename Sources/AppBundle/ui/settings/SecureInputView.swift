@@ -54,7 +54,7 @@ struct SecureInputView: View {
                     .aspectRatio(contentMode: .fit)
                     .padding(6)
             } else {
-                Text("WinMux cannot respond to keyboard shortcuts while **Secure Input** is active. **Secure Input** is a macOS security feature that prevents applications from reading keyboard events.")
+                Text("WinMuxX cannot respond to keyboard shortcuts while **Secure Input** is active. **Secure Input** is a macOS security feature that prevents applications from reading keyboard events.")
                     .font(.title3)
                     .padding(10)
             }
@@ -63,7 +63,7 @@ struct SecureInputView: View {
         .clipShape(RoundedRectangle(cornerRadius: RadiusToken.section, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Secure Input is active")
-        .accessibilityValue(isMinimized ? "" : "WinMux cannot respond to keyboard shortcuts while Secure Input is active. Secure Input is a macOS security feature that prevents applications from reading keyboard events.")
+        .accessibilityValue(isMinimized ? "" : "WinMuxX cannot respond to keyboard shortcuts while Secure Input is active. Secure Input is a macOS security feature that prevents applications from reading keyboard events.")
         .accessibilityHint(isMinimized ? "Shows why keyboard shortcuts are unavailable" : "Collapses this message")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { toggle() }

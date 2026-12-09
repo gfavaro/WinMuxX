@@ -133,18 +133,18 @@ final class NativeActionMenu: NSObject, NSMenuDelegate {
             statusItem?.button?.font = .monospacedDigitSystemFont(ofSize: 14, weight: .medium)
             if state.indicator == .allDisplays, state.displays.count > 1 {
                 let shown = state.displays.map(\.text).joined(separator: ", ")
-                statusItem?.button?.toolTip = "WinMux · Workspaces \(shown) · Focused \(state.name)" + arrangementDescription + modeDescription
-                statusItem?.button?.setAccessibilityLabel("WinMux, workspaces \(shown), focused \(state.name), \(arrangementName) layout" + modeDescription)
+                statusItem?.button?.toolTip = "WinMuxX · Workspaces \(shown) · Focused \(state.name)" + arrangementDescription + modeDescription
+                statusItem?.button?.setAccessibilityLabel("WinMuxX, workspaces \(shown), focused \(state.name), \(arrangementName) layout" + modeDescription)
                 return
             }
-            statusItem?.button?.toolTip = "WinMux · \(state.name) · Focused display" + arrangementDescription + modeDescription
-            statusItem?.button?.setAccessibilityLabel("WinMux, workspace \(state.name), focused display, \(arrangementName) layout" + modeDescription)
+            statusItem?.button?.toolTip = "WinMuxX · \(state.name) · Focused display" + arrangementDescription + modeDescription
+            statusItem?.button?.setAccessibilityLabel("WinMuxX, workspace \(state.name), focused display, \(arrangementName) layout" + modeDescription)
             return
         }
         statusItem?.length = NSStatusItem.squareLength
         statusItem?.button?.imagePosition = .imageOnly
         statusItem?.button?.attributedTitle = NSAttributedString(string: "")
-        statusItem?.button?.setAccessibilityLabel(model.isEnabled ? "WinMux, \(arrangementName) layout" + modeDescription : "WinMux disabled")
+        statusItem?.button?.setAccessibilityLabel(model.isEnabled ? "WinMuxX, \(arrangementName) layout" + modeDescription : "WinMuxX disabled")
         let image = menuBarIconImage(
             enabled: model.isEnabled,
             arrangement: state.arrangement,
@@ -568,7 +568,7 @@ final class NativeActionMenu: NSObject, NSMenuDelegate {
     @objc private func recoverWindows() {
         let alert = NSAlert()
         alert.messageText = "Recover windows from a previous session?"
-        alert.informativeText = "WinMux will pause tiling and restore their original positions and sizes. Windows whose app identity changed or whose original display is disconnected will be skipped."
+        alert.informativeText = "WinMuxX will pause tiling and restore their original positions and sizes. Windows whose app identity changed or whose original display is disconnected will be skipped."
         alert.addButton(withTitle: "Cancel")
         alert.addButton(withTitle: "Pause Tiling and Recover")
         guard alert.runModal() == .alertSecondButtonReturn else { return }

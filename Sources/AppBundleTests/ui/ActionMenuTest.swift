@@ -299,7 +299,7 @@ final class ActionMenuTest: XCTestCase {
     }
 
     func testProcessConflictsIncludeDaemonsAndIgnoreUnrelatedProcesses() {
-        XCTAssertEqual(otherTilingManagerProcesses(["AeroSpace", "aerospace", "yabai", "KiwiDesk", "Dinky", "WinMux", "Dock"]), ["AeroSpace", "Dinky", "KiwiDesk", "yabai"])
+        XCTAssertEqual(otherTilingManagerProcesses(["AeroSpace", "aerospace", "yabai", "KiwiDesk", "Dinky", "WinMux", "WinMuxX", "Dock"]), ["AeroSpace", "Dinky", "KiwiDesk", "WinMux", "WinMuxX", "yabai"])
         XCTAssertTrue(otherTilingManagerProcesses([]).isEmpty)
     }
 

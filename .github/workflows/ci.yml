@@ -4,9 +4,11 @@ on:
   workflow_dispatch:
   pull_request:
   # Work is committed straight to main, so this is the only run on the pinned toolchain.
+  # Markdown/docs changes run the full gate too: `make check` includes the
+  # contributor-guidance checker, which must fire on main.
   push:
     branches: [main]
-    paths-ignore: ['**.md', 'docs/**', 'site/**']
+    paths-ignore: ['site/**']
 
 permissions:
   contents: read
@@ -41,7 +43,7 @@ jobs:
       - name: Set up Python for schema tests
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
-          python-version: '3.14'
+          python-version-file: '.python-version'
 
       - name: Install pinned config schema test dependencies
         run: |

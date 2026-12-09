@@ -48,8 +48,8 @@ public func dieT<T>(
     if !isUnitTest && isServer {
         showDiagnosticMessage(
             filenameIfConsoleApp: recursionDetectorDuringTermination
-                ? "winmux-runtime-error-recursion.txt"
-                : "winmux-runtime-error.txt",
+                ? "winmuxx-runtime-error-recursion.txt"
+                : "winmuxx-runtime-error.txt",
             title: "WinMuxX Runtime Error",
             message: message,
         )
@@ -77,7 +77,7 @@ func runTerminationCleanupBlocking() {
         do {
             try await terminationHandler.performTerminationCleanup()
         } catch {
-            NSLog("WinMux fatal-error cleanup: %@", String(describing: error))
+            NSLog("WinMuxX fatal-error cleanup: %@", String(describing: error))
         }
     }
     if Thread.isMainThread {

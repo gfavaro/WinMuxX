@@ -1,6 +1,7 @@
 #!/bin/bash
-# "WinMuxX Native Dev": a debug build with its own bundle ID, command socket and app
-# data, run in native mode in place of the installed WinMuxX, which it never replaces.
+# "WinMuxX Dev": a debug build with its own bundle ID, command socket and app
+# data, run in place of the installed WinMuxX, which it never replaces. (The
+# script keeps its historical native-dev.sh name; WinMuxX has one backend.)
 #
 #   script/native-dev.sh run      build, sign, quit the installed app, launch the dev app
 #   script/native-dev.sh stop     quit the dev app and relaunch the installed one
@@ -8,20 +9,21 @@
 #
 # Accessibility must be granted once to "WinMuxX Native Dev"; builds are signed with the
 # same local identity, so the grant survives rebuilds. The two apps never run together,
-# so the dev app shares the installed app's data folder, as its native mode would.
+# so the dev app shares the installed app's data folder.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 app=".debug/WinMuxX Native Dev.app"
 installed=/Applications/WinMuxX.app
-config="${WINMUX_NATIVE_CONFIG:-$HOME/.config/winmuxx/native-spaces-test-144.toml}"
+# WINMUX_NATIVE_CONFIG is the historical name, kept as a fallback.
+config="${WINMUX_DEV_CONFIG:-${WINMUX_NATIVE_CONFIG:-$HOME/.config/winmuxx/native-spaces-test-144.toml}}"
 identity="$(cat "$HOME/.config/winmuxx/signing-identity")"
 
 stop_dev() { pkill -f "$app/Contents/MacOS/WinMuxApp" 2>/dev/null || true; }
 
 case "${1:-run}" in
     run)
-        test -f "$config" || { echo "Missing native config: $config" >&2; exit 1; }
+        test -f "$config" || { echo "Missing dev config: $config" >&2; exit 1; }
         (source ./script/setup.sh >/dev/null && swift build --product WinMuxApp && swift build --product winmuxx)
         rm -rf "$app"
         mkdir -p "$app/Contents/MacOS"

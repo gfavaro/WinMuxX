@@ -41,7 +41,7 @@ xcodebuild -project WinMux.xcodeproj -scheme WinMux -configuration Release \
 fork_app="$PWD/.release/fork-derived/Build/Products/Release/WinMuxX.app"
 test -d "$fork_app"
 fork_build_info_flags=(-Xlinker -sectcreate -Xlinker __TEXT -Xlinker __winmux_build -Xlinker "$fork_build_info")
-swift build -c release --product winmuxx "${fork_build_info_flags[@]}"
+swift build -c release --force-resolved-versions --product winmuxx "${fork_build_info_flags[@]}"
 fork_bin="$(swift build -c release --show-bin-path "${fork_build_info_flags[@]}" | tail -n 1)"
 test -d "$fork_bin"
 # macOS normally uses case-insensitive volumes: winmuxx would overwrite WinMuxX.

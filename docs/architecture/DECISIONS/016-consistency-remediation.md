@@ -1,0 +1,98 @@
+# ADR-016: Consistency remediation — fix drift now, stage structural unification
+
+- Status: Proposed (scope approved by the Product Manager on 2026-12-09; the
+  structural phases below are not yet accepted for implementation)
+- Date: 2026-12-09
+
+## Context
+
+A whole-tree consistency audit (2026-12-09) found drift between documentation
+and code, fork-branding leftovers in user-visible strings, dead upstream-era
+scripting, and several parallel implementations of the same behavior. The
+number 016 is used because 008–015 are reserved by in-flight work in the main
+checkout; renumber on merge if those land first.
+
+## Decision
+
+Phase 1 (this change, no behavior or contract change): correct the stale
+claims (Swift 6.4.2 pin, Settings-key mechanisms, fork-build build-info
+linking, Scrolling persistence per ADR-004, README Settings pages), fix the
+broken `winmux` CLI examples (the binary is `winmuxx`), rebrand user-visible
+`"WinMux…"` strings to WinMuxX, delete the ungeneratable generated-file
+headers' dead references, the vestigial `ShellParserGenerated/` skeleton, the
+unreferenced `native-spaces-fixture.swift`, and the unreferenced 14 MB
+`demo.mp4`; remove the native-Spaces branches from `script/smoke.sh` (the
+doctor output they matched is never emitted; WinMuxX has one backend);
+remove dead `script/setup.sh` shims and the broken/unused `install-dep.sh`
+options (`--bundler` needs a Gemfile that does not exist; `--complgen`,
+`--swiftlint`, `--swiftformat` have no configs or callers); wire Periphery
+up as a manual `make periphery` target so the `periphery:ignore`
+annotations are reviewed by something; enforce `--force-resolved-versions`
+on the plain build paths, not only in `make check`; run CI on docs pushes
+to main (the contributor-guidance checker is part of `make check`); pin
+Python via `.python-version` in both workflows; detect an upstream WinMux
+or duplicate WinMuxX process in `doctor`; replace the one production `try!`
+(JSON string quoting in Settings) with a hand-written escaper; fix the
+`MoveWorkpsace…` filename typo.
+
+Phase 2 (proposed, needs explicit acceptance per item before implementation):
+
+- Unify the three Dwindle/Tile geometry stacks (`DwindleGeometry`,
+  `DwindleLayoutGeometry`, `DwindleChildFrames`, legacy
+  `layoutRecursive` paths) behind one pure geometry core shared by layout,
+  preview and minimum-extent computation.
+- Converge process-lifetime singletons and bare `Task {}` spawns onto the
+  `WinMuxRuntime` owner and its `runtime.task`/`throwingTask`, with one
+  shared generation-token type replacing the independent `UInt64` counters.
+- Replace the abstract-by-`die` `Window` base class with the protocol-based
+  design, and converge the three fatal idioms (`!`/`as!`/`try!`,
+  `die`/`orDie`, `preconditionFailure`) on propagated errors.
+- Deduplicate the eight tree-`visit` implementations, the three
+  Dock-swipe protocol implementations, the search-field coordinators, and
+  the per-view Settings persistence shims.
+
+## Why this approach
+
+Phase 1 removes every user-visible and documentation inconsistency without
+touching layout contracts, persistence schemas, or public surfaces.
+Structural unification is the highest-risk class of change in this codebase
+(layout geometry and runtime ownership are load-bearing contracts); staging
+it behind this ADR keeps each phase independently reviewable and testable.
+
+## Alternatives considered
+
+Fix everything in one sweep (rejected: geometry/runtime unification cannot
+be verified responsibly in a single diff, and governance requires per-decision
+approval for contract changes). Fix docs only (rejected: leaves broken CLI
+examples, dead scripts, and the lockfile enforcement gap in place).
+
+## Compatibility
+
+Deliberately unchanged: the `WINMUX_*` public environment variables, the
+`during-winmux-startup` TOML key, SketchyBar item names (`winmux.workspace`,
+`winmux.mode`), `WinMux.*` debug-windows JSON keys, the `dev.winmux` drag
+UTI, the config-migration chain, and the `WinMux-GF` support directory.
+Each is a user-facing or persisted compat surface; renaming any of them
+needs its own migration decision. The runtime-error attachment filenames
+change from `winmux-runtime-error*.txt` to `winmuxx-runtime-error*.txt` to
+match the dialog that names them; nothing reads those files back.
+
+## Consequences
+
+`make check` now also fires on docs pushes to main. `make build` and
+`fork-build` reject a stale `Package.resolved` instead of silently
+rewriting it. `doctor` warns about a running upstream WinMux or a second
+WinMuxX instance. Phase 2 items remain open work, tracked here rather than
+in prose scattered across guides.
+
+## Risks
+
+Phase 1 is mechanical; the main risks are a missed test asserting an old
+brand string (mitigated by running the full gate) and Periphery's manual
+target being untested in CI by design. Phase 2 risks are recorded per item
+when each is proposed for acceptance.
+
+## Evidence
+
+Audit findings with file:line references were reproduced against the clean
+tree at implementation time; `make check` is the verification gate.

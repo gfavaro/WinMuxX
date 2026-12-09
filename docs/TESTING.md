@@ -113,12 +113,12 @@ The current suite does not certify physical gesture feel or all third-party app
 behavior. Record manual checks separately from automated results.
 
 After installing a build, `script/smoke.sh` checks the running app with real windows
-in whichever mode it runs, read from `doctor`. Using only its own TextEdit window, it
+in virtual-workspace mode (the only backend WinMuxX has), read from `doctor`. Using only its own TextEdit window, it
 checks adoption, put-back after the app moves the window, the three-try limit against
 an app that keeps moving it, `retile`, moves between workspaces and displays and back
-(in virtual mode, that a window on a hidden workspace is out of sight and shown again),
+(that a window on a hidden workspace is out of sight and shown again),
 focus following, switching another display's workspace, return of focus, survival of
-the app quitting and new crash reports; native mode adds its permissions and pan lag.
+the app quitting and new crash reports.
 It prints PASS, FAIL or SKIP per check and exits with the failure count. It skips the
 window checks when TextEdit is already open, and does not cover gestures, the
 sidebar's own click path or quitting WinMuxX. Changes confined

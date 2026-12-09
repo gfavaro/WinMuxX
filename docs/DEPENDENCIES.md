@@ -29,8 +29,10 @@ reliability or performance benefit.
 
 ## Swift
 
-The repository and CI pin is Swift 6.4.0, matching the locally installed Apple
-Swift 6.4 release version. Package tools minimum remains 6.2. These version checks
+The repository and CI pin is Swift 6.4.2, matching the locally installed Apple
+Swift 6.4.2 release version. The exact patch level is required; the checker
+only forgives Apple omitting a zero patch component, which does not arise
+for a non-zero patch pin. Package tools minimum remains 6.2. These version checks
 align release numbers, not Apple and Swift.org compiler build identifiers or SDKs.
 Xcode/SDK versions are recorded separately in CI.
 

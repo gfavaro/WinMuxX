@@ -72,8 +72,9 @@ The active Settings screen is `ShortcutSettingsView`, whose Appearance destinati
 is `ShortcutAppearanceSettingsView`; sidebar placement and content live in Sidebar. The old SwiftUI tray renderer and General
 screen have been removed; the tray is owned by `NativeActionMenu`.
 
-`chrome-style = 'liquid-glass'` chooses native glass on macOS 26+, with a native
-material fallback on older systems. `solid` uses opaque preset/custom colors.
+`chrome-style = 'liquid-glass'` chooses native glass. The deployment target
+is macOS 26, so there is no supported older-system fallback; `solid` is the
+non-glass style. `solid` uses opaque preset/custom colors.
 The expanded glass sidebar always uses a frosted surface. `menu-bar-background`
 adds regular glass to the compact rail; it defaults to transparent. Reduce
 Transparency has priority and makes it opaque.
@@ -170,7 +171,9 @@ Local tests/build results should be recorded separately from hosted CI. Publishi
 the branch does not prove the hosted pinned-toolchain build passed. Existing
 upstream PRs retain their independent defaults and do not receive fork branding.
 
-Bootstrap local verification: 631 Swift tests and 9 Python tests passed. The
-release app and its release CLI were built with local Apple Swift 6.4 / Xcode 27,
+Bootstrap local verification (historical, recorded at fork bootstrap; the
+counts from then are not current coverage): the Swift and Python suites
+passed at that time. The release app and its release CLI were built with
+local Apple Swift 6.4.2 / Xcode 27,
 not the pinned CI Swift toolchain. Ad hoc signatures and bundled fork metadata
 were verified. No app was installed or launched as part of bootstrap verification.

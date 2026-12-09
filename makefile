@@ -10,7 +10,7 @@ APP_INSTALL_DIR ?= /Applications
 SPARKLE_PUBLIC_KEY ?=
 ARGS ?=
 
-.PHONY: xcodeproj build build-clean run run-clean cli check release install installed clean
+.PHONY: xcodeproj build build-clean run run-clean cli check periphery release install installed clean
 
 xcodeproj:
 	/bin/bash -lc 'cd "$(CURDIR)" && \
@@ -26,8 +26,8 @@ xcodeproj:
 build:
 	/bin/bash -lc 'cd "$(CURDIR)" && \
 	source ./script/setup.sh && \
-	swift build && \
-	swift build --target AppBundleTests && \
+	swift build --force-resolved-versions && \
+	swift build --force-resolved-versions --target AppBundleTests && \
 	rm -rf .debug && \
 	mkdir .debug && \
 	cp -r .build/debug/winmuxx .debug && \
@@ -40,12 +40,12 @@ build-clean:
 run:
 	$(MAKE) build VERSION="$(VERSION)"
 	/bin/bash -lc 'cd "$(CURDIR)" && \
-	if pgrep -x yabai >/dev/null 2>&1; then echo "warning: yabai is still running and may conflict with WinMux" >&2; fi && \
+	if pgrep -x yabai >/dev/null 2>&1; then echo "warning: yabai is still running and may conflict with WinMuxX" >&2; fi && \
 	if pgrep -x skhd >/dev/null 2>&1; then echo "warning: skhd is still running; its yabai shortcuts will keep firing" >&2; fi && \
 	config_path="$${WINMUX_CONFIG_PATH:-}"; \
 	if [ -n "$$config_path" ]; then \
 	    if [ ! -f "$$config_path" ]; then \
-	        echo "Missing WinMux config: $$config_path" >&2; \
+	        echo "Missing WinMuxX config: $$config_path" >&2; \
 	        exit 1; \
 	    fi; \
 	    exec ./.debug/WinMuxApp --config-path "$$config_path" $(ARGS); \
@@ -56,12 +56,12 @@ run:
 run-clean:
 	$(MAKE) build-clean VERSION="$(VERSION)"
 	/bin/bash -lc 'cd "$(CURDIR)" && \
-	if pgrep -x yabai >/dev/null 2>&1; then echo "warning: yabai is still running and may conflict with WinMux" >&2; fi && \
+	if pgrep -x yabai >/dev/null 2>&1; then echo "warning: yabai is still running and may conflict with WinMuxX" >&2; fi && \
 	if pgrep -x skhd >/dev/null 2>&1; then echo "warning: skhd is still running; its yabai shortcuts will keep firing" >&2; fi && \
 	config_path="$${WINMUX_CONFIG_PATH:-}"; \
 	if [ -n "$$config_path" ]; then \
 	    if [ ! -f "$$config_path" ]; then \
-	        echo "Missing WinMux config: $$config_path" >&2; \
+	        echo "Missing WinMuxX config: $$config_path" >&2; \
 	        exit 1; \
 	    fi; \
 	    exec ./.debug/WinMuxApp --config-path "$$config_path" $(ARGS); \
@@ -91,6 +91,11 @@ check:
 	python3 -m unittest script/test_sketchybar_state.py && \
 	python3 -m unittest script/test_profile_runtime.py script/test_compare_runtime_profiles.py script/test_install_fork.py && \
 	swift package --force-resolved-versions resolve'
+
+# Manual dead-code scan (not part of `make check`); `periphery:ignore`
+# annotations in Sources are reviewed through this target.
+periphery:
+	/bin/bash -lc 'cd "$(CURDIR)" && source ./script/setup.sh && ./script/install-dep.sh --periphery && ./.deps/periphery/periphery scan'
 
 release:
 	$(MAKE) fork-build VERSION="$(VERSION)" BUILD_NUMBER="$(BUILD_NUMBER)"

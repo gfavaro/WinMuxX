@@ -1,11 +1,11 @@
 #!/bin/bash
-# Smoke test for a running WinMuxX in either mode (virtual workspaces or native Spaces),
-# read from doctor. It uses only its own TextEdit window (and skips window checks when
+# Smoke test for a running WinMuxX in virtual-workspace mode (the only backend
+# WinMuxX has), read from doctor. It uses only its own TextEdit window (and skips window checks when
 # TextEdit is already open, so no user document is touched), returns every window it
 # moves and the focus it changes, and reports PASS/FAIL/SKIP per check.
 #
 #   script/smoke.sh            against the installed app (`winmuxx`)
-#   script/smoke.sh --dev      against WinMuxX Native Dev
+#   script/smoke.sh --dev      against the local dev app (script/native-dev.sh)
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -32,16 +32,8 @@ rests_on() { awk -v a="$1" -v b="$2" 'BEGIN { split(a, t); split(b, f)
 crashes_before=$(crash_count)
 doctor=$(wm doctor)
 [ -n "$doctor" ] || { fail "WinMuxX is running and answers doctor"; exit 1; }
-if grep -q "Native Spaces" <<<"$doctor"; then
-    mode=native
-    grep -q "^Tiling: Native tiling active" <<<"$doctor" && pass "native tiling active" || fail "native tiling active: $(grep '^Tiling' <<<"$doctor")"
-    grep -q "Space switching:.*Accessibility: granted" <<<"$doctor" && pass "Space switching available" || fail "Space switching available"
-    grep -q "Window moves:.*(available)" <<<"$doctor" && pass "window moves available" || fail "window moves available"
-else
-    mode=virtual
-    grep -q "enabled: true" <<<"$doctor" && pass "virtual workspaces, tiling enabled" || fail "virtual workspaces, tiling enabled"
-fi
-echo "Mode: $mode"
+grep -q "enabled: true" <<<"$doctor" && pass "virtual workspaces, tiling enabled" || fail "virtual workspaces, tiling enabled"
+echo "Mode: virtual"
 start_focus=$(wm list-workspaces --focused)
 
 desktops=$(wm list-workspaces --all | tr '\n' ' ')
@@ -92,12 +84,12 @@ else
             sleep 0.5
             [ "$(space_of "$window")" = "$other" ] && pass "move-node-to-workspace $other" || fail "move-node-to-workspace $other"
             # Virtual workspaces hide a window that is not showing by parking it off screen.
-            [ "$mode" = virtual ] && { [ "$(win shown "$window")" = hidden ] && pass "a window on a hidden workspace is out of sight" ||
+            { [ "$(win shown "$window")" = hidden ] && pass "a window on a hidden workspace is out of sight" ||
                 fail "a window on a hidden workspace is out of sight: $(win frame "$window")"; }
             wm move-node-to-workspace --window-id "$window" "$home" >/dev/null
             sleep 0.5
             [ "$(space_of "$window")" = "$home" ] && pass "move back to workspace $home" || fail "move back to workspace $home"
-            [ "$mode" = virtual ] && { [ "$(win shown "$window")" = shown ] && pass "and it is shown again" ||
+            { [ "$(win shown "$window")" = shown ] && pass "and it is shown again" ||
                 fail "shown again after moving back: $(win frame "$window")"; }
         else
             skip "move-node-to-workspace (no other desktop)"
@@ -139,8 +131,8 @@ else
 fi
 
 # The sidebar's main use: changing the workspace of a display the pointer is not on.
-# Native mode moves the pointer there for the swipe; it must come back. (The sidebar's
-# own path, which also keeps focus, has no CLI entry; unit tests cover it.)
+# The pointer must come back afterwards. (The sidebar's own path, which also keeps
+# focus, has no CLI entry; unit tests cover it.)
 mouse=$(wm list-monitors --mouse --format '%{monitor-id}')
 layout=$(wm list-workspaces --all --format '%{workspace} %{monitor-id} %{workspace-is-visible}')
 away_shown=$(awk -v m="$mouse" '$2 != m && $3 == "true" { print $1 " " $2; exit }' <<<"$layout")
@@ -173,26 +165,12 @@ else
 fi
 
 restore_output=$([ -n "$start_focus" ] && wm workspace "$start_focus")
-# Native focus lands after the command returns.
+# Focus lands after the command returns.
 for _ in $(seq 1 30); do [ "$(wm list-workspaces --focused)" = "$start_focus" ] && break; sleep 0.1; done
 [ "$(wm list-workspaces --focused)" = "$start_focus" ] && pass "focus returned to workspace $start_focus" ||
     fail "focus returned to workspace $start_focus: now $(wm list-workspaces --focused) (${restore_output:-no output})"
 
-probe=$([ "$mode" = native ] && wm doctor --simulate-native-pan)
-if [ "$mode" = virtual ]; then
-    skip "native scrolling pan (virtual mode)"
-elif grep -q "No visible scrolling desktop" <<<"$probe"; then
-    skip "scrolling pan (no scrolling desktop showing)"
-else
-    lag=$(grep -o 'p90 [0-9]* ms' <<<"$probe" | head -1 | awk '{ print $2 }')
-    if grep -q "over 0 samples" <<<"$probe"; then
-        skip "scrolling pan (every column fits on screen; nothing to pan)"
-    else
-        [ -n "$lag" ] && [ "$lag" -le 100 ] && pass "scrolling pan p90 lag ${lag} ms" || fail "scrolling pan lag: $(grep 'lag' <<<"$probe" | head -1)"
-    fi
-fi
-
 [ "$(crash_count)" -eq "$crashes_before" ] && pass "no new crash reports" || fail "new crash report in ~/Library/Logs/DiagnosticReports"
 echo
-[ "$failures" -eq 0 ] && echo "Smoke ($mode): all checks passed" || echo "Smoke ($mode): $failures check(s) failed"
+[ "$failures" -eq 0 ] && echo "Smoke (virtual): all checks passed" || echo "Smoke (virtual): $failures check(s) failed"
 exit "$failures"

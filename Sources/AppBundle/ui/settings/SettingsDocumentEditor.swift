@@ -2,10 +2,25 @@ import Foundation
 import TOMLKit
 
 func settingsQuotedString(_ value: String) -> String {
-    let encoder = JSONEncoder()
-    encoder.outputFormatting = .withoutEscapingSlashes
-    // Encoding a Swift String cannot fail.
-    return String(decoding: try! encoder.encode(value), as: UTF8.self)
+    // JSON string quoting, as JSONEncoder with .withoutEscapingSlashes produces;
+    // TOML basic strings accept the same escapes for the characters that need them.
+    var result = "\""
+    for scalar in value.unicodeScalars {
+        switch scalar {
+        case "\"": result += "\\\""
+        case "\\": result += "\\\\"
+        case "\n": result += "\\n"
+        case "\r": result += "\\r"
+        case "\t": result += "\\t"
+        default:
+            if scalar.value < 0x20 {
+                result += String(format: "\\u%04x", scalar.value)
+            } else {
+                result.unicodeScalars.append(scalar)
+            }
+        }
+    }
+    return result + "\""
 }
 
 /// Array-table boundaries come from the existing quote-aware statement scanner.

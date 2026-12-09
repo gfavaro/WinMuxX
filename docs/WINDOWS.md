@@ -116,7 +116,7 @@ WinMux tiles newly discovered windows by default. To keep their existing macOS s
 automatically-tile-new-windows = false
 ```
 
-This applies to windows discovered when WinMux starts and windows opened later. You can still tile an individual floating window with `winmux layout tiling` or the configured `layout floating tiling` shortcut.
+This applies to windows discovered when WinMuxX starts and windows opened later. You can still tile an individual floating window with `winmuxx layout tiling` or the configured `layout floating tiling` shortcut.
 
 The WinMuxX menu's **Always Float “App”…** (hold Option for **Float Windows by Title…**) saves an ordered `on-window-detected` rule in your configuration. Window rules run in file order; if an earlier stopping rule may match, WinMuxX opens the configuration for review instead of silently changing its behavior. Restored windows keep their saved placement.
 

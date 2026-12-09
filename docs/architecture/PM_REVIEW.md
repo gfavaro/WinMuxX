@@ -30,20 +30,20 @@ graph LR
 | Choice | Benefit and trade-off | Working well? / revisit? |
 | --- | --- | --- |
 | WinMuxX-managed workspaces, with hidden windows parked | Work can travel between displays with its organization; depends on external apps accepting window operations. | Observed implementation and tests support the model; real apps and displays remain variable. Revisit the mechanism only with a concrete product need. |
-| Per-workspace arrangement, including Scrolling gestures | Different kinds of work can use different presentations; the modes share a tree and therefore influence one another. | Existing tests cover examples, not every transition. Improve coverage before considering a redesign. |
+| Per-workspace arrangement, including Scrolling gestures | Different kinds of work can use different presentations; the modes share a tree and therefore influence one another. | `ArrangementTransitionMatrixTest` covers every ordered arrangement pair there-and-back. Extend it when a new arrangement appears. |
 | Conservative window recognition | Avoids confidently moving the wrong similar window; some windows may not regain their previous position. | The limitation is inherent in incomplete metadata. Revisit only with a clear user experience and evidence. |
 | Separate configuration, saved organization and frame recovery | Each store serves a different purpose; they can reflect different moments after an interruption. | Recovery paths exist, but complete crash consistency has not been proven. Test failure cases. |
 | Display UUID plus coordinate-based live viewports | Supports reconnecting displays while accommodating geometry changes; missing or ambiguous identifiers complicate recovery. | Model tests exist; physical display sequences need separate validation. |
 
 ### Architectural health
 
-Strengths: explicit selection versus movement policy, bounded retries and safeguards against some event feedback, testable geometry, and cautious recovery. Verified limitations: restart matching may reject ambiguity; a Scrolling offset is saved only when that arrangement is active at snapshot time; private macOS interfaces are used. Potential problems, not established defects: missed placement during rare event races, incomplete behavior across every layout transition, and topology-dependent recovery. See [audit](AUDIT.md) for evidence and priorities.
+Strengths: explicit selection versus movement policy, bounded retries and safeguards against some event feedback, testable geometry, and cautious recovery. Verified limitations: restart matching may reject ambiguity; a Scrolling offset is saved across arrangements at snapshot time (ADR-004); private macOS interfaces are used. Potential problems, not established defects: missed placement during rare event races, behavior in transitions beyond the tested matrix, and topology-dependent recovery. See [audit](AUDIT.md) for evidence and priorities.
 
 ### Proposed improvements
 
-1. **Test switching between all arrangements.** This protects windows and groups when changing presentation. It is the smallest useful step because it checks current behavior before redesigning it. Tests can reveal differences in intended behavior; doing nothing leaves future layout changes harder to assess.
+1. **Keep the arrangement-transition matrix current.** Switching between all arrangements is tested there-and-back; extend the matrix when a new arrangement appears, before considering any redesign.
 2. **Exercise recovery with ambiguous and late windows, and display changes.** This makes uncertain restoration visible and tests safety. The risk is treating assumptions in fixtures as promises macOS cannot meet. Doing nothing leaves rare restart and display problems harder to diagnose.
-3. **Decide how long a Scrolling position should be remembered.** The saved position can be absent if another arrangement is active at restart. A targeted persistence change would be simpler than redesigning layouts, but could restore a stale position or require compatibility handling. Doing nothing keeps today's documented behavior.
+3. **Scrolling persistence is decided.** ADR-004 chose to remember the Scrolling position across restarts in every arrangement; do not re-litigate it without new product evidence.
 
 ### Decisions requiring Product Manager approval
 
@@ -53,7 +53,7 @@ No architecture change is requested for implementation now. If you want a persis
 
 ### Questions for the Product Manager
 
-Is returning to the previous Scrolling position after switching layouts and restarting important enough to preserve as a product behavior? There are no other product decisions needed to start the test coverage work.
+Resolved by ADR-004: the previous Scrolling position is preserved after switching layouts and restarting. There are no other product decisions needed to start the test coverage work.
 
 ## Failure modes
 

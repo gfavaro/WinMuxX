@@ -124,7 +124,7 @@ struct ReloadConfigCommand: Command {
             if !args.dryRun { Logger(subsystem: winMuxAppId, category: "config").error("\(msg, privacy: .public)") }
             if !args.noGui && (!automatic || runtime.configuration.lastAutomaticNotification != msg) {
                 if automatic { runtime.configuration.lastAutomaticNotification = msg }
-                MessageModel.shared.message = Message(description: "WinMux Config Error", body: msg)
+                MessageModel.shared.message = Message(description: "WinMuxX Config Error", body: msg)
             }
             result = false
     }

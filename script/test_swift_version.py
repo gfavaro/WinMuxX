@@ -15,7 +15,10 @@ class SwiftVersionTest(unittest.TestCase):
 
     def test_accepts_pinned_release_and_apple_zero_patch_omission(self):
         version = (ROOT / ".swift-version").read_text().strip()
-        for displayed in {version, version.removesuffix(".0")}:
+        displayed_versions = {version}
+        if version.endswith(".0"):
+            displayed_versions.add(version.removesuffix(".0"))
+        for displayed in displayed_versions:
             with self.subTest(displayed=displayed):
                 result = self.check_version(f"Apple Swift version {displayed} (swiftlang-build)")
                 self.assertEqual(result.returncode, 0, result.stderr)

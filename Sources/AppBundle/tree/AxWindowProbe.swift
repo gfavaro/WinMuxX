@@ -58,10 +58,10 @@ func windowReachabilityReport(trackedCount: Int, findings: [WindowReachabilityFi
         switch item.reachability {
         case .reachable: continue
         case .unreachable:
-            lines.append("  \(window) has no Accessibility element, so WinMux cannot move or park it. \(frame)")
+            lines.append("  \(window) has no Accessibility element, so WinMuxX cannot move or park it. \(frame)")
         case .appRetired:
             lines.append("  \(window) belongs to a destroyed app object while \(item.appName) still runs "
-                + "(live object registered: \(item.liveAppRegistered ? "yes" : "no")), so WinMux cannot move or park it. \(frame)")
+                + "(live object registered: \(item.liveAppRegistered ? "yes" : "no")), so WinMuxX cannot move or park it. \(frame)")
         case .unknown(let reason):
             lines.append("  \(window) could not be checked: \(reason). \(frame)")
         }

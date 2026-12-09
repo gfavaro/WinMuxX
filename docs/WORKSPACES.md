@@ -80,8 +80,8 @@ they were, and the order is kept across restarts. Workspaces listed in
 Workspace activation can target a monitor explicitly:
 
 ```shell
-winmux workspace 2 --monitor secondary
-winmux workspace --name 9
+winmuxx workspace 2 --monitor secondary
+winmuxx workspace --name 9
 ```
 
 Workspace commands resolve navigation and new slots on the focused monitor unless

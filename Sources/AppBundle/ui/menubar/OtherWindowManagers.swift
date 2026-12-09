@@ -21,7 +21,7 @@ func runningOtherWindowManagers() -> [String] {
 func otherTilingManagerProcesses(_ processNames: [String]) -> [String] {
     let known = [
         "aerospace": "AeroSpace", "amethyst": "Amethyst", "yabai": "yabai",
-        "kiwidesk": "KiwiDesk", "dinky": "Dinky",
+        "kiwidesk": "KiwiDesk", "dinky": "Dinky", "winmux": "WinMux", "winmuxx": "WinMuxX",
     ]
     return Set(processNames.compactMap { known[$0.lowercased()] }).sorted()
 }

@@ -15,8 +15,10 @@ investigations and reviews are listed in the [documentation index](docs/README.m
 ## Build and check
 
 Development requires macOS and Xcode. `Package.swift` defines Swift targets;
-`.swift-version` pins Swift 6.4.0 for `script/setup.sh` and CI. Local Xcode’s
-Swift 6.4 is accepted as the same release version. A mismatched compiler fails
+`.swift-version` pins Swift 6.4.2 for `script/setup.sh` and CI. Local Xcode’s
+Swift 6.4.2 is accepted; the exact patch level matters because the checker
+only forgives Apple omitting a zero patch component (a 6.4.0 pin displayed
+as 6.4), which does not arise for this non-zero patch pin. A mismatched compiler fails
 before building; install the pin with Swiftly or select a matching Xcode. Release
 app builds pass the selected compiler to Xcode through `SWIFT_EXEC`, so the app
 and CLI use the same compiler. `Package.swift` still requires tools version 6.2.
@@ -34,8 +36,9 @@ make fork-build BUILD_NUMBER=26
 Choose a fresh build number for each installed build. `make fork-build` generates
 the Xcode project from `project.yml`, builds the release app and CLI, verifies the
 signature and fork metadata, and writes `.release/WinMuxX.app` and a ZIP. It also
-regenerates version/hash files in `Sources/Common`; review their diff before
-committing. `WinMux.xcodeproj` and build outputs are generated artifacts.
+links version/hash build info into the binaries through a linker section
+(see `Sources/Common/buildInfo.swift`); building never rewrites a tracked
+source file, so there is no generated diff to review or commit. `WinMux.xcodeproj` and build outputs are generated artifacts.
 
 For local releases, `script/fork-build.sh` reads the signing identity from
 `${XDG_CONFIG_HOME:-~/.config}/winmuxx/signing-identity`, unless
@@ -52,7 +55,9 @@ app on pull requests and on demand; it never receives the signing key.
 Signing does not notarize the app; switching from an ad hoc build may require
 granting permissions once more.
 
-The build does not install. Quit the current fork, save a ZIP backup, copy the new
+The build does not install. `script/install_fork.py` automates installing
+and launching a signed local fork build (run it with `--help`); otherwise
+quit the current fork, save a ZIP backup, copy the new
 bundle to `/Applications/WinMuxX.app`, verify it with
 `codesign --verify --deep --strict /Applications/WinMuxX.app`, then open it.
 Never rename an old bundle to `WinMuxX.app-previous-*`: archive it outside
@@ -87,12 +92,16 @@ tests, create a fresh ShortcutSettingsModel with injected SettingsConfigAccess a
 SettingsDraftStore; production uses the shared instance with native access. The
 workspace/config state has an explicit runtime owner as described below.
 
-Every user-facing config key has a Settings control (a `@SettingsDraft("section.key")`
-written with `persistConfig`), and every user command has a Shortcuts entry, and a
-menu item when it is an action. Add the key to `docs/schemas/winmuxx.schema.json`
-(`make check` rejects parser keys missing from it) and to `SettingsNewKeysTest`,
-which writes each key the way Settings does and parses the result back. Deprecated
-keys, hooks and `config-version` stay config-only.
+Every user-facing config key is reachable in Settings, by one of the existing
+mechanisms: a `@SettingsDraft("section.key")` control written with
+`persistConfig`, a document editor, or a menu toggle. Every user command has a
+Shortcuts entry, and a menu item when it is an action. Add the key to
+`docs/schemas/winmuxx.schema.json` (`make check` rejects parser keys missing
+from it). If the key uses the SettingsDraft persistence path, also add it to
+`SettingsNewKeysTest`, which writes each draft key the way Settings does and
+parses the result back; document-editor and toggle keys are covered by their
+feature tests instead. Deprecated keys, hooks and `config-version` stay
+config-only.
 
 Native windows depend on `WindowApplication` for Accessibility operations and process
 facts. `MacApp` implements it with its existing app-owned AX thread;

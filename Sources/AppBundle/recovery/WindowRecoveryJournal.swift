@@ -64,7 +64,7 @@ final class WindowRecoveryJournal {
             }
             guard !isOwnerAlive(file.owner) else {
                 canWrite = false
-                lastError = "Another running WinMux session owns the recovery journal; file preserved."
+                lastError = "Another running WinMuxX session owns the recovery journal; file preserved."
                 return
             }
             guard Set(file.entries.map { $0.identity.windowId }).count == file.entries.count,

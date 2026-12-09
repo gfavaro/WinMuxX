@@ -75,7 +75,8 @@ Help works without the app running. The [command guide](docs/COMMANDS.md) groups
 | --- | --- |
 | General | Start at login, automatic configuration reload |
 | Workspaces | Persistent names and order, project deletion, workspace shortcuts |
-| Windows | New-window behavior, layout, ultrawide width, pointer focus, tab strips |
+| Layout & Input | New-window behavior, layout, ultrawide width, pointer focus, tab strips |
+| Displays | Workspace-to-monitor assignment and display settings |
 | Sidebar | Visibility, placement, widths, display mode, clock |
 | Appearance | Glass or solid style, menu-bar indicator, motion, spacing, borders |
 | Shortcuts | Presets and editable window-management shortcuts |

@@ -1,5 +1,6 @@
-// FILE IS GENERATED FROM docs/winmux-*.adoc files
-// TO REGENERATE THE FILE RUN generate.sh
+// Hand-maintained help text. Upstream generated this from docs/*.adoc via a
+// generate.sh that no longer exists in this fork; keep these strings in sync
+// with the parsers in Sources/Common/cmdArgs when commands or help change.
 
 let subcommandDescriptions = [
     ["  agent", "Query, validate, and apply agent-oriented window layout JSON"],

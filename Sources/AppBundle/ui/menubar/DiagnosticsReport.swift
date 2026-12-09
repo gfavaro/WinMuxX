@@ -4,7 +4,7 @@ import Common
 @MainActor
 func buildDiagnosticsReport() async -> String {
     let io = CmdIo(stdin: .emptyStdin)
-    io.out("WinMux doctor — git \(gitShortHash)")
+    io.out("WinMuxX doctor — git \(gitShortHash)")
     io.out("")
 
     io.out("Configuration:")
@@ -53,7 +53,7 @@ func buildDiagnosticsReport() async -> String {
     io.out("  macOS automatically rearranges Spaces: \(dockDiagnosticSetting("mru-spaces"))")
     io.out("  macOS switches to an app's Space on activation: \(dockDiagnosticSetting("workspaces-auto-swoosh"))")
     io.out("  macOS displays have separate Spaces: \(separateSpacesDiagnosticSetting())")
-    io.out("  These settings are informational; WinMux does not change them.")
+    io.out("  These settings are informational; WinMuxX does not change them.")
     io.out("")
     io.out("Private API paths:")
     io.out("  WindowServer frame read: \(MacWindow.allWindows.first.map { String(describing: privateWindowFrameDiagnostic($0.windowId)) } ?? "inconclusive (no tracked window)")")

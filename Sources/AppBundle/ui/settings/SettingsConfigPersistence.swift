@@ -1,3 +1,4 @@
+import Common
 import Foundation
 
 @MainActor
@@ -25,7 +26,7 @@ func persistSettingsDocumentEdit(model: ShortcutSettingsModel, settingIDs: Set<S
     }) {
         do {
             let url = try model.configAccess.edit(edit)
-            guard try await model.configAccess.reload(url) else { throw NSError(domain: "WinMux", code: 1, userInfo: [NSLocalizedDescriptionKey: "Saved the setting, but could not reload the config."]) }
+            guard try await model.configAccess.reload(url) else { throw NSError(domain: winMuxAppId, code: 1, userInfo: [NSLocalizedDescriptionKey: "Saved the setting, but could not reload the config."]) }
             if model !== ShortcutSettingsModel.shared { model.reload() }
             model.drafts.acknowledge(submittedDrafts)
             onSaved?()
