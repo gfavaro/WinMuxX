@@ -27,6 +27,7 @@ struct WorkspaceSidebarWorkspaceSection: View {
     let onCancelRenameWorkspace: @MainActor () -> Void
     let selectedSearchTarget: WorkspaceSidebarSearchSelection?
     let isSearchFiltering: Bool
+    var searchTerms: [String] = []
     let actions: WorkspaceSidebarActions
 
     /// The workspace under the pointer. The panel sets it from the pointer position, so it does not
@@ -436,7 +437,8 @@ extension WorkspaceSidebarWorkspaceSection {
             } else {
                 WorkspaceSidebarLabel(text: workspaceTitle(workspace.displayName), size: 15,
                     weight: isActiveOnTargetMonitor ? .bold : .semibold,
-                    customColor: isActiveOnTargetMonitor ? sidebarColors.foreground : sidebarColors.text(opacity: 0.85))
+                    customColor: isActiveOnTargetMonitor ? sidebarColors.foreground : sidebarColors.text(opacity: 0.85),
+                    highlightTerms: searchTerms)
             }
             if let projectContextLabel, let projectContextColor {
                 Text(projectContextLabel)
@@ -610,6 +612,7 @@ extension WorkspaceSidebarWorkspaceSection {
                 style: .tabGroupHeader,
                 appBundleIds: group.tabs.map(\.appBundleId),
                 appBundlePaths: group.tabs.map(\.appBundlePath),
+                highlightTerms: searchTerms,
             )
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
@@ -669,6 +672,7 @@ extension WorkspaceSidebarWorkspaceSection {
                 style: leadingHitInset > 0 ? .tabGroupChild : .window,
                 appBundleIds: [window.appBundleId],
                 appBundlePaths: [window.appBundlePath],
+                highlightTerms: searchTerms,
             )
             .padding(.leading, leadingHitInset)
             .frame(maxWidth: .infinity, alignment: .leading)

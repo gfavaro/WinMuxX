@@ -21,6 +21,7 @@ struct WorkspaceSidebarWindowRow: View {
     let style: Style
     let appBundleIds: [String?]
     let appBundlePaths: [String?]
+    var highlightTerms: [String] = []
 
     private var isTabGroupHeader: Bool { style == .tabGroupHeader }
     private var isTabGroupChild: Bool { style == .tabGroupChild }
@@ -33,7 +34,8 @@ struct WorkspaceSidebarWindowRow: View {
         HStack(spacing: workspaceSidebarAppIconTextSpacing) {
             appIconStack
             WorkspaceSidebarLabel(text: title, size: isTabGroupHeader ? 13 : 12.5,
-                weight: isActiveRow ? .semibold : .regular, secondary: !isActiveRow, customColor: rowTextColor)
+                weight: isActiveRow ? .semibold : .regular, secondary: !isActiveRow, customColor: rowTextColor,
+                highlightTerms: highlightTerms)
             Spacer(minLength: 0)
             if let badge {
                 Text(badge)

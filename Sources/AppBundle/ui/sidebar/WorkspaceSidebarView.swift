@@ -475,6 +475,7 @@ extension WorkspaceSidebarView {
             },
             selectedSearchTarget: isSearchEditing ? selectedSearchTarget : nil,
             isSearchFiltering: !searchText.isEmpty,
+            searchTerms: workspaceSidebarSearchTerms(searchText),
             actions: actions,
             hoveredWorkspaceName: snapshot.hoveredWorkspaceName,
         )

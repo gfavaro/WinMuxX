@@ -53,11 +53,56 @@ private func workspaceSidebarFilteredWorkspace(
     return nil
 }
 
-private func workspaceSidebarSearchTerms(_ query: String) -> [String] {
+func workspaceSidebarSearchTerms(_ query: String) -> [String] {
     query
         .split(whereSeparator: { $0.isWhitespace })
         .map { String($0).localizedLowercase }
         .filter { !$0.isEmpty }
+}
+
+/// Splits `text` into plain and highlighted runs for the given search terms
+/// (case-insensitive; overlapping matches merged). With no terms or no match,
+/// the whole string is one plain run. Used to bold the matched parts of
+/// workspace and window titles while a sidebar search is active.
+func workspaceSidebarSearchHighlightRuns(_ text: String, terms: [String]) -> [(text: String, isHighlighted: Bool)] {
+    guard !text.isEmpty, !terms.isEmpty else { return text.isEmpty ? [] : [(text, false)] }
+    let nsText = text as NSString
+    var ranges: [NSRange] = []
+    for term in terms where !term.isEmpty {
+        var searchRange = NSRange(location: 0, length: nsText.length)
+        while searchRange.location < nsText.length {
+            let found = nsText.range(of: term, options: [.caseInsensitive], range: searchRange)
+            guard found.location != NSNotFound else { break }
+            ranges.append(found)
+            let nextLocation = found.location + max(found.length, 1)
+            guard nextLocation <= nsText.length else { break }
+            searchRange = NSRange(location: nextLocation, length: nsText.length - nextLocation)
+        }
+    }
+    guard !ranges.isEmpty else { return [(text, false)] }
+    ranges.sort { $0.location < $1.location }
+    var merged: [NSRange] = []
+    for range in ranges {
+        if let last = merged.last, range.location <= last.location + last.length {
+            let end = max(last.location + last.length, range.location + range.length)
+            merged[merged.count - 1] = NSRange(location: last.location, length: end - last.location)
+        } else {
+            merged.append(range)
+        }
+    }
+    var runs: [(text: String, isHighlighted: Bool)] = []
+    var cursor = 0
+    for range in merged {
+        if range.location > cursor {
+            runs.append((nsText.substring(with: NSRange(location: cursor, length: range.location - cursor)), false))
+        }
+        runs.append((nsText.substring(with: range), true))
+        cursor = range.location + range.length
+    }
+    if cursor < nsText.length {
+        runs.append((nsText.substring(with: NSRange(location: cursor, length: nsText.length - cursor)), false))
+    }
+    return runs
 }
 
 private func workspaceSidebarSearchResultItem(

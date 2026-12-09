@@ -55,21 +55,35 @@ struct WorkspaceSidebarLabel: View {
     var monospacedDigit = false
     var alignment: NSTextAlignment = .left
     var customColor: Color = .primary
+    /// Search terms whose matches render bold (sidebar search highlighting).
+    var highlightTerms: [String] = []
 
     var body: some View {
         if appearance == .system {
             WorkspaceSidebarNativeLabel(text: text, size: size, weight: weight,
                 secondary: secondary && contrast != .increased && !previewAccessibility.increasedContrast,
-                monospacedDigit: monospacedDigit, alignment: alignment)
+                monospacedDigit: monospacedDigit, alignment: alignment, highlightTerms: highlightTerms)
                 .allowsHitTesting(false)
         } else {
-            Text(text)
+            Text(highlightedText)
                 .font(.system(size: size, weight: weight == .bold ? .bold : weight == .semibold ? .semibold : .regular))
                 .monospacedDigit()
                 .foregroundStyle(customColor)
                 .lineLimit(1)
                 .truncationMode(.tail)
         }
+    }
+
+    private var highlightedText: AttributedString {
+        var result = AttributedString()
+        for run in workspaceSidebarSearchHighlightRuns(text, terms: highlightTerms) {
+            var attributed = AttributedString(run.text)
+            if run.isHighlighted {
+                attributed.font = .system(size: size, weight: .bold)
+            }
+            result += attributed
+        }
+        return result
     }
 }
 
@@ -80,6 +94,7 @@ struct WorkspaceSidebarNativeLabel: NSViewRepresentable {
     var secondary = false
     var monospacedDigit = false
     var alignment: NSTextAlignment = .left
+    var highlightTerms: [String] = []
 
     func makeNSView(context: Context) -> NSTextField {
         let label = NSTextField(labelWithString: text)
@@ -94,10 +109,27 @@ struct WorkspaceSidebarNativeLabel: NSViewRepresentable {
     func updateNSView(_ label: NSTextField, context: Context) { configure(label) }
 
     func configure(_ label: NSTextField) {
-        label.stringValue = text
-        label.font = monospacedDigit ? .monospacedDigitSystemFont(ofSize: size, weight: weight) : .systemFont(ofSize: size, weight: weight)
-        label.textColor = secondary ? .secondaryLabelColor : .labelColor
+        let baseFont = monospacedDigit ? NSFont.monospacedDigitSystemFont(ofSize: size, weight: weight) : NSFont.systemFont(ofSize: size, weight: weight)
+        let color: NSColor = secondary ? .secondaryLabelColor : .labelColor
+        label.font = baseFont
+        label.textColor = color
         label.alignment = alignment
+        let runs = workspaceSidebarSearchHighlightRuns(text, terms: highlightTerms)
+        if runs.count == 1 && !runs[0].isHighlighted {
+            label.stringValue = text
+            return
+        }
+        let boldFont = monospacedDigit ? NSFont.monospacedDigitSystemFont(ofSize: size, weight: .bold) : NSFont.systemFont(ofSize: size, weight: .bold)
+        let attributed = NSMutableAttributedString(string: text, attributes: [.font: baseFont, .foregroundColor: color])
+        var location = 0
+        for run in runs {
+            let length = (run.text as NSString).length
+            if run.isHighlighted {
+                attributed.addAttribute(.font, value: boldFont, range: NSRange(location: location, length: length))
+            }
+            location += length
+        }
+        label.attributedStringValue = attributed
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSTextField, context: Context) -> CGSize? {
