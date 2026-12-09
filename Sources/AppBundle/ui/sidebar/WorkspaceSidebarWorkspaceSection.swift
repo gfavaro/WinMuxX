@@ -109,6 +109,10 @@ struct WorkspaceSidebarWorkspaceSection: View {
                     Text("Rename Workspace")
                 }
                 Divider()
+                if let target = Workspace.existing(byName: workspace.name), !target.isConfiguredPersistent,
+                   automaticWorkspaceDisplayIndex(target, focusedWorkspace: focus.workspace) != nil {
+                    Button("Change Number…") { actions.send(.changeWorkspaceNumber(workspace.name)) }
+                }
                 Button(role: .destructive) {
                     actions.send(.deleteWorkspace(workspace.name))
                 } label: {
@@ -122,7 +126,7 @@ struct WorkspaceSidebarWorkspaceSection: View {
                 isTargeted: $isDropTargeted,
                 isSettling: $isDropSettling,
             ))
-            .help(isInUseOnOtherDisplay ? inUseOverrideText : workspace.displayName)
+            .help(isInUseOnOtherDisplay ? inUseOverrideText : workspaceTitle(workspace.displayName))
             .zIndex(isDropTarget ? 1 : 0)
             .animation(reduceMotion ? nil : .spring(response: 0.2, dampingFraction: 0.82), value: dragPreview)
             .animation(reduceMotion ? nil : .spring(response: 0.2, dampingFraction: 0.82), value: expansionProgress)
@@ -182,10 +186,6 @@ struct WorkspaceSidebarWorkspaceSection: View {
 extension WorkspaceSidebarWorkspaceSection {
     func handleSectionClick() {
         guard allowsWorkspaceActivation else { return }
-        if isInUseOnOtherDisplay || isFromOtherDisplay {
-            activeInUseOverrideWorkspaceName = workspace.name
-            return
-        }
         activeInUseOverrideWorkspaceName = nil
         if shouldHandleWorkspaceSidebarActivation(
             isEditing: false,
@@ -387,14 +387,13 @@ extension WorkspaceSidebarWorkspaceSection {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .workspaceAccessibility(name: workspace.displayName, isFocused: workspace.isFocused, shownOn: shownOnDisplayName)
+        .workspaceAccessibility(name: workspaceTitle(workspace.displayName), isFocused: workspace.isFocused, shownOn: shownOnDisplayName)
         .frame(maxWidth: .infinity, alignment: isCompact ? .center : .leading)
         .contentShape(Rectangle())
         .frame(maxWidth: .infinity, alignment: .leading)
         .modifier(workspaceReorderDrag)
     }
 
-    /// Dragging the header (or the compact badge) reorders the workspace within its project.
     var workspaceReorderDrag: WorkspaceSidebarOptionalDragModifier {
         WorkspaceSidebarOptionalDragModifier(
             isEnabled: !isRenamingWorkspace,
@@ -425,7 +424,7 @@ extension WorkspaceSidebarWorkspaceSection {
                     onCancel: onCancelRenameWorkspace,
                 )
             } else {
-                WorkspaceSidebarLabel(text: workspace.displayName, size: 15,
+                WorkspaceSidebarLabel(text: workspaceTitle(workspace.displayName), size: 15,
                     weight: isActiveOnTargetMonitor ? .bold : .semibold,
                     customColor: isActiveOnTargetMonitor ? sidebarColors.foreground : sidebarColors.text(opacity: 0.85))
             }
@@ -507,7 +506,7 @@ extension WorkspaceSidebarWorkspaceSection {
                     .contentShape(sectionShape)
             }
             .buttonStyle(.plain)
-            .workspaceAccessibility(name: workspace.displayName, isFocused: workspace.isFocused, shownOn: shownOnDisplayName)
+            .workspaceAccessibility(name: workspaceTitle(workspace.displayName), isFocused: workspace.isFocused, shownOn: shownOnDisplayName)
             .frame(maxWidth: .infinity, alignment: .center)
             .contentShape(sectionShape)
             .modifier(workspaceReorderDrag)
@@ -521,7 +520,7 @@ extension WorkspaceSidebarWorkspaceSection {
             Color.clear.contentShape(sectionShape)
         }
         .buttonStyle(.plain)
-        .workspaceAccessibility(name: workspace.displayName, isFocused: workspace.isFocused, shownOn: shownOnDisplayName)
+        .workspaceAccessibility(name: workspaceTitle(workspace.displayName), isFocused: workspace.isFocused, shownOn: shownOnDisplayName)
     }
 
     var sectionContent: some View {

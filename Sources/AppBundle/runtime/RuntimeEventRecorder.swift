@@ -12,6 +12,7 @@ final class RuntimeEventRecorder {
         case activationRecorded
         /// Native focus WinMux acted on; reason is a fixed code for the decision and the refresh event.
         case focusObserved
+        case frameWriteRequested, layoutFrameTarget, windowClassification
     }
     enum Source: String, Codable { case refresh, nativeState, model }
     struct Frame: Codable, Equatable {

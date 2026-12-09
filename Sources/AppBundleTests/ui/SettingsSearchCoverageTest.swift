@@ -7,6 +7,7 @@ import XCTest
 final class SettingsSearchCoverageTest: XCTestCase {
     /// Draft keys that are views of other controls or derived values, not controls of their own.
     private let notSearchable: Set<String> = [
+        "workspace-swipe.axis", // Combined with enabled in the Workspace gesture picker
         "persistent-workspaces", // Workspaces page editor
         "shortcuts-preset", // Shortcuts page
         "workspace-sidebar.solid-chrome-color", // color palette under Shared appearance

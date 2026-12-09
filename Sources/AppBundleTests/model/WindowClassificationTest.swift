@@ -4,6 +4,12 @@ import Common
 import XCTest
 
 final class WindowClassificationTest: XCTestCase {
+    func testUnavailableWindowWaitsForClassificationWithoutTakingATile() {
+        XCTAssertEqual(classifiedWindowType(nil), .popup)
+        XCTAssertEqual(classifiedWindowType(.window), .window)
+        XCTAssertEqual(classifiedWindowType(.dialog), .dialog)
+    }
+
     private final class Element: AxUiElementMock {
         var attributes: [String: Any] = [:]
         func containingWindowId() -> CGWindowID? { 1 }
@@ -21,6 +27,16 @@ final class WindowClassificationTest: XCTestCase {
             }
             return window
         }
+    }
+
+    func testNativeModalDialogUsesPopupHandling() {
+        let window = Element.window(fullscreen: true)
+        window.attributes[kAXSubroleAttribute] = kAXDialogSubrole
+        window.attributes[kAXModalAttribute] = false
+        let nonmodal = window.getWindowType(axApp: Element(), nil, .regular, .normalWindow, accessory: false)
+        XCTAssertNotEqual(nonmodal, .popup)
+        window.attributes[kAXModalAttribute] = true
+        XCTAssertEqual(window.getWindowType(axApp: Element(), nil, .regular, .normalWindow, accessory: false), .popup)
     }
 
     func testAccessoryBundleDeclarationAcceptsSupportedPlistTypes() {

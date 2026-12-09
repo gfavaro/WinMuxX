@@ -15,6 +15,16 @@ with the existing event history. `--events-stop` stops and clears the session;
 kept in memory and are capped per measurement series. Collection is off by
 default.
 
+The event history includes layout targets and full-frame AX requests, including
+animation steps. Requests are recorded when queued, so cancellation or an app
+refusing a write can prevent the requested frame from appearing. Partial-frame
+requests are not included; compare with native observations when diagnosing a resize.
+Window classification records fixed accessibility attribute codes and process IDs
+when recording is enabled. Attribute reads follow classification and can reflect a
+later state; titles are reduced to empty, a fixed special value, or other.
+When an AX window cannot be retrieved for classification, it enters the popup
+container and is rechecked before it can occupy a tile.
+
 Recorded values include AX reads/writes/actions reached through instrumented
 paths and queued RunLoop job wait. AX duration excludes queue wait. Current counts
 are process-wide, not per application, and do not cover every direct AX call;

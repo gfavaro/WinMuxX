@@ -226,6 +226,8 @@ enum Ax {
         key: kAXFocusedAttribute,
         getter: { $0 as? Bool },
     )
+    static let isModalAttr = ReadableAttrImpl<Bool>(key: kAXModalAttribute, getter: { $0 as? Bool })
+
     static let isMainAttr = WritableAttrImpl<Bool>(
         key: kAXMainAttribute,
         getter: { $0 as? Bool },

@@ -180,7 +180,7 @@ func inferWorkspaceShortcutState(
     var switchModifierFrequencies: [NSEvent.ModifierFlags.RawValue: Int] = [:]
     var moveModifierFrequencies: [NSEvent.ModifierFlags.RawValue: Int] = [:]
 
-    for (notation, command) in entries {
+    for (notation, command) in entries.sorted(by: { $0.key < $1.key }) {
         if let workspaceName = switchCommands.first(where: { $0.value == command })?.key {
             actualSwitchNotations[workspaceName] = notation
             if let modifiers = matchingWorkspacePatternModifiers(notation: notation, workspaceName: workspaceName) {

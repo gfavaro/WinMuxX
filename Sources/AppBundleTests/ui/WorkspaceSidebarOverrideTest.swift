@@ -71,7 +71,7 @@ final class WorkspaceSidebarOverrideTest: XCTestCase {
         XCTAssertEqual(overrides, 0)
     }
 
-    func testCompactAndExpandedClicksAskBeforeBringingHere() throws {
+    func testCompactAndExpandedClicksSelectRemoteWorkspaceDirectly() throws {
         let item = WorkspaceSidebarWindowViewModel(windowId: 10, workspaceName: "remote",
             appName: "Finder", appBundleId: "com.apple.finder", appBundlePath: nil,
             title: "Example", isFocused: false)
@@ -98,16 +98,8 @@ final class WorkspaceSidebarOverrideTest: XCTestCase {
                 activeInUseOverrideWorkspaceName: Binding(get: { pending }, set: { pending = $0 }),
                 actions: WorkspaceSidebarActions(send: { actions.append($0) }))
             section.handleSectionClick()
-            XCTAssertEqual(pending, workspace.name)
-            XCTAssertTrue(actions.isEmpty)
-            section.overrideConfirmation.onCancel()
             XCTAssertNil(pending)
-            XCTAssertTrue(actions.isEmpty)
-            section.handleSectionClick()
-            section.overrideConfirmation.onOverride()
-            XCTAssertNil(pending)
-            XCTAssertEqual(actions, [.overrideWorkspaceInUse(workspace.name)])
-
+            XCTAssertEqual(actions, [.selectWorkspace(workspace.name)])
         }
     }
 }

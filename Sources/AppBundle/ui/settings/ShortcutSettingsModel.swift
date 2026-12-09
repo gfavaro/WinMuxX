@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 import Observation
 import Common
 import Foundation
@@ -23,6 +24,28 @@ public final class ShortcutSettingsModel {
                 customNotations: customBindings.map(\.notation), system: systemShortcuts)
         }
         return conflictMessages?[actionId]
+    }
+
+    func registrationStatus(for actionId: String) -> String? {
+        guard let notation = bindingNotation(for: actionId),
+              let binding = config.modes[mainModeId]?.bindings.values.first(where: {
+                  $0.descriptionWithKeyNotation == notation && actionIdByCommand[$0.commands.prettyDescription] == actionId
+              }) else { return nil }
+        _ = TrayMenuModel.shared.shortcutRegistrationRevision
+        let active = activeMode == mainModeId
+        if config.modifierSides.restricts(binding.modifiers) {
+            if active && IsSecureEventInputEnabled() { return "Paused by macOS Secure Input." }
+            return shortcutSideRegistrationMessage(isInActiveMode: active, health: TrayMenuModel.shared.shortcutHealth)
+        }
+        guard let registration = carbonHotkeyRegistration(for: binding) else {
+            return active ? "Waiting for shortcut registration." : "Inactive in the current mode."
+        }
+        if active && registration.status == .registered && IsSecureEventInputEnabled() &&
+            binding.modifiers.intersection([.control, .command]).isEmpty {
+            return "Paused by macOS Secure Input."
+        }
+        return carbonRegistrationMessage(status: registration.status, isInActiveMode: active,
+                                         isSuspended: registration.isSuspended)
     }
     var workspaceNumbers: [String] = []
     var workspaceSwitchModifiers: NSEvent.ModifierFlags = defaultWorkspaceSwitchModifiers

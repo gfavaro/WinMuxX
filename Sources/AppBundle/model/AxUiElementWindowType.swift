@@ -15,6 +15,11 @@ enum AxUiElementWindowType: String {
     }
 }
 
+/// An unavailable AX window must be rechecked before it can take layout space.
+func classifiedWindowType(_ result: AxUiElementWindowType?) -> AxUiElementWindowType {
+    result ?? .popup
+}
+
 // Covered by tests in ./axDumps in the repo root
 extension AxUiElementMock {
     // 'isDialogHeuristic' function name is referenced in the guide
@@ -206,7 +211,10 @@ extension AxUiElementMock {
         _ windowLevel: MacOsWindowLevel?,
         accessory: Bool,
     ) -> AxUiElementWindowType {
-        .new(
+        // Native modal dialogs follow their app's placement. Some regular windows
+        // also advertise AXDialog, so only an explicit modal flag qualifies.
+        if get(Ax.subroleAttr) == kAXDialogSubrole, get(Ax.isModalAttr) == true { return .popup }
+        return .new(
             isWindow: isWindowHeuristic(axApp: axApp, id, activationPolicy, windowLevel),
             isDialog: { isDialogHeuristic(id, windowLevel, accessory: accessory) },
         )

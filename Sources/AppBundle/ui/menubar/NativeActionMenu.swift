@@ -133,12 +133,12 @@ final class NativeActionMenu: NSObject, NSMenuDelegate {
             statusItem?.button?.font = .monospacedDigitSystemFont(ofSize: 14, weight: .medium)
             if state.indicator == .allDisplays, state.displays.count > 1 {
                 let shown = state.displays.map(\.text).joined(separator: ", ")
-                statusItem?.button?.toolTip = "WinMuxX · Workspaces \(shown) · Focused \(state.name)" + arrangementDescription + modeDescription
-                statusItem?.button?.setAccessibilityLabel("WinMuxX, workspaces \(shown), focused \(state.name), \(arrangementName) layout" + modeDescription)
+                statusItem?.button?.toolTip = "WinMuxX · Workspaces \(shown) · Focused \(workspaceTitle(state.name))" + arrangementDescription + modeDescription
+                statusItem?.button?.setAccessibilityLabel("WinMuxX, workspaces \(shown), focused \(workspaceTitle(state.name)), \(arrangementName) layout" + modeDescription)
                 return
             }
-            statusItem?.button?.toolTip = "WinMuxX · \(state.name) · Focused display" + arrangementDescription + modeDescription
-            statusItem?.button?.setAccessibilityLabel("WinMuxX, workspace \(state.name), focused display, \(arrangementName) layout" + modeDescription)
+            statusItem?.button?.toolTip = "WinMuxX · \(workspaceTitle(state.name)) · Focused display" + arrangementDescription + modeDescription
+            statusItem?.button?.setAccessibilityLabel("WinMuxX, \(workspaceTitle(state.name)), focused display, \(arrangementName) layout" + modeDescription)
             return
         }
         statusItem?.length = NSStatusItem.squareLength
@@ -165,7 +165,7 @@ final class NativeActionMenu: NSObject, NSMenuDelegate {
             return QuickFloatingRuleTarget(window: app, focus: focus, bundleId: bundleId,
                 pid: app.macApp.pid, launchDate: app.macApp.launchDate, workspaceId: focus.workspace.id)
         }
-        menu.addItem(NSMenuItem(title: "WinMuxX · \(workspaceDisplayName(focus.workspace.name))", action: nil, keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: "WinMuxX · \(menuWorkspaceTitle(focus.workspace))", action: nil, keyEquivalent: ""))
         if activeMode != mainModeId {
             menu.addItem(NSMenuItem(title: "Mode: \(activeMode ?? "none")", action: nil, keyEquivalent: ""))
         }
@@ -188,14 +188,11 @@ final class NativeActionMenu: NSObject, NSMenuDelegate {
         }
         arrangementMenu.addItem(.separator())
         addCommand("Balance Sizes", script: "balance-sizes", to: arrangementMenu)
+        addCommand("Float / Tile Window", script: "layout floating tiling", to: arrangementMenu)
+        addCommand("Fullscreen", script: "fullscreen", to: arrangementMenu)
+        addCommand("Retile", script: "retile", to: arrangementMenu, requiresWindow: false)
         let arrangementItem = NSMenuItem(title: "Arrange Windows", action: nil, keyEquivalent: "")
         arrangementItem.submenu = arrangementMenu
-        menu.addItem(arrangementItem)
-        menu.addItem(.separator())
-        addCommand("Retile", script: "retile", to: menu, requiresWindow: false)
-        addCommand("Fullscreen", script: "fullscreen", to: menu)
-        addCommand("Float / Tile Window", script: "layout floating tiling", to: menu)
-        menu.addItem(.separator())
         let commandsMenu = NSMenu(title: "Commands")
         let sections = addCommandsMenu(to: commandsMenu)
         if let groupItem = sections[.windowGroup], let groups = groupItem.submenu {
@@ -213,16 +210,30 @@ final class NativeActionMenu: NSObject, NSMenuDelegate {
                 arrangementMenu.addItem(item)
             }
         }
-        for section in [CommandMenuSection.workspaces, .focus, .moveWindow, .display, .mode] {
+        for section in [CommandMenuSection.workspaces, .sendWindow] {
             if let item = sections[section] {
                 commandsMenu.removeItem(item)
                 menu.addItem(item)
             }
         }
+        menu.addItem(arrangementItem)
+        menu.addItem(.separator())
         // Keep occasional switches and maintenance actions together.
         let commandsItem = NSMenuItem(title: "Commands", action: nil, keyEquivalent: "")
         commandsItem.submenu = commandsMenu
         menu.addItem(commandsItem)
+        addSubmenu("Scratchpad", to: menu) { submenu in
+            submenu.addItem(configToggleItem("Enable Scratchpad", isOn: config.scratchpadEnabled, #selector(toggleScratchpad)))
+            submenu.addItem(.separator())
+            let stashItem = addCommand("Stash Window", script: "scratchpad stash", to: submenu, requiresWindow: true)
+            if !config.scratchpadEnabled { stashItem?.isEnabled = false }
+            let toggleItem = addCommand("Toggle Scratchpad", script: "scratchpad toggle", to: submenu, requiresWindow: false)
+            if !config.scratchpadEnabled || Scratchpad.shared.isEmpty { toggleItem?.isEnabled = false }
+            let returnItem = addCommand("Return to Home Workspace", script: "scratchpad return", to: submenu, requiresWindow: false)
+            if !config.scratchpadEnabled || Scratchpad.shared.isEmpty { returnItem?.isEnabled = false }
+            let tileItem = addCommand("Tile Here", script: "scratchpad tile-here", to: submenu, requiresWindow: false)
+            if !Scratchpad.shared.canTileHere(focus.workspace) { tileItem?.isEnabled = false }
+        }
         menu.addItem(.separator())
         let recoverableCount = WindowRecoveryController.shared.recoverableEntries.count
         if recoverableCount > 0 {
@@ -241,7 +252,7 @@ final class NativeActionMenu: NSObject, NSMenuDelegate {
     }
 
     private enum CommandMenuSection {
-        case workspaces, focus, moveWindow, joinWith, resize, windowGroup, display, mode, swapWithMaster
+        case workspaces, sendWindow, joinWith, resize, windowGroup, swapWithMaster
     }
 
     /// Return stable section references so labels can change independently of placement.
@@ -274,32 +285,35 @@ final class NativeActionMenu: NSObject, NSMenuDelegate {
         menu.addItem(configToggleItem("Borders", isOn: config.windowBorders.enabled, #selector(toggleBorders)))
         menu.addItem(configToggleItem("Focus Follows Pointer", isOn: config.focusFollowsMouse, #selector(toggleFocusFollowsPointer)))
         menu.addItem(.separator())
-        sections[.workspaces] = addSubmenu("Workspaces", to: menu) { workspacesMenu in
-            addCommand("Previous", script: "workspace prev", to: workspacesMenu)
-            addCommand("Next", script: "workspace next", to: workspacesMenu)
-            addCommand("Back and Forth", script: "workspace-back-and-forth", to: workspacesMenu)
-            for (workspace, target) in menuWorkspaceTargets() {
-                let item = addCommand(menuWorkspaceTitle(workspace), args: ["workspace", target], to: workspacesMenu)
-                item?.state = workspace == focus.workspace ? .on : .off
-            }
-            workspacesMenu.addItem(.separator())
-            addSubmenu("Move and Follow", to: workspacesMenu) { submenu in
-                addCommand("Previous", script: "move-node-to-workspace --focus-follows-window prev", to: submenu)
-                addCommand("Next", script: "move-node-to-workspace --focus-follows-window next", to: submenu)
-                for (workspace, target) in menuWorkspaceTargets() {
-                    addCommand(menuWorkspaceTitle(workspace), args: ["move-node-to-workspace", "--focus-follows-window", target], to: submenu)
-                }
-            }
-            addSubmenu("Move Window to", to: workspacesMenu) { submenu in
-                addCommand("Previous", script: "move-node-to-workspace prev", to: submenu)
-                addCommand("Next", script: "move-node-to-workspace next", to: submenu)
-                for (workspace, target) in menuWorkspaceTargets() {
-                    addCommand(menuWorkspaceTitle(workspace), args: ["move-node-to-workspace", target], to: submenu)
-                }
+        sections[.workspaces] = addSubmenu("Go to Workspace", to: menu) { submenu in
+            let search = callbackItem("Search Workspaces…", #selector(searchWorkspaceNavigation))
+            search.isEnabled = TrayMenuModel.shared.isEnabled
+            submenu.addItem(search)
+            submenu.addItem(.separator())
+            addWorkspaceDestinations(to: submenu, command: ["workspace"], showsCurrent: true)
+            submenu.addItem(.separator())
+            addCommand("Previous", script: "workspace prev", to: submenu)
+            addCommand("Next", script: "workspace next", to: submenu)
+            addCommand("Back and Forth", script: "workspace-back-and-forth", to: submenu)
+        }
+        sections[.sendWindow] = addSubmenu("Send Window To", to: menu) { submenu in
+            let search = callbackItem("Search Workspaces…", #selector(searchWindowDestinations))
+            search.isEnabled = TrayMenuModel.shared.isEnabled && focus.windowOrNil?.nodeWorkspace != nil
+            submenu.addItem(search)
+            submenu.addItem(.separator())
+            addWorkspaceDestinations(to: submenu, command: ["move-node-to-workspace"], showsCurrent: false)
+            submenu.addItem(.separator())
+            addCommand("Previous Workspace", script: "move-node-to-workspace prev", to: submenu)
+            addCommand("Next Workspace", script: "move-node-to-workspace next", to: submenu)
+            addSubmenu("Move and Follow", to: submenu) { follow in
+                addWorkspaceDestinations(to: follow, command: ["move-node-to-workspace", "--focus-follows-window"], showsCurrent: false)
+                follow.addItem(.separator())
+                addCommand("Previous Workspace", script: "move-node-to-workspace --focus-follows-window prev", to: follow)
+                addCommand("Next Workspace", script: "move-node-to-workspace --focus-follows-window next", to: follow)
             }
         }
         if sortedMonitors.count > 1 {
-            sections[.display] = addSubmenu("Display", to: menu) { submenu in
+            addSubmenu("Display", to: menu) { submenu in
                 addCommand("Focus Previous", script: "focus-monitor prev", to: submenu)
                 addCommand("Focus Next", script: "focus-monitor next", to: submenu)
                 submenu.addItem(.separator())
@@ -309,15 +323,10 @@ final class NativeActionMenu: NSObject, NSMenuDelegate {
             }
         }
         menu.addItem(.separator())
-        for (section, title, command) in [(CommandMenuSection.focus, "Focus", "focus"),
-                                           (.moveWindow, "Move Window", "move"),
-                                           (.joinWith, "Join With", "join-with")] {
-            sections[section] = addSubmenu(title, to: menu) { submenu in
-                for direction in ["left", "down", "up", "right"] {
-                    addCommand(direction.capitalized, script: "\(command) \(direction)", to: submenu)
-                }
-            }
+        for (title, command) in [("Focus", "focus"), ("Move Window", "move")] {
+            addDirectionalCommands(title, command: command, to: menu)
         }
+        sections[.joinWith] = addDirectionalCommands("Join With", command: "join-with", to: menu)
         sections[.resize] = addSubmenu("Resize", to: menu) { submenu in
             for (title, script) in [("Wider", "resize width +50"), ("Narrower", "resize width -50"),
                                     ("Taller", "resize height +50"), ("Shorter", "resize height -50")] {
@@ -336,7 +345,7 @@ final class NativeActionMenu: NSObject, NSMenuDelegate {
             addCommand("Undo Layout Change", script: "undo-layout", to: submenu)
         }
         if config.modes.count > 1 {
-            sections[.mode] = addSubmenu("Mode", to: menu) { submenu in
+            addSubmenu("Mode", to: menu) { submenu in
                 for mode in config.modes.keys.sorted() {
                     let item = addCommand(mode, args: ["mode", mode], to: submenu)
                     item?.state = mode == activeMode ? .on : .off
@@ -363,6 +372,36 @@ final class NativeActionMenu: NSObject, NSMenuDelegate {
         item.submenu = submenu
         menu.addItem(item)
         return item
+    }
+
+    @discardableResult
+    private func addDirectionalCommands(_ title: String, command: String, to menu: NSMenu) -> NSMenuItem {
+        addSubmenu(title, to: menu) { submenu in
+            for direction in ["left", "down", "up", "right"] {
+                addCommand(direction.capitalized, script: "\(command) \(direction)", to: submenu)
+            }
+        }
+    }
+
+    private func addWorkspaceDestinations(to menu: NSMenu, command: [String], showsCurrent: Bool) {
+        let targets = menuWorkspaceTargets()
+        for monitor in sortedMonitors {
+            let rows = targets.filter { $0.workspace.workspaceMonitor.rect.topLeftCorner == monitor.rect.topLeftCorner }
+            guard !rows.isEmpty else { continue }
+            if !menu.items.isEmpty { menu.addItem(.separator()) }
+            let heading = NSMenuItem(title: monitor.name, action: nil, keyEquivalent: "")
+            heading.isEnabled = false
+            menu.addItem(heading)
+            for (workspace, target) in rows {
+                let item = addCommand(menuWorkspaceTitle(workspace), args: command + [target], to: menu)
+                item?.state = showsCurrent && workspace === focus.workspace ? .on : .off
+                if let pid = workspace.allLeafWindowsRecursive.first?.app.pid,
+                   let icon = NSRunningApplication(processIdentifier: pid)?.icon?.copy() as? NSImage {
+                    icon.size = NSSize(width: 16, height: 16)
+                    item?.image = icon
+                }
+            }
+        }
     }
 
     @discardableResult
@@ -436,6 +475,15 @@ final class NativeActionMenu: NSObject, NSMenuDelegate {
                 MessageModel.shared.message = Message(description: "Menu Command Error", body: String(describing: error))
             }
         }
+    }
+
+    @objc private func searchWorkspaceNavigation() {
+        Task { await SwitcherPalettePanel.shared.showWorkspaceNavigation() }
+    }
+
+    @objc private func searchWindowDestinations() {
+        guard let window = focus.windowOrNil else { return }
+        Task { await SwitcherPalettePanel.shared.showWindowDestinations(for: window) }
     }
 
     @objc private func openSettings() {
@@ -552,6 +600,10 @@ final class NativeActionMenu: NSObject, NSMenuDelegate {
         NSWorkspace.shared.open(findCustomConfigUrl().urlOrNil ?? ((try? ensureBootstrapConfigExistsIfNeeded()) ?? preferredEditableConfigUrl()))
     }
     @objc private func openDiagnostics() { DiagnosticsWindowController.shared.show() }
+    @objc private func toggleScratchpad() {
+        persistMenuToggle(SettingsConfigEdit(section: nil, key: "scratchpad-enabled", renderedValue: config.scratchpadEnabled ? "false" : "true"))
+    }
+
     @objc private func toggleBorders() {
         persistMenuToggle(SettingsConfigEdit(section: "borders", key: "enabled", renderedValue: config.windowBorders.enabled ? "false" : "true"))
     }
@@ -628,7 +680,7 @@ func menuWorkspaceTargets() -> [(workspace: Workspace, target: String)] {
 
 @MainActor
 func menuWorkspaceTitle(_ workspace: Workspace) -> String {
-    workspaceDisplayName(workspace.name)
+    workspaceTitle(workspaceDisplayName(workspace.name))
 }
 
 /// Credits under the version in the About panel: the fork, its upstream and the repository.

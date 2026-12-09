@@ -60,6 +60,8 @@ automatically-tile-new-windows = true
 enable-shake-to-toggle-tiling = true
 # Focus a tiled window after the pointer remains over it briefly.
 focus-follows-mouse = false
+scratchpad-enabled = false
+window-actions-hold = "off"
 auto-add-new-windows-to-tab-group = true
 shortcuts-preset = 'none'
 on-mode-changed = []

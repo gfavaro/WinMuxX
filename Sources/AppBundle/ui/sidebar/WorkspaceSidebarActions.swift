@@ -24,13 +24,12 @@ private func optimisticallyMarkWorkspaceFocusedInSidebar(_ workspaceName: String
     guard let workspace = Workspace.existing(byName: workspaceName) else { return }
     let requestedMonitor = targetMonitorScopeId.flatMap(workspaceSidebarMonitor(forScopeId:)) ?? focus.workspace.workspaceMonitor
     let monitor = workspaceMonitorForUserActivation(workspace, on: requestedMonitor)
-    let keepsFocus = sidebarSelectionKeepsFocus(workspace, on: requestedMonitor)
     let outgoing = monitor.activeWorkspace
     var visibleNames = Set(monitors.map { $0.activeWorkspace.name })
     if !workspace.isVisible { visibleNames.remove(outgoing.name) }
     visibleNames.insert(workspaceName)
     TrayMenuModel.shared.workspaceSidebarWorkspaces = workspaces.map { w in
-        let isFocused = keepsFocus ? w.isFocused : w.name == workspaceName
+        let isFocused = w.name == workspaceName
         let isVisible = visibleNames.contains(w.name)
         let destination: Monitor? = w.name == workspaceName ? monitor : nil
         return WorkspaceSidebarWorkspaceViewModel(
@@ -56,7 +55,7 @@ func focusWorkspaceFromSidebar(_ workspace: Workspace, targetMonitorScopeId: Str
         guard let monitor = workspaceSidebarMonitor(forScopeId: targetMonitorScopeId) else { return false }
         targetMonitor = monitor
     } else { targetMonitor = focus.workspace.workspaceMonitor }
-    return activateWorkspaceForUser(workspace, on: targetMonitor, focusing: !sidebarSelectionKeepsFocus(workspace, on: targetMonitor))
+    return activateWorkspaceForUser(workspace, on: targetMonitor)
 }
 
 @MainActor
@@ -600,4 +599,55 @@ private func commitActiveWorkspaceSidebarDragIfPossible() -> Bool {
         case .monitor:
             return false
     }
+}
+
+
+@MainActor
+func changeWorkspaceNumberFromSidebar(_ name: String) {
+    guard let workspace = Workspace.existing(byName: name), !workspace.isConfiguredPersistent,
+          let current = automaticWorkspaceDisplayIndex(workspace, focusedWorkspace: focus.workspace)
+    else { return }
+
+    let input = NSTextField(string: String(current))
+    input.frame.size = NSSize(width: 180, height: 24)
+    let prompt = NSAlert()
+    prompt.messageText = "Change Workspace Number"
+    prompt.informativeText = "This changes which workspace the numbered Go and Send shortcuts target."
+    prompt.accessoryView = input
+    prompt.window.initialFirstResponder = input
+    prompt.addButton(withTitle: "Continue")
+    prompt.addButton(withTitle: "Cancel")
+    guard prompt.runModal() == .alertFirstButtonReturn else { return }
+    guard let number = parsePositiveWorkspaceDisplayIndex(input.stringValue.trimmingCharacters(in: .whitespaces)) else {
+        let error = NSAlert()
+        error.messageText = "Enter a positive workspace number"
+        error.runModal()
+        return
+    }
+    guard number != current else { return }
+
+    adoptPresentedWorkspaceOrder(workspace.projectId)
+    let project = projectWorkspaces(projectId: workspace.projectId).filter { !$0.isArchived }
+    let indices = automaticWorkspaceDisplayIndices(in: workspace.projectId)
+    let other = project.first {
+        (indices[$0.id] ?? (!$0.usesAutomaticDisplayName ? parsePositiveWorkspaceDisplayIndex($0.name) : nil)) == number
+    }
+    if let other {
+        let confirmation = NSAlert()
+        if other.isConfiguredPersistent || indices[other.id] == nil {
+            confirmation.messageText = "Workspace number \(number) is reserved"
+            confirmation.informativeText = workspaceDisplayName(other.name)
+            confirmation.runModal()
+            return
+        }
+        confirmation.messageText = "Swap workspace numbers?"
+        confirmation.informativeText = "\(workspaceDisplayName(name)) will use \(number). \(workspaceDisplayName(other.name)) will use \(current)."
+        confirmation.addButton(withTitle: "Swap Numbers")
+        confirmation.addButton(withTitle: "Cancel")
+        guard confirmation.runModal() == .alertFirstButtonReturn else { return }
+        other.stableWorkspaceNumber = current
+    }
+    workspace.stableWorkspaceNumber = number
+    schedulePersistedFrozenWorldSave()
+    runWorkspaceSidebarSession { await updateWorkspaceSidebarModel() }
 }

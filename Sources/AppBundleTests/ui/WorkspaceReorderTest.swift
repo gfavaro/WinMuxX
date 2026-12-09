@@ -2,8 +2,7 @@
 import Common
 import XCTest
 
-/// Reordering workspaces within a project: numbers follow the new position, while windows,
-/// project and identity stay put.
+/// Reordering changes numeric targets while preserving workspace identity and windows.
 @MainActor
 final class WorkspaceReorderTest: WorkspaceTestCase {
     private func makeWorkspaces(_ count: Int, restored: Bool = false) -> (WorkspaceProjectId, [Workspace]) {
@@ -46,11 +45,68 @@ final class WorkspaceReorderTest: WorkspaceTestCase {
         XCTAssertFalse(moveWorkspaceInOrder(s[1], by: 1))
     }
 
-    func testNumbersFollowTheNewOrder() {
+    func testNumbersFollowWorkspaceOrder() {
         let (projectId, s) = makeWorkspaces(3)
         moveWorkspaceInOrder(s[2], before: s[0])
         let indices = automaticWorkspaceDisplayIndices(in: projectId)
         XCTAssertEqual([s[2], s[0], s[1]].map { indices[$0.id] }, [1, 2, 3])
+        XCTAssertTrue(findDirectWorkspaceTarget(named: "1", from: s[0]) === s[2])
+    }
+
+    func testReorderKeepsLetterIdentityAndCustomLabel() {
+        let (projectId, spaces) = makeWorkspaces(3)
+        let letter = Workspace.get(byName: "W")
+        letter.assignProject(projectId)
+        _ = TestWindow.new(id: 9799, parent: letter.rootTilingContainer)
+        config.workspaceSidebar.workspaceLabels[spaces[2].name] = "Work"
+
+        XCTAssertTrue(moveWorkspaceInOrder(letter, before: spaces[1]))
+        XCTAssertTrue(moveWorkspaceInOrder(spaces[2], before: spaces[0]))
+        let indices = automaticWorkspaceDisplayIndices(in: projectId)
+        XCTAssertEqual([spaces[2], spaces[0], spaces[1]].map { indices[$0.id] }, [1, 2, 3])
+        XCTAssertNil(indices[letter.id])
+        XCTAssertTrue(findDirectWorkspaceTarget(named: "W", from: spaces[0]) === letter)
+        XCTAssertEqual(workspaceDisplayName(spaces[2].name), "Work")
+    }
+
+    func testReorderRespectsConfiguredNumericReservation() {
+        config.persistentWorkspaces = ["2"]
+        let (projectId, spaces) = makeWorkspaces(2)
+        let fixed = Workspace.get(byName: "2")
+        fixed.assignProject(projectId)
+        _ = TestWindow.new(id: 9798, parent: fixed.rootTilingContainer)
+
+        XCTAssertTrue(moveWorkspaceInOrder(spaces[1], before: spaces[0]))
+        let indices = automaticWorkspaceDisplayIndices(in: projectId)
+        XCTAssertEqual(indices[fixed.id], 2)
+        XCTAssertEqual([spaces[1], spaces[0]].map { indices[$0.id] }, [1, 3])
+    }
+
+    func testSidebarShowsReorderedWorkspacesWithTheirNewNumbers() async {
+        let (projectId, spaces) = makeWorkspaces(3)
+        XCTAssertTrue(moveWorkspaceInOrder(spaces[2], before: spaces[0]))
+        let names = Set(spaces.map(\.name))
+        let rows = await buildWorkspaceSidebarWorkspaceViewModels(
+            currentFocus: focus, workspaceLabels: [:], availableMonitors: monitors)
+            .filter { names.contains($0.name) }
+        XCTAssertEqual(rows.map(\.name), [spaces[2], spaces[0], spaces[1]].map(\.name))
+        let indices = automaticWorkspaceDisplayIndices(in: projectId)
+        XCTAssertEqual(spaces.map { indices[$0.id] }, [2, 3, 1])
+    }
+
+    func testRestartKeepsReorderedNumbers() throws {
+        let (projectId, spaces) = makeWorkspaces(3, restored: true)
+        XCTAssertTrue(moveWorkspaceInOrder(spaces[0], before: spaces[2]))
+        let expected = shown(projectId, spaces)
+        let envelope = try JSONDecoder().decode(PersistedFrozenWorldEnvelope.self,
+            from: JSONEncoder().encode(makeRestartEnvelope()))
+        runtime.workspaces.reorderProjectWorkspaces(projectId, leading: Array(spaces.map(\.id).reversed()))
+        for workspace in spaces { workspace.stableWorkspaceNumber = nil }
+
+        preparePersistedFrozenWorldForStartup(envelope)
+
+        XCTAssertEqual(shown(projectId, spaces), expected)
+        XCTAssertEqual(spaces.map { automaticWorkspaceDisplayIndex($0, focusedWorkspace: nil) }, [1, 3, 2])
     }
 
     // Restored numbers (here the reverse of the live order) are what the user sees; a move

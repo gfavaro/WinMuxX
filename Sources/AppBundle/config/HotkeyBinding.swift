@@ -6,7 +6,7 @@ import TOMLKit
 
 @MainActor
 final class HotkeyState {
-    var hotkeys: [String: HotKey] = [:]
+    var hotkeys: [String: CarbonHotKey] = [:]
     var sideFilteredBindings: [Int64: [HotkeyBinding]] = [:]
     var activeTapBindings: [TapModifierKey: TapBinding] = [:]
     var pendingTapBindings: [TapModifierKey: TapBinding] = [:]
@@ -28,7 +28,7 @@ final class HotkeyState {
     var unboundPassthroughGeneration: UInt64 = 0
 
     isolated deinit {
-        for key in hotkeys.values { key.isEnabled = false }
+        for key in hotkeys.values { key.invalidate() }
     }
 }
 
@@ -48,10 +48,9 @@ private let sequenceChordTimeoutNs: UInt64 = 300_000_000 // 300ms
     hotkeyState.unboundPassthroughKeyCode = nil
     hotkeyState.modeSession.invalidate()
     TrayMenuModel.shared.modePresentation = nil
-    // Explicitly unregister all hotkeys. We cannot always rely on destruction of the HotKey object to trigger
-    // unregistration because we might be running inside a hotkey handler that is keeping its HotKey object alive.
+    // Explicitly unregister all hotkeys before dropping the map; a handler may still hold a key alive.
     for (_, key) in hotkeyState.hotkeys {
-        key.isEnabled = false
+        key.invalidate()
     }
     hotkeyState.hotkeys = [:]
     hotkeyState.activeTapBindings = [:]
@@ -63,17 +62,6 @@ private let sequenceChordTimeoutNs: UInt64 = 300_000_000 // 300ms
     hotkeyState.lastSequencePrefixTime = nil
     hotkeyState.lastSequencePrefixKey = nil
     hotkeyState.hotkeysSuspended = false
-}
-
-extension HotKey {
-    var isEnabled: Bool {
-        get { !isPaused }
-        set {
-            if isEnabled != newValue {
-                isPaused = !newValue
-            }
-        }
-    }
 }
 
 @MainActor var activeMode: String? {
@@ -111,7 +99,7 @@ extension HotKey {
     hotkeyState.pendingTapBindings = [:]
     hotkeyState.pressedTapModifiers = []
     for binding in targetBindings.values where !config.modifierSides.restricts(binding.modifiers) && !hotkeyState.hotkeys.keys.contains(binding.descriptionWithKeyCode) {
-        hotkeyState.hotkeys[binding.descriptionWithKeyCode] = HotKey(key: binding.keyCode, modifiers: binding.modifiers, keyDownHandler: { [weak owner] in
+        hotkeyState.hotkeys[binding.descriptionWithKeyCode] = CarbonHotkeyRegistry.shared.makeHotKey(key: binding.keyCode, modifiers: binding.modifiers, keyDownHandler: { [weak owner] in
             let generation = MainActor.assumeIsolated { owner?.hotkeys.modeSession.generation }
             Task { @MainActor in
                 guard let owner else { return }
@@ -290,6 +278,12 @@ private func tapModifiersPressed(in modifierFlags: NSEvent.ModifierFlags) -> Set
     for (binding, key) in hotkeyState.hotkeys {
         key.isEnabled = !hotkeyState.hotkeysSuspended && !hotkeyState.pendingUnboundModeExit && hotkeyState.unboundPassthroughKeyCode == nil && targetBindings[binding].map { !config.modifierSides.restricts($0.modifiers) } == true
     }
+    TrayMenuModel.shared.shortcutRegistrationRevision &+= 1
+}
+
+@MainActor func carbonHotkeyRegistration(for binding: HotkeyBinding) -> (status: CarbonHotkeyRegistrationStatus, isSuspended: Bool)? {
+    guard let hotkey = hotkeyState.hotkeys[binding.descriptionWithKeyCode] else { return nil }
+    return (hotkey.registrationStatus, hotkeyState.hotkeysSuspended)
 }
 
 @MainActor func tapBindingPressedModifiersForTests() -> Set<TapModifierKey> {

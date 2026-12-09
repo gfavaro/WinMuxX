@@ -13,7 +13,7 @@ enum WorkspaceListScope {
 @MainActor
 func listedWorkspaces(_ scope: WorkspaceListScope) -> [Workspace] {
     switch scope {
-        case .presentation: userFacingWorkspaces(orderedWorkspacesForPresentation(), focusedWorkspace: focus.workspace)
+        case .presentation: workspacesInShortcutOrder(userFacingWorkspaces(orderedWorkspacesForPresentation(), focusedWorkspace: focus.workspace))
         case .userFacing: userFacingWorkspaces(Workspace.all, focusedWorkspace: focus.workspace)
         case .all: Workspace.all
     }

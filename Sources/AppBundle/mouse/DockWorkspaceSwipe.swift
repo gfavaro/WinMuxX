@@ -213,9 +213,13 @@ struct DockSwipeSummary: Equatable {
     var outcome = "none"
 }
 
-/// Vertical swipes move between a display's workspaces in sidebar order, under the pointer.
+/// Vertical swipes move between a display's workspaces in shortcut order, under the pointer.
 @MainActor
 final class DockWorkspaceSwipeReceiver: DockSwipeReceiver {
+    private let axis: WorkspaceSwipeAxis
+
+    init(axis: WorkspaceSwipeAxis = .vertical) { self.axis = axis }
+
     func dockSwipeMayStart() -> DockSwipeStart {
         let pointer = mouseLocation
         // A native fullscreen Space under the pointer is macOS's to swipe away from.
@@ -230,7 +234,7 @@ final class DockWorkspaceSwipeReceiver: DockSwipeReceiver {
     nonisolated static func incomingFromBelow(positive: Bool) -> Bool { !positive }
 
     func dockSwipeBegan(positive: Bool, progress: Double, timestamp: Double) -> DockSwipeStart {
-        WorkspaceSwipeController.shared.beginDockSwipe(incomingFromBelow: Self.incomingFromBelow(positive: positive),
+        WorkspaceSwipeController.shared.beginDockSwipe(incomingFromBelow: axis == .horizontal ? positive : Self.incomingFromBelow(positive: positive),
                                                        progress: progress, timestamp: timestamp)
     }
 
@@ -240,6 +244,34 @@ final class DockWorkspaceSwipeReceiver: DockSwipeReceiver {
 
     func dockSwipeEnded(commit: Bool, progress: Double, velocity: Double, timestamp: Double) {
         WorkspaceSwipeController.shared.endDockSwipe(commit: commit, timestamp: timestamp)
+    }
+}
+
+/// Choose a receiver at touchdown and keep it for the entire gesture.
+@MainActor
+private final class HorizontalDockSwipeReceiver: DockSwipeReceiver {
+    private let strip = DockScrollingSwipeReceiver()
+    private let workspaces = DockWorkspaceSwipeReceiver(axis: .horizontal)
+    private var receiver: (any DockSwipeReceiver)?
+
+    func dockSwipeMayStart() -> DockSwipeStart {
+        let workspace = sortedMonitors.first { $0.rect.contains(mouseLocation) }?.activeWorkspace
+        receiver = workspace?.arrangement == .scrolling ? strip :
+            config.workspaceSwipe.axis == .horizontal ? workspaces : nil
+        return receiver?.dockSwipeMayStart() ?? .unavailable
+    }
+
+    func dockSwipeBegan(positive: Bool, progress: Double, timestamp: Double) -> DockSwipeStart {
+        receiver?.dockSwipeBegan(positive: positive, progress: progress, timestamp: timestamp) ?? .unavailable
+    }
+
+    func dockSwipeChanged(_ progress: Double, timestamp: Double) {
+        receiver?.dockSwipeChanged(progress, timestamp: timestamp)
+    }
+
+    func dockSwipeEnded(commit: Bool, progress: Double, velocity: Double, timestamp: Double) {
+        receiver?.dockSwipeEnded(commit: commit, progress: progress, velocity: velocity, timestamp: timestamp)
+        receiver = nil
     }
 }
 
@@ -254,7 +286,7 @@ final class DockWorkspaceSwipeSource {
     private var vertical = DockSwipeTracker()
     private var horizontal = DockSwipeTracker()
     private let workspaces = DockWorkspaceSwipeReceiver()
-    private let strip = DockScrollingSwipeReceiver()
+    private let horizontalReceiver = HorizontalDockSwipeReceiver()
     private var held: [CGEvent] = []
     private var dockTap: (port: CFMachPort, source: CFRunLoopSource)?
     private var envelopeTap: (port: CFMachPort, source: CFRunLoopSource)?
@@ -271,16 +303,16 @@ final class DockWorkspaceSwipeSource {
         stop()
         guard !isUnitTest else { return }
         guard workspaceSwipeGestureEnabled else { return }
-        let wantsVertical = macTrackpadGesture("TrackpadThreeFingerVertSwipeGesture") == 2
+        let wantsVertical = config.workspaceSwipe.axis == .vertical && macTrackpadGesture("TrackpadThreeFingerVertSwipeGesture") == 2
         let wantsHorizontal = macTrackpadGesture("TrackpadThreeFingerHorizSwipeGesture") == 2
         guard wantsVertical || wantsHorizontal else {
-            status = "Set macOS Mission Control to a three-finger swipe up to use workspace swipes"
+            status = "Neither swipe is assigned to three fingers in macOS Trackpad settings. Set Mission Control for workspace switching or Swipe between full-screen applications for Scrolling."
             return
         }
         let dock = makeTap(type: Self.dockControl)
         guard let dock, let envelope = makeTap(type: Self.gesture) else {
             dock.map(discard)
-            status = "Event tap unavailable"
+            status = "WinMuxX could not listen for swipes. Check Accessibility access in Diagnostics."
             return
         }
         dockTap = dock
@@ -288,8 +320,11 @@ final class DockWorkspaceSwipeSource {
         CGEvent.tapEnable(tap: envelope.port, enable: false)
         readsVertical = wantsVertical
         readsHorizontal = wantsHorizontal
-        status = "Reading macOS three-finger swipes " + [wantsVertical ? "up/down" : nil, wantsHorizontal ? "left/right in Scrolling workspaces" : nil]
-            .compactMap(\.self).joined(separator: " and ")
+        let available = config.workspaceSwipe.axis == .vertical ? wantsVertical : wantsHorizontal
+        let required = config.workspaceSwipe.axis == .vertical ? "Mission Control" : "Swipe between full-screen applications"
+        let switchStatus = available ? "Workspace switching is available." : "Workspace switching needs \(required) set to three fingers."
+        let stripStatus = wantsHorizontal ? " In Scrolling, left/right pans columns." : ""
+        status = switchStatus + stripStatus
         for name in [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
             wakeObservers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { _ in
                 MainActor.assumeIsolated { DockWorkspaceSwipeSource.shared.reviveIfNeeded() }
@@ -312,7 +347,7 @@ final class DockWorkspaceSwipeSource {
 
     private func abandon() {
         vertical.abandon(workspaces)
-        horizontal.abandon(strip)
+        horizontal.abandon(horizontalReceiver)
         held.removeAll()
     }
 
@@ -379,7 +414,7 @@ final class DockWorkspaceSwipeSource {
                                            endVelocity: event.getDoubleValueField(Self.field(Self.velocityY)), timestamp: time, to: workspaces)
             case Self.motionHorizontal where readsHorizontal:
                 verdict = horizontal.receive(phase: phase, progress: progress,
-                                             endVelocity: event.getDoubleValueField(Self.field(Self.velocityX)), timestamp: time, to: strip)
+                                             endVelocity: event.getDoubleValueField(Self.field(Self.velocityX)), timestamp: time, to: horizontalReceiver)
             default:
                 return false
         }

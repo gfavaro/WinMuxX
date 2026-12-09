@@ -26,6 +26,7 @@ func resizedObs(_: AXObserver, ax: AXUIElement, notif: CFString, _: UnsafeMutabl
             scheduleRefreshSession(.ax(notif))
             return
         }
+        guard !(window.parent is MacosPopupWindowsContainer) else { return }
         if isContinuingManagedDragSessionForResizedEvent(windowId) { return }
         // An unanswered read says neither that this is a drag nor that the app resized itself.
         guard let manipulated = try? await isManipulatedWithMouse(window) else { return }

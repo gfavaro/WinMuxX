@@ -19,6 +19,22 @@ final class MoveNodeToWorkspaceCommandTest: XCTestCase {
         XCTAssertTrue(window.nodeWorkspace === fixed)
     }
 
+    func testPaletteMoveUsesSelectedWorkspaceAndOriginalWindow() async throws {
+        let source = Workspace.get(byName: "source")
+        let destination = Workspace.get(byName: "destination")
+        let window = TestWindow.new(id: 971, parent: source.rootTilingContainer)
+        let other = TestWindow.new(id: 972, parent: source.rootTilingContainer)
+        _ = other.focusWindow()
+
+        let args = MoveNodeToWorkspaceCmdArgs(rawArgs: []).copy(\.windowId, window.windowId)
+        let command = MoveNodeToWorkspaceCommand(args: args, selectedWorkspaceId: destination.id)
+        let result = try await [command].runCmdSeq(.defaultEnv, .emptyStdin)
+
+        XCTAssertEqual(result.exitCode, 0)
+        XCTAssertTrue(window.nodeWorkspace === destination)
+        XCTAssertTrue(other.nodeWorkspace === source)
+    }
+
     func testParse() {
         testParseCommandSucc("move-node-to-workspace next", MoveNodeToWorkspaceCmdArgs(target: .relative(.next)))
         assertEquals(parseCommand("move-node-to-workspace --fail-if-noop next").errorOrNil, "--fail-if-noop is incompatible with (next|prev)")

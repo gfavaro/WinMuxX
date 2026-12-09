@@ -23,7 +23,10 @@ struct EnableCommand: Command {
             }
             return !args.failIfNoop
         }
-        if !newState { persistFrozenWorldForRestartIfPossible() }
+        if !newState {
+            Scratchpad.shared.release()
+            persistFrozenWorldForRestartIfPossible()
+        }
         TrayMenuModel.shared.isEnabled = newState
         WindowBorderController.shared.setEnabled(newState)
         if newState { WindowRecoveryController.shared.resumeTiling() }

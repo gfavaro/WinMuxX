@@ -40,6 +40,10 @@ shift = 'both'
 Left Option then runs Option shortcuts; right Option remains available for typing.
 Pressing both sides of a restricted modifier passes through too. Modifier-only tap
 bindings keep their explicitly configured sides. Accessibility access is required.
+When side-aware monitoring is unavailable, Settings marks each affected binding
+in the active mode. Ordinary Carbon shortcuts also show their live registration
+result per binding, including macOS registration errors and whether a shortcut is
+inactive in the current mode. These statuses do not change the saved TOML binding.
 
 Confirmed application minimum sizes persist across restarts. Settings → Windows
 lists each app and its known width and height; unknown axes are shown explicitly.
@@ -67,8 +71,8 @@ use that modifier as part of another shortcut.
 Use `winmuxx palette --group-by-workspace` (or bind
 `palette --group-by-workspace`) to group matches under workspace headings.
 The palette's **Group by workspace** button switches between grouped and flat
-results for the current opening. Groups keep the opening workspace order, with
-the focused workspace first; matches keep fuzzy ranking within each group.
+results for the current opening. Groups follow the workspace Go keys, with numbers first and letters alphabetically.
+Workspaces without a Go key use their number or label. Matches keep fuzzy ranking within each group.
 Headings show workspace display labels and project names. Up/Down, Return and
 ⌘1–⌘9 count window rows only. Bare `palette` retains the flat list.
 Search uses a native macOS search field, including its clear button and standard
@@ -76,6 +80,17 @@ text-editing commands. Input-method composition keeps priority over navigation
 and quick-select shortcuts. Results use standard selectable rows and adaptive
 system colors; glass follows system appearance, while opaque custom chrome
 keeps its configured color with a contrasting light or dark appearance.
+
+The **Recent windows** button orders results by accepted focus history for the
+current session. Use `palette --recent` to open in this mode from a shortcut.
+Typing still ranks matches by search relevance. The button resets on each open.
+Each result shows what selection does, such as **Focus in Workspace 1**, **Go to Workspace B**,
+**Restore on Workspace 5**, or **Show here**. **Go to** includes the display name when
+the window is on another display. Search for `minimized` to find minimized windows.
+Select a minimized result to restore it on its original workspace and focus it. Selecting a
+stashed result reveals that specific window without advancing the scratchpad
+queue. If another scratchpad window is already shown on the destination, it is
+parked first.
 
 ## Example launch scripts
 
@@ -103,3 +118,37 @@ tell application "Finder"
 end tell
 
 ```
+
+## Hold to show window actions
+
+In Settings → Windows → Window actions, choose Option + Shift, Control + Shift,
+or Command + Shift. Hold the chord to show actions for the window under the
+pointer, or for the focused window when there is no eligible window under it.
+The setting defaults to Off. The top-edge hover trigger is also available.
+
+## Workspace shortcuts
+
+Settings → Shortcuts pairs Go to workspace and Send window for each workspace
+in the current project. The labels match the Go to Workspace menu, which groups
+its destinations by display. Open Customize workspace shortcuts to edit the
+modifier patterns or set an override.
+
+An explicit workspace label takes priority on screen. Otherwise, a direct Go
+shortcut on a letter or digit supplies the displayed key. For example, Option+B
+shows **B**. The Send shortcut does not supply the label. Workspace activation
+diagnostics include the displayed label, Go shortcut, project and display.
+
+From **Send Window To → Search Workspaces…**, search destinations in the focused
+window's project by workspace number, Go key, label, or display. Press Return to
+send the original window to the selected workspace.
+
+From **Go to Workspace → Search Workspaces…**, find a workspace in the current
+project by number, Go key, label, or display. The results show the owning display
+and the configured Go shortcut. Press Return to focus the selected workspace on
+its display.
+
+
+Explicit one-letter workspace names such as `B` keep their letter independently
+of numbered workspaces. Bind an available key to `workspace B` to go there, or
+to `move-node-to-workspace B` to send a window there. Numeric compaction leaves
+letter workspaces alone.

@@ -58,12 +58,17 @@ extension TreeNode {
         mostRecentWorkspaceFocusableWindowRecursive(excluding: nil)
     }
 
-    func mostRecentWorkspaceFocusableWindowRecursive(excluding excludedWindow: Window?) -> Window? {
+    func mostRecentWorkspaceFocusableWindowRecursive(excluding excludedWindow: Window?, including: (Window) -> Bool = { _ in true }) -> Window? {
         switch nodeCases {
             case .window(let window):
-                return window != excludedWindow && window.participatesInWorkspaceFocus ? window : nil
+                return window != excludedWindow && including(window) && window.participatesInWorkspaceFocus ? window : nil
             case .tilingContainer, .workspace:
-                return childrenByMostRecentUse.lazy.compactMap { $0.mostRecentWorkspaceFocusableWindowRecursive(excluding: excludedWindow) }.first
+                for child in childrenByMostRecentUse {
+                    if let window = child.mostRecentWorkspaceFocusableWindowRecursive(excluding: excludedWindow, including: including) {
+                        return window
+                    }
+                }
+                return nil
             case .macosMinimizedWindowsContainer, .macosFullscreenWindowsContainer,
                  .macosHiddenAppsWindowsContainer, .macosPopupWindowsContainer:
                 return nil

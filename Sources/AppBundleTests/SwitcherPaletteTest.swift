@@ -3,6 +3,39 @@ import AppKit
 import XCTest
 
 final class SwitcherPaletteTest: XCTestCase {
+    func testFullWorkspaceTitleAddsPrefixOnce() {
+        XCTAssertEqual(workspaceTitle("5"), "Workspace 5")
+        XCTAssertEqual(workspaceTitle("B"), "Workspace B")
+        XCTAssertEqual(workspaceTitle("Browser"), "Workspace Browser")
+        XCTAssertEqual(workspaceTitle("Workspace 5"), "Workspace 5")
+    }
+
+    func testWorkspaceTitlesSortByNumberThenLabel() {
+        let titles = ["Workspace Zebra", "Workspace 10", "Workspace B", "Workspace 2", "Workspace Alpha"]
+        XCTAssertEqual(titles.sorted(by: workspaceTitlePrecedes),
+                       ["Workspace 2", "Workspace 10", "Workspace Alpha", "Workspace B", "Workspace Zebra"])
+    }
+
+    @MainActor
+    func testRecentModeOrdersWindowsAndResetsSelection() {
+        let model = SwitcherPaletteModel()
+        model.items = [
+            SwitcherPaletteItem(id: 1, title: "One", appName: "App", icon: nil, workspaceName: "1", isFocused: false, focusOrder: 1),
+            SwitcherPaletteItem(id: 2, title: "Two", appName: "App", icon: nil, workspaceName: "2", isFocused: false, focusOrder: 3),
+            SwitcherPaletteItem(id: 3, title: "Three", appName: "App", icon: nil, workspaceName: "1", isFocused: false, focusOrder: 0),
+        ]
+        XCTAssertEqual(model.results.map(\.id), [1, 2, 3])
+        model.selection = 2
+        model.recent = true
+        XCTAssertEqual(model.results.map(\.id), [2, 1, 3])
+        XCTAssertEqual(model.selection, 0)
+        model.query = "two"
+        XCTAssertEqual(model.results.map(\.id), [2])
+        model.recent = false
+        model.query = ""
+        XCTAssertEqual(model.results.map(\.id), [1, 2, 3])
+    }
+
     @MainActor
     func testNativeListSelectionAndSectionsPreserveFilteredWindowIdentities() {
         let model = SwitcherPaletteModel()
@@ -11,12 +44,12 @@ final class SwitcherPaletteTest: XCTestCase {
             item(3, app: "A", title: "three", workspace: "6")]
         model.groupByWorkspace = true
         let sections = paletteResultSections(model.results)
-        XCTAssertEqual(sections.map(\.workspace), ["6", "1"])
-        XCTAssertEqual(sections.flatMap(\.items).map(\.id), [1, 3, 2])
-        model.selectedResultId = 2
+        XCTAssertEqual(sections.map(\.workspace), ["1", "6"])
+        XCTAssertEqual(sections.flatMap(\.items).map(\.id), [2, 1, 3])
+        model.selectedResultId = 3
         XCTAssertEqual(model.selection, 2)
         model.moveSelection(-1)
-        XCTAssertEqual(model.selectedResultId, 3)
+        XCTAssertEqual(model.selectedResultId, 1)
         model.query = "two"
         XCTAssertEqual(model.selectedResultId, 2)
         model.selectedResultId = 1 // A stale list update cannot select an unrelated result.
@@ -76,10 +109,10 @@ final class SwitcherPaletteTest: XCTestCase {
         var selected: [UInt32] = []
         model.onSelect = { selected.append($0) }
         model.groupByWorkspace = true
-        XCTAssertEqual(model.results.map(\.id), [1, 3, 2])
+        XCTAssertEqual(model.results.map(\.id), [2, 1, 3])
         model.moveSelection(1); model.selectCurrent()
         model.select(at: 2)
-        XCTAssertEqual(selected, [3, 2])
+        XCTAssertEqual(selected, [1, 3])
         model.query = "two"
         XCTAssertEqual(model.selection, 0)
         XCTAssertEqual(model.results.map(\.id), [2])
@@ -132,6 +165,32 @@ final class SwitcherPaletteTest: XCTestCase {
     func testFuzzyScoreRejectsNonSubsequence() {
         XCTAssertNil(switcherPaletteFuzzyScore("ba", in: "ab"))
         XCTAssertNotNil(switcherPaletteFuzzyScore("ab", in: "a-b"))
+    }
+
+    func testWorkspaceDestinationMatchesNumberShortcutAndLabel() {
+        let destination = SwitcherPaletteItem(id: 1, title: "Browser", appName: "", icon: nil,
+            workspaceName: "internal", isFocused: false, searchAliases: "5 B External Display")
+        for query in ["5", "B", "Browser", "External Display"] {
+            XCTAssertEqual(filterSwitcherPaletteItems([destination], query: query).map(\.id), [1])
+        }
+    }
+
+    @MainActor
+    func testWorkspaceDestinationShowsOwningDisplayAndGoShortcut() {
+        let fixture = WorkspaceNavigationFixture()
+        defer { fixture.cleanUp() }
+        let (settings, errors) = parseConfig("""
+            [mode.main.binding]
+                alt-b = 'workspace 5'
+            """)
+        XCTAssertTrue(errors.descriptions.isEmpty)
+        config.modes = settings.modes
+        config.workspaceSidebar.workspaceLabels[fixture.spaces[4].name] = "Browser"
+
+        let row = makeWorkspaceDestinationItem(fixture.spaces[4], index: 0, source: fixture.spaces[0])
+        XCTAssertEqual(row.title, "Workspace Browser")
+        XCTAssertEqual(row.actionHint, "Display3 · ⌥B")
+        XCTAssertEqual(filterSwitcherPaletteItems([row], query: "5").map(\.id), [0])
     }
 
     func testFinderFolderTitleIsSearchable() {

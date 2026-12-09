@@ -1,12 +1,18 @@
 import AppKit
 import Common
 
+enum DirectionalFocusRanking {
+    case geometry
+    case recentOnNearestEdge
+}
+
 @MainActor
 func dwindleDirectionalFocusTarget(
     from current: Window,
     direction: CardinalDirection,
     excludingMoveNode: TreeNode? = nil,
     candidates sourceWindows: [Window]? = nil,
+    ranking: DirectionalFocusRanking = .geometry,
 ) -> Window? {
     guard let workspace = current.nodeWorkspace
     else { return nil }
@@ -44,6 +50,10 @@ func dwindleDirectionalFocusTarget(
     }
 
     return candidates.min { lhs, rhs in
+        if lhs.1[0] != rhs.1[0] { return lhs.1[0] < rhs.1[0] }
+        if ranking == .recentOnNearestEdge, lhs.0.directionalFocusOrder != rhs.0.directionalFocusOrder {
+            return lhs.0.directionalFocusOrder > rhs.0.directionalFocusOrder
+        }
         if lhs.1 != rhs.1 { return lhs.1.lexicographicallyPrecedes(rhs.1) }
         return lhs.0.windowId < rhs.0.windowId
     }?.0

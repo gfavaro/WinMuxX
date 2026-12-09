@@ -190,7 +190,7 @@ extension WorkspaceSidebarDragTest {
         ))
         XCTAssertEqual(main.activeWorkspace, mainWorkspace)
         XCTAssertEqual(secondary.activeWorkspace, hiddenWorkspace)
-        XCTAssertEqual(focus.workspace, mainWorkspace, "Changing another display keeps focus on the one in use")
+        XCTAssertEqual(focus.workspace, hiddenWorkspace, "Selecting a workspace focuses it on the display showing it")
     }
 
     @MainActor

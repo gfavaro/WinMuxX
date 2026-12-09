@@ -52,8 +52,7 @@ at once: distinct bundle IDs do not prevent competing window manipulation.
 
 Selecting a workspace already visible on another monitor now focuses it there,
 without exchanging workspaces or changing either monitor's history. This applies
-to shortcuts, explicit `workspace --monitor`, back-and-forth, and ordinary activation commands. Sidebar clicks ask for override confirmation
-when the target workspace is visible on another display.
+to shortcuts, explicit `workspace --monitor`, back-and-forth, and ordinary activation commands. Sidebar clicks likewise focus the workspace on its owning display.
 Hidden workspaces also retain their assigned display during ordinary selection.
 Only unassigned/new workspaces use the requested/focused display. Explicit move
 and summon commands relocate workspaces. With WinMuxX workspaces, forced assignments

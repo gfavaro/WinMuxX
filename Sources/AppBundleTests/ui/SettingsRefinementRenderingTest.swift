@@ -35,8 +35,11 @@ final class SettingsRefinementRenderingTest: WorkspaceTestCase {
             RunLoop.main.run(until: Date().addingTimeInterval(0.1))
             let frame = window.convertToScreen(host.convert(host.bounds, to: nil))
             let buttons = accessibilityButtons(host)
-            for title in ["Add rule", "Discard changes", "Configuration editor…"] {
-                let button = try XCTUnwrap(buttons.first { ($0.accessibilityLabel?() ?? $0.accessibilityTitle?()) == title }, "Missing \(title) at width \(width)")
+            for title in ["Add Rule", "Discard changes"] {
+                let button = try XCTUnwrap(buttons.first {
+                    if title == "Add Rule" { return $0.accessibilityIdentifier?() == "settings.rules.add" }
+                    return $0.accessibilityRole?() == .button && ($0.accessibilityLabel?() ?? $0.accessibilityTitle?()) == title
+                }, "Missing \(title) at width \(width)")
                 let bounds = try XCTUnwrap(button.accessibilityFrame?())
                 XCTAssertGreaterThan(bounds.width, 0)
                 XCTAssertTrue(frame.insetBy(dx: -1, dy: -1).contains(bounds), "\(title) overflows the editor at width \(width): \(bounds) outside \(frame)")
@@ -100,10 +103,16 @@ final class SettingsRefinementRenderingTest: WorkspaceTestCase {
             (.appearance, AnyView(ShortcutAppearanceSettingsView(model: model))),
             (.sidebar, AnyView(ShortcutSidebarSettingsView(model: model))),
             (.windows, AnyView(ShortcutBehaviorSettingsView(model: model))),
+            (.workspaces, AnyView(ShortcutSettingsWorkspacePane(model: model))),
         ]
         for (page, view) in pages {
             let size = CGSize(width: settingsWindowWidth, height: 8000)
-            let host = NSHostingView(rootView: view)
+            let revealTarget: SettingsSearchDestination? = switch page {
+                case .general: SettingsSearchDestination(id: SettingsControl.autoReloadConfig.id)
+                case .windows: SettingsSearchDestination(id: SettingsControl.gapInnerHorizontal.id)
+                default: nil
+            }
+            let host = NSHostingView(rootView: view.environment(\.settingsSearchTarget, revealTarget))
             let window = NSWindow(contentRect: CGRect(origin: CGPoint(x: -20000, y: -20000), size: size), styleMask: [.borderless], backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
             window.contentView = host
@@ -136,7 +145,8 @@ final class SettingsRefinementRenderingTest: WorkspaceTestCase {
     }
 
     private func accessibilityButtons(_ element: AnyObject) -> [AnyObject] {
-        var result: [AnyObject] = element.accessibilityRole?() == .button ? [element] : []
+        let role = element.accessibilityRole?()?.rawValue
+        var result: [AnyObject] = ["AXButton", "AXMenuButton", "AXPopUpButton"].contains(role ?? "") ? [element] : []
         for child in element.accessibilityChildren?() ?? [] {
             result += accessibilityButtons(child as AnyObject)
         }

@@ -371,9 +371,14 @@ func preparePersistedFrozenWorldForStartup(_ envelope: PersistedFrozenWorldEnvel
             let workspace = Workspace.get(byName: saved.name)
             workspace.assignProject(saved.projectId)
             workspace.restoreNamingStyle(saved.namingStyle)
-            workspace.restoredDisplayIndex = saved.displayIndex
+            workspace.stableWorkspaceNumber = saved.stableWorkspaceNumber
+            workspace.restoredDisplayIndex = saved.stableWorkspaceNumber == nil ? saved.displayIndex : nil
             workspace.preferredMonitorPoint = saved.monitor.preferredPoint(in: monitors)
         }
+    }
+    for (projectId, savedWorkspaces) in Dictionary(grouping: envelope.world.workspaces, by: \.projectId) {
+        let order = savedWorkspaces.compactMap { Workspace.existing(byName: $0.name)?.id }
+        runtime.workspaces.reorderProjectWorkspaces(projectId, leading: order)
     }
 }
 
@@ -584,7 +589,8 @@ func restorePersistedFrozenWorldIfNeeded(newlyDetectedWindow window: Window) asy
     if existing == nil {
         workspace.assignProject(savedWorkspace.projectId)
         workspace.restoreNamingStyle(savedWorkspace.namingStyle)
-        workspace.restoredDisplayIndex = savedWorkspace.displayIndex
+        workspace.stableWorkspaceNumber = savedWorkspace.stableWorkspaceNumber
+        workspace.restoredDisplayIndex = savedWorkspace.stableWorkspaceNumber == nil ? savedWorkspace.displayIndex : nil
         workspace.preferredMonitorPoint = savedWorkspace.monitor.preferredPoint(in: monitors)
     }
     applyFrozenWindowState(window, frozen)

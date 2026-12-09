@@ -5,6 +5,31 @@ import XCTest
 
 @MainActor
 final class SingleWindowGeometryTest: XCTestCase {
+    func testHeightLimitCentersAndRespectsMinimum() {
+        let available = Rect(topLeftX: 10, topLeftY: 20, width: 1000, height: 800)
+        XCTAssertEqual(windowHeightRect(available: available, fraction: nil, minimumHeight: 0), available)
+        XCTAssertEqual(windowHeightRect(available: available, fraction: 0.5, minimumHeight: 500),
+                       Rect(topLeftX: 10, topLeftY: 170, width: 1000, height: 500))
+        XCTAssertEqual(windowHeightRect(available: available, fraction: 0.5, minimumHeight: 900), available)
+    }
+
+    func testHeightOnlyKeepsLoneMasterTileAtFullWidth() {
+        setUpWorkspacesForTests()
+        defer { setUpWorkspacesForTests() }
+        config.fullscreenWidth = nil
+        config.fullscreenHeight = 0.5
+        config.singleWindowAspectRatio = .constant(1.5)
+        let screen = Rect(topLeftX: 0, topLeftY: 0, width: 3440, height: 1440)
+        setMonitorsForTests([TestMonitor(monitorAppKitNsScreenScreensId: 1, name: "wide", rect: screen, visibleRect: screen, isMain: true)])
+        let workspace = focus.workspace
+        workspace.arrangement = .master
+        _ = TestWindow.new(id: 1001, parent: workspace.rootTilingContainer)
+        let available = workspace.workspaceMonitor.visibleRectPaddedByOuterGaps
+        let rect = workspaceTilingRect(workspace)
+        XCTAssertEqual(rect.width, available.width)
+        XCTAssertEqual(rect.height, available.height / 2)
+    }
+
     func testScreenThresholdAndOrientation() {
         let available = Rect(topLeftX: 130, topLeftY: 40, width: 3000, height: 1001)
         for (width, height, limited) in [(1920.0, 1080.0, false), (2300, 1000, true), (2299, 1000, false), (3440, 1440, true), (5120, 1440, true), (1440, 3440, false)] {

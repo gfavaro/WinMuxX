@@ -80,6 +80,9 @@ private struct AppServerTerminationHandler: TerminationHandler {
             for app in MacApp.allAppsMap.values { app.cancelPendingFrameWrites() }
             let pending = await WindowRecoveryController.shared.restoreManagedWindows()
             WindowRecoveryController.shared.finishCleanly(preserving: pending)
+            if !pending.isEmpty {
+                NSLog("WinMux termination: %d windows could not be restored. Recovery entries were kept.", pending.count)
+            }
             await toggleReleaseServerIfDebug(.on)
         }
     }

@@ -18,6 +18,7 @@ public final class TrayMenuModel {
     /// Is "layouting" enabled
     var isEnabled: Bool = true
     var shortcutHealth: ShortcutHealth = .available
+    var shortcutRegistrationRevision: UInt64 = 0
     var workspaces: [WorkspaceViewModel] = []
     var workspaceSidebarWorkspaces: [WorkspaceSidebarWorkspaceViewModel] = []
     var workspaceSidebarProjects: [WorkspaceSidebarProjectViewModel] = []
@@ -35,15 +36,18 @@ public final class TrayMenuModel {
     var wallpaperRefreshGeneration: UInt64 = 0
 }
 
-/// What the menu bar shows for a workspace: its label's initial, else its number.
+/// Use the custom label's initial, then the Go key or the workspace's number.
 @MainActor private func menuBarIndicatorText(for workspace: Workspace, focusedWorkspace: Workspace) -> String {
+    let customLabel = config.workspaceSidebar.workspaceLabels[workspace.name]?.trimmingCharacters(in: .whitespacesAndNewlines)
+    if customLabel?.isEmpty != false,
+       let key = workspace.explicitWorkspaceLetter ?? workspaceNavigationShortcut(workspace)?.key { return key }
     let number = automaticWorkspaceDisplayIndex(workspace, focusedWorkspace: focusedWorkspace)
         ?? Int(workspace.name)
         ?? userFacingWorkspaces(orderedWorkspacesForPresentation(), focusedWorkspace: focusedWorkspace)
             .filter { $0.projectId == workspace.projectId }.firstIndex(of: workspace).map { $0 + 1 }
         ?? 1
     let persistentLabel = workspace.isConfiguredPersistent && parsePositiveWorkspaceDisplayIndex(workspace.name) == nil ? workspace.name : nil
-    return menuBarWorkspaceIndicator(label: config.workspaceSidebar.workspaceLabels[workspace.name] ?? persistentLabel, number: number)
+    return menuBarWorkspaceIndicator(label: customLabel ?? persistentLabel, number: number)
 }
 
 @MainActor func updateTrayText() {

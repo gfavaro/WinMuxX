@@ -46,6 +46,7 @@ struct FrozenWorkspace: Codable, Equatable, Sendable {
     let projectId: WorkspaceProjectId
     let namingStyle: WorkspaceNamingStyle
     let displayIndex: Int?
+    let stableWorkspaceNumber: Int?
     let monitor: FrozenMonitor // todo drop this property, once monitor to workspace assignment migrates to TreeNode
     var rootTilingNode: FrozenContainer
     var floatingWindows: [FrozenWindow]
@@ -63,6 +64,7 @@ struct FrozenWorkspace: Codable, Equatable, Sendable {
         case namingStyle
         case monitor
         case displayIndex
+        case stableWorkspaceNumber
         case rootTilingNode
         case floatingWindows
         case macosUnconventionalWindows
@@ -79,6 +81,7 @@ struct FrozenWorkspace: Codable, Equatable, Sendable {
         projectId = workspace.projectId
         namingStyle = workspace.namingStyle
         displayIndex = workspace.usesAutomaticDisplayName ? automaticWorkspaceDisplayIndex(workspace, focusedWorkspace: focus.workspace) : nil
+        stableWorkspaceNumber = workspace.isConfiguredPersistent ? nil : automaticWorkspaceDisplayIndices(in: workspace.projectId)[workspace.id]
         monitor = FrozenMonitor(workspace.workspaceMonitor)
         arrangement = workspace.arrangement
         preservesTopLevelGroups = workspace.preservesTopLevelGroups
@@ -109,6 +112,7 @@ struct FrozenWorkspace: Codable, Equatable, Sendable {
         projectId = try container.decodeIfPresent(WorkspaceProjectId.self, forKey: .projectId) ?? workspaceProjectDefaultId
         namingStyle = try container.decodeIfPresent(WorkspaceNamingStyle.self, forKey: .namingStyle) ?? .explicit
         displayIndex = try container.decodeIfPresent(Int.self, forKey: .displayIndex)
+        stableWorkspaceNumber = try container.decodeIfPresent(Int.self, forKey: .stableWorkspaceNumber)
         monitor = try container.decode(FrozenMonitor.self, forKey: .monitor)
         rootTilingNode = try container.decode(FrozenContainer.self, forKey: .rootTilingNode)
         floatingWindows = try container.decode([FrozenWindow].self, forKey: .floatingWindows)
@@ -230,7 +234,8 @@ func restoreFrozenWorldIfNeeded(_ frozenWorld: FrozenWorld, newlyDetectedWindow:
         if let offset = frozenWorkspace.scrollingOffset, offset.isFinite { workspace.scrollingState.offset = offset }
         workspace.assignProject(frozenWorkspace.projectId)
         workspace.restoreNamingStyle(frozenWorkspace.namingStyle)
-        workspace.restoredDisplayIndex = frozenWorkspace.displayIndex
+        workspace.stableWorkspaceNumber = frozenWorkspace.stableWorkspaceNumber
+        workspace.restoredDisplayIndex = frozenWorkspace.stableWorkspaceNumber == nil ? frozenWorkspace.displayIndex : nil
         if restoreVisibleWorkspaces || workspace.preferredMonitorPoint == nil {
             workspace.preferredMonitorPoint = frozenWorkspace.monitor.preferredPoint(in: monitors)
         }

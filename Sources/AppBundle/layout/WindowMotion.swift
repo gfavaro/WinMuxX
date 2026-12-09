@@ -102,6 +102,9 @@ final class WindowMotion: NSObject {
 
     func apply(_ window: Window, target: CGRect) async throws {
         let target = windowMotionNativeTarget(target)
+        runtime.events.record(.layoutFrameTarget, source: .model, generation: 0, windowID: window.windowId,
+                              workspaceID: window.nodeWorkspace?.id,
+                              intendedFrame: Rect(topLeftX: target.minX, topLeftY: target.minY, width: target.width, height: target.height))
         let snap = displayPolicy.shouldSnap(window.windowId)
         guard let window = window as? MacWindow else {
             window.setAxFrame(target.origin, target.size)

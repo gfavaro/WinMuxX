@@ -21,6 +21,8 @@ final class ScriptedWindowApplication: WindowApplication {
     var writeFailure: AXError?
     var acceptsWrites = true
     var hasElement = true
+    var allowsMinimizedRestore = true
+    var beforeMinimizedRestoreResponse: (() -> Void)?
     var beforeWrite: (() -> Void)?
     var beforeRectResponse: (@MainActor () async throws -> Void)?
     var writes: [(point: CGPoint?, size: CGSize?, positionFirst: Bool)] = []
@@ -69,6 +71,10 @@ final class ScriptedWindowApplication: WindowApplication {
     func isDialogHeuristic(_ windowId: UInt32, _ level: MacOsWindowLevel?) async throws -> Bool { false }
     func setNativeFullscreen(_ windowId: UInt32, _ value: Bool) {}
     func setNativeMinimized(_ windowId: UInt32, _ value: Bool) {}
+    func restoreNativeMinimizedWindow(_ windowId: UInt32) async throws -> Bool {
+        beforeMinimizedRestoreResponse?()
+        return hasElement && allowsMinimizedRestore
+    }
     func dumpWindowAxInfo(windowId: UInt32) async throws -> [String: Json] { [:] }
     func dumpAppAxInfo() async throws -> [String: Json] { [:] }
     func getAxTitle(_ windowId: UInt32) async throws -> String? { "Scripted window" }

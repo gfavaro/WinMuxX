@@ -24,6 +24,7 @@ let workspaceSidebarAppIconTextSpacing: CGFloat = 6
 let workspaceSidebarTabGroupChildLeadingIndent: CGFloat = workspaceSidebarAppIconSize + workspaceSidebarAppIconTextSpacing - 2
 let workspaceSidebarDropdownHeight: CGFloat = 28
 let workspaceSidebarSearchHeight: CGFloat = 28
+let workspaceSidebarSearchTopPadding: CGFloat = 6
 let workspaceSidebarDropdownCornerRadius: CGFloat = RadiusToken.card
 let workspaceSidebarDropdownPadding: CGFloat = 7
 let workspaceSidebarPagerHeight: CGFloat = 32

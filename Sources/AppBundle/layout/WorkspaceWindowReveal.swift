@@ -27,6 +27,18 @@ func workspaceParkingFrameIsAcceptable(_ observed: CGRect, requested: CGPoint, d
     }
 }
 
+func isKnownWorkspaceParkingFrame(_ observed: CGRect, visibleRects: [CGRect], displays: [CGRect], zeroOffset: Bool) -> Bool {
+    guard observed.width > 0, observed.height > 0, !visibleRects.isEmpty else { return false }
+    return visibleRects.contains { visibleRect in
+        for corner in [OptimalHideCorner.bottomLeftCorner, .bottomRightCorner] {
+            let point = workspaceParkingPoint(corner: corner, visibleRect: visibleRect,
+                                              windowSize: observed.size, zeroOffset: zeroOffset)
+            if workspaceParkingFrameIsAcceptable(observed, requested: point, displays: displays) { return true }
+        }
+        return false
+    }
+}
+
 /// Whether a parked window must be parked again. The first park is not counted. An app that
 /// keeps pulling its window back from the corner (iPhone Mirroring keeps part of itself on
 /// screen) would otherwise be re-parked on every refresh its own move causes, a loop of

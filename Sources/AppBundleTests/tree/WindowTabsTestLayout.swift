@@ -5,6 +5,38 @@ import CoreGraphics
 import XCTest
 
 @MainActor extension WindowTabsTest {
+    func testWorkspaceRevealLeavesFloatingWindowParkedDuringFullscreenLayout() {
+        setUpWorkspacesForTests()
+        let workspace = focus.workspace
+        let tile = TestWindow.new(id: 9401, parent: workspace.rootTilingContainer)
+        let floating = TestWindow.new(id: 9402, parent: workspace)
+        tile.markAsMostRecentChild()
+        tile.isFullscreen = true
+
+        XCTAssertTrue(WindowPresentation(tile).revealsWithWorkspace(fullscreenTarget: workspace.fullscreenLayoutTarget))
+        XCTAssertFalse(WindowPresentation(floating).revealsWithWorkspace(fullscreenTarget: workspace.fullscreenLayoutTarget))
+
+        tile.isFullscreen = false
+        XCTAssertTrue(WindowPresentation(floating).revealsWithWorkspace(fullscreenTarget: workspace.fullscreenLayoutTarget))
+    }
+
+    func testWorkspaceRevealSkipsInactiveTabsAndWindowsOutsideFullscreenTabGroup() {
+        setUpWorkspacesForTests()
+        let workspace = focus.workspace
+        let tabs = TilingContainer(parent: workspace.rootTilingContainer, adaptiveWeight: WEIGHT_AUTO, .v, .tabGroup, index: INDEX_BIND_LAST)
+        let active = TestWindow.new(id: 9403, parent: tabs)
+        let inactive = TestWindow.new(id: 9404, parent: tabs)
+        let floating = TestWindow.new(id: 9405, parent: workspace)
+        active.markAsMostRecentChild()
+        active.isFullscreen = true
+
+        let target = workspace.fullscreenLayoutTarget
+        XCTAssertTrue(target === tabs)
+        XCTAssertTrue(WindowPresentation(active).revealsWithWorkspace(fullscreenTarget: target))
+        XCTAssertFalse(WindowPresentation(inactive).revealsWithWorkspace(fullscreenTarget: target))
+        XCTAssertFalse(WindowPresentation(floating).revealsWithWorkspace(fullscreenTarget: target))
+    }
+
     func testMovedObservationRoutingForDragOriginsAndSubjects() {
         let cases: [(String, WindowDragSubject, TabDetachOrigin, Bool, Bool)] = [
             ("sidebar", .window, .window, true, true),

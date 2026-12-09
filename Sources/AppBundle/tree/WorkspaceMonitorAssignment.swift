@@ -57,14 +57,6 @@ func activateWorkspaceForUser(
     return focused
 }
 
-/// A sidebar selection that changes what another display shows leaves focus on the
-/// display in use. One already showing elsewhere is focused there.
-@MainActor
-func sidebarSelectionKeepsFocus(_ workspace: Workspace, on targetMonitor: Monitor) -> Bool {
-    !workspace.isVisible && workspaceMonitorForUserActivation(workspace, on: targetMonitor).rect.topLeftCorner !=
-        focus.workspace.workspaceMonitor.rect.topLeftCorner
-}
-
 @MainActor
 /// `reserved` workspaces are never chosen to fill the display the workspace leaves.
 /// Fails without changes when configuration assigns the workspace to another display.
@@ -133,7 +125,10 @@ extension CGPoint {
               workspace.forceAssignedMonitor.map({ $0.rect.topLeftCorner == self }) != false else {
             return false
         }
-        _ = runtime.workspaces.setActiveWorkspace(workspace, on: viewportId)
+        let diagnosticContext = runtime.events.isRecording
+            ? "label=\(workspaceDisplayName(workspace.name)) · shortcut=\(workspaceNavigationShortcut(workspace)?.notation ?? "unbound") · project=\(workspaceProjectName(workspace.projectId)) · display=\(sortedMonitors.first { $0.rect.topLeftCorner == self }?.name ?? "Unknown")"
+            : nil
+        _ = runtime.workspaces.setActiveWorkspace(workspace, on: viewportId, diagnosticContext: diagnosticContext)
         checkWorkspaceHierarchyInvariants()
         return true
     }

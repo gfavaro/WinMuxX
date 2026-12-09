@@ -8,12 +8,11 @@ enum PaletteSearchCommand: Equatable {
 /// Native editing (including composition, selection and paste) stays with AppKit.
 struct PaletteSearchField: NSViewRepresentable {
     @Binding var text: String
+    var searchLabel = "Search windows"
     let onCommand: @MainActor (PaletteSearchCommand) -> Void
 
     func makeNSView(context: Context) -> NativeSearchField {
         let field = NativeSearchField()
-        field.placeholderString = "Search windows…"
-        field.setAccessibilityLabel("Search windows")
         field.setAccessibilityHelp("Up and down select a result. Return opens it. Escape closes the palette.")
         field.font = .systemFont(ofSize: 15)
         field.sendsSearchStringImmediately = true
@@ -30,6 +29,8 @@ struct PaletteSearchField: NSViewRepresentable {
 
     func updateNSView(_ field: NativeSearchField, context: Context) {
         context.coordinator.parent = self
+        field.placeholderString = searchLabel + "…"
+        field.setAccessibilityLabel(searchLabel)
         let appearance: NSAppearance.Name = context.environment.colorScheme == .dark ? .darkAqua : .aqua
         if field.appearance?.name != appearance { field.appearance = NSAppearance(named: appearance) }
         if !overlayHasMarkedText(field.currentEditor()), field.stringValue != text { field.stringValue = text }

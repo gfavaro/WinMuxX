@@ -1,8 +1,12 @@
+import Common
 import SwiftUI
 
 struct ShortcutGeneralSettingsView: View, SettingsPersisting {
     var model: ShortcutSettingsModel
     var settingsModel: ShortcutSettingsModel { model }
+    @Environment(\.settingsSearchTarget) private var searchTarget
+    @State private var showsAdvanced = false
+    var onConfiguration: () -> Void = {}
     @SettingsDraft("start-at-login", load: { config.startAtLogin }) private var startAtLogin: Bool
     @SettingsDraft("auto-reload-config", load: { config.autoReloadConfig }) private var autoReloadConfig: Bool
 
@@ -10,35 +14,63 @@ struct ShortcutGeneralSettingsView: View, SettingsPersisting {
 
     var body: some View {
         SettingsScrollView {
-            SettingsSection("Startup") {
-                SettingsToggle(.startWorkspacesOnMain, isOn: $startWorkspacesOnMain, help: "Start existing workspaces on main instead of restoring their displays. Explicit assignments and After startup commands can choose other displays. Takes effect next launch.") {
-                    persistRootBool("start-workspaces-on-main-monitor", startWorkspacesOnMain)
+            SettingsSection("Window management") {
+                let enabled = TrayMenuModel.shared.isEnabled
+                HStack {
+                    Text(enabled ? "Window management is on" : "Window management is paused")
+                    Spacer()
+                    Button(enabled ? "Pause & Restore Windows" : "Resume") { toggleManagement() }
                 }
                 SettingsToggle(.startAtLogin, isOn: $startAtLogin, help: "Launch WinMuxX after you sign in.") {
                     persistRootBool("start-at-login", startAtLogin)
                 }
             }
             SettingsSection("Configuration") {
-                SettingsToggle(.autoReloadConfig, isOn: $autoReloadConfig, help: "Apply valid edits saved from another editor automatically.") {
-                    persistRootBool("auto-reload-config", autoReloadConfig)
+                Button("Open Configuration Editor…", action: onConfiguration)
+            }
+            DisclosureGroup("Advanced and diagnostics", isExpanded: $showsAdvanced) {
+                SettingsToggle(.startWorkspacesOnMain, isOn: $startWorkspacesOnMain, help: "Start existing workspaces on the main display. Takes effect at next launch.") {
+                    persistRootBool("start-workspaces-on-main-monitor", startWorkspacesOnMain)
                 }
-            }
-            SettingsSection("Setup Check") {
-                SetupCheckView()
-            }
-            SettingsSection("Troubleshooting") {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Diagnostics")
-                        Text("Permissions, displays and tiling state, with a button to copy the report for a bug report.")
-                            .font(.caption).foregroundStyle(.secondary)
+                SettingsSection("Configuration") {
+                    SettingsToggle(.autoReloadConfig, isOn: $autoReloadConfig, help: "Apply valid edits saved from another editor automatically.") {
+                        persistRootBool("auto-reload-config", autoReloadConfig)
                     }
-                    Spacer()
-                    Button("Open Diagnostics…") { DiagnosticsWindowController.shared.show() }
                 }
+                SettingsSection("Setup Check") {
+                    SetupCheckView()
+                }
+                SettingsSection("Troubleshooting") {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Diagnostics")
+                            Text("Permissions, displays and tiling state, with a button to copy the report for a bug report.")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button("Open Diagnostics…") { DiagnosticsWindowController.shared.show() }
+                    }
+                }
+                SettingsActivitySection()
             }
         }
         .navigationTitle("General")
+        .onChange(of: searchTarget, initial: true) {
+            if let id = searchTarget?.id, ["start-workspaces-on-main-monitor", "auto-reload-config"].contains(id) {
+                showsAdvanced = true
+            }
+        }
+    }
+
+    private func toggleManagement() {
+        guard case .cmd(let command) = parseCommand(["enable", "toggle"]),
+              let token = RunSessionGuard.isServerEnabled(orIsEnableCommand: command) else { return }
+        Task { @MainActor in
+            await runUnattendedLightSession(.menuBarButton, token, shouldSchedulePostRefresh: true) {
+                let result = try await [command].runCmdSeq(.defaultEnv, .emptyStdin)
+                showShortcutFailure("Window management", result)
+            }
+        }
     }
 
 }

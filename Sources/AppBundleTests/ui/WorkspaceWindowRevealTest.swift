@@ -57,6 +57,21 @@ final class WorkspaceWindowRevealTest: XCTestCase {
             requested: parking, displays: []))
     }
 
+    func testOnlyKnownOffscreenParkingCornersAreAccepted() {
+        let display = CGRect(x: -1200, y: 0, width: 1200, height: 900)
+        let visible = CGRect(x: -1200, y: 24, width: 1200, height: 876)
+        for corner in [OptimalHideCorner.bottomLeftCorner, .bottomRightCorner] {
+            let origin = workspaceParkingPoint(corner: corner, visibleRect: visible,
+                                               windowSize: CGSize(width: 800, height: 600), zeroOffset: false)
+            XCTAssertTrue(isKnownWorkspaceParkingFrame(CGRect(origin: origin, size: CGSize(width: 800, height: 600)),
+                visibleRects: [visible], displays: [display], zeroOffset: false))
+        }
+        XCTAssertFalse(isKnownWorkspaceParkingFrame(CGRect(x: -500, y: 100, width: 800, height: 600),
+            visibleRects: [visible], displays: [display], zeroOffset: false), "A visible window is left for manual recovery")
+        XCTAssertFalse(isKnownWorkspaceParkingFrame(CGRect(x: -4000, y: 100, width: 800, height: 600),
+            visibleRects: [visible], displays: [display], zeroOffset: false), "Unknown offscreen geometry is not guessed")
+    }
+
     func testFailureKeepsWindowParkedForRetry() {
         var state = WorkspaceWindowRevealState()
         state.park()

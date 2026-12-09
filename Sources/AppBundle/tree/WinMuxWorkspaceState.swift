@@ -134,7 +134,7 @@ struct WinMuxWorkspaceState {
         }
     }
 
-    mutating func setActiveWorkspace(_ workspace: Workspace, on viewportId: MonitorViewportId) -> Bool {
+    mutating func setActiveWorkspace(_ workspace: Workspace, on viewportId: MonitorViewportId, diagnosticContext: String? = nil) -> Bool {
         ensureMonitorViewportExists(viewportId)
         ensureProjectExists(workspace.projectId)
 
@@ -143,7 +143,8 @@ struct WinMuxWorkspaceState {
             viewport.activeWorkspaceId.flatMap { workspaceById[$0] }?.preferredMonitorPoint = viewportId.topLeftCorner
             viewport.previousWorkspaceId = viewport.activeWorkspaceId
         }
-        runtime.events.record(.workspaceActivated, source: .model, generation: runtime.refresh.activeScheduledRefreshGeneration, workspaceID: workspace.id, viewport: viewportId)
+        runtime.events.record(.workspaceActivated, source: .model, generation: runtime.refresh.activeScheduledRefreshGeneration, workspaceID: workspace.id, viewport: viewportId,
+                              reason: diagnosticContext)
         workspace.preferredMonitorPoint = viewportId.topLeftCorner
         viewport.activeWorkspaceId = workspace.id
         viewport.lastActiveWorkspaceByProject[workspace.projectId] = workspace.id

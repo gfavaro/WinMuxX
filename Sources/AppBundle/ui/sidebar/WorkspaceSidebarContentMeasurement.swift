@@ -23,7 +23,7 @@ extension WorkspaceSidebarView {
                             monitorSelectorSection(expansionProgress: progress, leadingInset: inset, trailingInset: inset, measuring: true)
                         }
                         if !compact && (isSearchEditing || !searchText.isEmpty) {
-                            Color.clear.frame(height: workspaceSidebarSearchHeight + workspaceSidebarSectionGap)
+                            Color.clear.frame(height: workspaceSidebarSearchTopPadding + workspaceSidebarSearchHeight + workspaceSidebarSectionGap)
                         }
                         workspacePageContent(
                             projectId: projectId, workspaces: groups[projectId] ?? [], expansionProgress: progress,

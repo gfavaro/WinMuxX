@@ -125,3 +125,8 @@ While dragging a window by its title bar, shake it horizontally to toggle betwee
 ```toml
 enable-shake-to-toggle-tiling = false
 ```
+
+Set **Height** under Settings → Windows → Lone windows and fullscreen to limit
+the height of lone tiled and WinMuxX fullscreen windows. The value is a
+percentage of the available height, centered and bounded by the app's minimum
+size. `fullscreen-height = 1.0` uses the full available height.

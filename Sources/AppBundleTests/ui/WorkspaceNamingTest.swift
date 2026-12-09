@@ -43,6 +43,47 @@ final class WorkspaceNamingTest: XCTestCase {
         XCTAssertEqual(workspaceDefaultDisplayName(empty.name), "Workspace 4")
     }
 
+    func testExplicitLetterWorkspaceKeepsItsIdentityAndSortsAfterNumbers() async throws {
+        let source = focus.workspace
+        let letter = Workspace.get(byName: "B")
+        let window = TestWindow.new(id: 9714, parent: source.rootTilingContainer)
+        _ = TestWindow.new(id: 9715, parent: letter.rootTilingContainer)
+        _ = window.focusWindow()
+
+        XCTAssertEqual(workspaceOrderingKey(letter), "B")
+        XCTAssertEqual(workspaceTitle(workspaceDisplayName(letter.name)), "Workspace B")
+        XCTAssertNil(automaticWorkspaceDisplayIndex(letter, focusedWorkspace: source))
+        XCTAssertEqual(workspacesInShortcutOrder([letter, source]).map(\.id), [source.id, letter.id])
+
+        let sent = try await parseCommand("move-node-to-workspace B").cmdOrDie.run(.defaultEnv, .emptyStdin)
+        XCTAssertEqual(sent.exitCode, 0)
+        XCTAssertTrue(window.nodeWorkspace === letter)
+        let went = try await parseCommand("workspace B").cmdOrDie.run(.defaultEnv, .emptyStdin)
+        XCTAssertEqual(went.exitCode, 0)
+        XCTAssertTrue(focus.workspace === letter)
+    }
+
+    func testGoShortcutNamesWorkspaceUntilCustomLabelIsSet() async {
+        let workspace = Workspace.get(byName: "5")
+        _ = TestWindow.new(id: 9713, parent: workspace.rootTilingContainer)
+        let (shortcutConfig, errors) = parseConfig(
+            """
+            [mode.main.binding]
+                alt-b = 'workspace 5'
+                alt-shift-m = 'move-node-to-workspace 5'
+            """,
+        )
+        XCTAssertTrue(errors.descriptions.isEmpty)
+        config.modes = shortcutConfig.modes
+
+        XCTAssertEqual(workspaceDisplayName(workspace.name), "B")
+        XCTAssertEqual(sidebarWorkspaceDisplayName(workspace.name, labels: [:], displayIndex: 5), "B")
+        XCTAssertEqual(workspaceNavigationShortcut(workspace)?.notation, "alt-b")
+        config.workspaceSidebar.workspaceLabels[workspace.name] = "Browser"
+        XCTAssertEqual(workspaceDisplayName(workspace.name), "Browser")
+        XCTAssertEqual(sidebarWorkspaceDisplayName(workspace.name, labels: [workspace.name: "Browser"], displayIndex: 5), "Browser")
+    }
+
     func testRenamedWorkspaceRetainsTomlLabelWhileFallbackTracksRemovalAndOrder() throws {
         let first = Workspace.get(byName: "1")
         let second = Workspace.get(byName: "2")
@@ -54,7 +95,7 @@ final class WorkspaceNamingTest: XCTestCase {
         try renameWorkspaceForSidebar(workspaceName: third.name, displayName: "Browser")
         oldWindow.unbindFromParent()
         removeWorkspaceFromRegistry(first, forgetLabel: true)
-        XCTAssertEqual(workspaceDisplayName(second.name), "Workspace 1")
+        XCTAssertEqual(workspaceDisplayName(second.name), "Workspace 2")
         XCTAssertEqual(workspaceDefaultDisplayName(third.name), "Workspace 2")
         XCTAssertEqual(workspaceDisplayName(third.name), "Browser")
         runtime.workspaces.projectsById[third.projectId]?.workspaceOrder = [third.id, second.id]
@@ -270,7 +311,7 @@ final class WorkspaceNamingTest: XCTestCase {
         XCTAssertTrue(runtime.workspaces.visibleWorkspace(for: secondary) === two, "The secondary keeps showing 2")
     }
 
-    func testDeletingMiddleAutomaticWorkspaceCompactsNamesWithoutReorderingSurvivors() throws {
+    func testDeletingMiddleAutomaticWorkspaceKeepsSurvivingNumbers() throws {
         let first = Workspace.get(byName: "10")
         first.markAsAutomaticallyNamed()
         _ = TestWindow.new(id: 203, parent: first.rootTilingContainer)
@@ -292,10 +333,10 @@ final class WorkspaceNamingTest: XCTestCase {
         )
         _ = first.focusWorkspace()
         XCTAssertEqual(workspaceDisplayName(first.name), "Workspace 1")
-        XCTAssertEqual(workspaceDisplayName(third.name), "Workspace 2")
+        XCTAssertEqual(workspaceDisplayName(third.name), "Workspace 3")
     }
 
-    func testDeletingRestoredWorkspaceFiveRenumbersSixInSidebar() async throws {
+    func testDeletingRestoredWorkspaceFiveKeepsSixInSidebar() async throws {
         config.persistentWorkspaces = []
         let workspaces = (1...6).map { number in
             let workspace = Workspace.get(byName: String(number))
@@ -314,12 +355,12 @@ final class WorkspaceNamingTest: XCTestCase {
         )
         let survivingNames = Set(workspaces.filter { $0 !== workspaces[4] }.map(\.name))
         XCTAssertEqual(rows.filter { survivingNames.contains($0.name) }.map(\.displayName),
-                       ["Workspace 1", "Workspace 2", "Workspace 3", "Workspace 4", "Workspace 5"])
-        XCTAssertEqual(workspaceDisplayName(workspaces[5].name), "Workspace 5")
+                       ["Workspace 1", "Workspace 2", "Workspace 3", "Workspace 4", "Workspace 6"])
+        XCTAssertEqual(workspaceDisplayName(workspaces[5].name), "Workspace 6")
         XCTAssertTrue(Workspace.existing(byName: "6") === workspaces[5])
     }
 
-    func testWorkspaceNameAfterCompactionUsesCurrentAutomaticName() throws {
+    func testDeletingWorkspaceKeepsSurvivorsAutomaticNumber() throws {
         let deleted = Workspace.get(byName: "10")
         deleted.markAsAutomaticallyNamed()
         _ = TestWindow.new(id: 206, parent: deleted.rootTilingContainer)
@@ -330,7 +371,7 @@ final class WorkspaceNamingTest: XCTestCase {
 
         XCTAssertEqual(survivor.name, "2")
         _ = survivor.focusWorkspace()
-        XCTAssertEqual(workspaceDisplayName(survivor.name), "Workspace 1")
+        XCTAssertEqual(workspaceDisplayName(survivor.name), "Workspace 2")
         XCTAssertNil(config.workspaceSidebar.workspaceLabels[survivor.name])
     }
 
@@ -475,7 +516,7 @@ final class WorkspaceNamingTest: XCTestCase {
         XCTAssertNil(config.workspaceSidebar.workspaceLabels[workspace.name])
     }
 
-    func testDeletingWorkspaceKeepsStableWorkspaceIdsAndCompactsDisplayNames() throws {
+    func testDeletingWorkspaceKeepsStableWorkspaceIdsAndNumbers() throws {
         let first = Workspace.get(byName: "1")
         first.markAsAutomaticallyNamed()
         let firstWindow = TestWindow.new(id: 15, parent: first.rootTilingContainer)
@@ -490,7 +531,7 @@ final class WorkspaceNamingTest: XCTestCase {
         XCTAssertTrue(Workspace.existing(byName: "2") === second)
         XCTAssertTrue(firstWindow.nodeWorkspace === second)
         _ = second.focusWorkspace()
-        XCTAssertEqual(workspaceDisplayName(second.name), "Workspace 1")
+        XCTAssertEqual(workspaceDisplayName(second.name), "Workspace 2")
         XCTAssertNil(config.workspaceSidebar.workspaceLabels[first.name])
     }
 

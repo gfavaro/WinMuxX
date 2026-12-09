@@ -8,7 +8,6 @@ struct ShortcutBehaviorSettingsView: View, SettingsPersisting {
     var settingsModel: ShortcutSettingsModel { model }
     @SettingsDraft("window-tabs.enabled", load: { config.windowTabs.enabled }) private var tabEnabled: Bool
     @SettingsDraft("window-tabs.height", load: { config.windowTabs.height }) private var tabHeight: Int
-    @SettingsDraft("workspace-swipe.enabled", load: { config.workspaceSwipe.enabled }) private var workspaceSwipes: Bool
     @SettingsDraft("master.size", load: { Int((config.master.size * 100).rounded()) }) private var masterSize: Int
     @SettingsDraft("scrolling.column-width", load: { Int((config.scrolling.columnWidth * 100).rounded()) }) private var scrollingColumnWidth: Int
     @SettingsDraft("scrolling.width-presets", load: { config.scrolling.widthPresets.map { String($0) }.joined(separator: ", ") }) private var scrollingWidthPresets: String
@@ -31,7 +30,10 @@ struct ShortcutBehaviorSettingsView: View, SettingsPersisting {
     @State private var confirmsForgetAllMinimums = false
     @State private var fitIssues: [WorkspaceFitIssue] = []
 
+    @SettingsDraft("fullscreen-height", load: { config.fullscreenHeight ?? 1.0 }) private var fullscreenHeight: Double
     @SettingsDraft("fullscreen-width", load: { config.fullscreenWidth ?? 1.0 }) private var fullscreenWidth: Double
+
+    @SettingsDraft("window-actions-hold", load: { config.windowActionsHold }) private var windowActionsHold: WindowActionsHold
 
     var body: some View {
         SettingsScrollView {
@@ -40,8 +42,15 @@ struct ShortcutBehaviorSettingsView: View, SettingsPersisting {
                 SettingsToggle(.autoAddNewWindowsToTabGroup, isOn: $autoAddNewWindowsToTabGroup, help: "Keep new windows in the selected stack instead of creating a new tile.") { persistRootBool("auto-add-new-windows-to-tab-group", autoAddNewWindowsToTabGroup) }
                 SettingsToggle(.automaticallyUnhideApps, isOn: $automaticallyUnhideMacosHiddenApps, help: "Restore apps macOS has hidden when they receive focus.") { persistRootBool("automatically-unhide-macos-hidden-apps", automaticallyUnhideMacosHiddenApps) }
             }
-            learnedMinimumsSection
-            fitDiagnosticsSection
+            SettingsSection("Window actions") {
+                SettingsPicker("Hold to show window actions", id: "window-actions-hold", selection: $windowActionsHold,
+                               help: "Show the hover bar on the window under the pointer or on the focused window.") {
+                    Text("Off").tag(WindowActionsHold.off)
+                    Text("Option + Shift").tag(WindowActionsHold.optionShift)
+                    Text("Control + Shift").tag(WindowActionsHold.controlShift)
+                    Text("Command + Shift").tag(WindowActionsHold.commandShift)
+                } onChange: { persistRootString("window-actions-hold", windowActionsHold.rawValue) }
+            }
             SettingsSection("Default layout") {
                 SettingsPictogramPicker(title: SettingsControl.defaultLayout.title, id: SettingsControl.defaultLayout.id,
                     selection: $defaultLayout, options: [
@@ -62,13 +71,27 @@ struct ShortcutBehaviorSettingsView: View, SettingsPersisting {
                 .pickerStyle(.segmented)
 
             }
+            SettingsLayoutSpacingSection(model: model)
             SettingsWorkspaceLayoutSection(model: model)
             SettingsSection("Lone windows and fullscreen") {
+                HStack {
+                    Text("Size preset")
+                    Spacer()
+                    Button("Full") { applySizePreset(width: 1, height: 1) }
+                    Button("Wide") { applySizePreset(width: 0.75, height: 1) }
+                    Button("Centered") { applySizePreset(width: 0.75, height: 0.85) }
+                }
                 SettingsStepper(.fullscreenWidth, value: Binding(
                     get: { Int((fullscreenWidth * 100).rounded()) },
                     set: { fullscreenWidth = Double($0) / 100 }), range: 10...100,
                     help: "Share of the available width for a lone tiled window or WinMuxX fullscreen. A display can use its own width on the Displays page, and that takes priority.", unit: "%") {
                     persistConfig(section: nil, key: "fullscreen-width", value: String(format: "%.2f", fullscreenWidth))
+                }
+                SettingsStepper(.fullscreenHeight, value: Binding(
+                    get: { Int((fullscreenHeight * 100).rounded()) },
+                    set: { fullscreenHeight = Double($0) / 100 }), range: 10...100,
+                    help: "Share of available height for a lone tiled window or WinMuxX fullscreen.", unit: "%") {
+                    persistConfig(section: nil, key: "fullscreen-height", value: String(format: "%.2f", fullscreenHeight))
                 }
                 Text("Applies after sidebar and outer gaps. Lone windows and fullscreen stay centered.")
                     .font(.callout).foregroundStyle(.secondary)
@@ -82,15 +105,6 @@ struct ShortcutBehaviorSettingsView: View, SettingsPersisting {
                 Text("Resizing width keeps the window tiled. Changing height makes it floating and preserves the gesture’s size and position.")
                     .font(.callout).foregroundStyle(.secondary)
 
-            }
-            SettingsSection("Workspace swipes") {
-                SettingsToggle(.workspaceSwipes, isOn: $workspaceSwipes, help: "Three-finger swipes up and down move to the workspace below or above, in sidebar order, on the display under the pointer. Stops at either end. In a Scrolling workspace, left and right scroll its strip.") {
-                    persistConfig(section: "workspace-swipe", key: "enabled", value: workspaceSwipes ? "true" : "false")
-                }
-                Text(DockWorkspaceSwipeSource.shared.status)
-                    .font(.callout).foregroundStyle(.secondary)
-                Text("Needs Mission Control on three fingers in macOS Trackpad settings: macOS recognizes the swipe and WinMuxX switches workspaces with it. At the first or last workspace the swipe does nothing; Mission Control stays on its keyboard shortcut. Normal two-finger scrolling stays with your apps.")
-                    .font(.callout).foregroundStyle(.secondary)
             }
             masterSettingsSection
             scrollingSettingsSection
@@ -136,6 +150,10 @@ struct ShortcutBehaviorSettingsView: View, SettingsPersisting {
 
             }
             SettingsSection("Advanced layout") {
+                DisclosureGroup("Minimum sizes and layout fit") {
+                    learnedMinimumsSection
+                    fitDiagnosticsSection
+                }
                 SettingsToggle(.shakeToToggleTiling, isOn: $enableShakeToToggleTiling, help: "Shake a window by its title bar to switch between floating and tiled.") { persistRootBool("enable-shake-to-toggle-tiling", enableShakeToToggleTiling) }
                 DisclosureGroup("Container normalization") {
                 SettingsToggle("Flatten matching containers", id: "enable-normalization-flatten-containers", isOn: $flattenContainers, help: "Simplify adjacent containers with the same layout orientation.") { persistRootBool("enable-normalization-flatten-containers", flattenContainers) }
@@ -144,7 +162,7 @@ struct ShortcutBehaviorSettingsView: View, SettingsPersisting {
             }
 
         }
-        .navigationTitle("Windows")
+        .navigationTitle("Layout & Input")
         .onAppear { refreshFitDiagnostics() }
         .onChange(of: minimums.revision) { refreshFitDiagnostics() }
         .confirmationDialog("Forget all learned minimum sizes?", isPresented: $confirmsForgetAllMinimums, titleVisibility: .visible) {
@@ -200,7 +218,7 @@ struct ShortcutBehaviorSettingsView: View, SettingsPersisting {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Tiled group minimum exceeds its layout area")
                             .font(.body)
-                        Text("\(workspaceDisplayName(runtime.workspaces.workspaceById[issue.workspaceId]?.name ?? issue.workspaceId.rawValue)) · minimum \(minimumSizeDescription(issue.minimumSize)) · available \(minimumSizeDescription(issue.availableSize))")
+                        Text("\(workspaceTitle(workspaceDisplayName(runtime.workspaces.workspaceById[issue.workspaceId]?.name ?? issue.workspaceId.rawValue))) · minimum \(minimumSizeDescription(issue.minimumSize)) · available \(minimumSizeDescription(issue.availableSize))")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 4)
@@ -254,6 +272,15 @@ struct ShortcutBehaviorSettingsView: View, SettingsPersisting {
                 Text("Bottom").tag(MasterSide.bottom)
             } onChange: { persistConfig(section: "master", key: "side", value: "'\(masterSide.rawValue)'") }
         }
+    }
+
+    private func applySizePreset(width: Double, height: Double) {
+        fullscreenWidth = width
+        fullscreenHeight = height
+        persistSettingsConfigEdits([
+            .init(section: nil, key: "fullscreen-width", renderedValue: String(width)),
+            .init(section: nil, key: "fullscreen-height", renderedValue: String(height)),
+        ], model: model, draftIDs: ["fullscreen-width", "fullscreen-height"])
     }
 
 }

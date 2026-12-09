@@ -47,3 +47,21 @@ reach the windows behind it. Without an argument it toggles; in the menu it is N
 
 Compatibility aliases remain available. Use `winmuxx --help` as the live command
 inventory because aliases and options can change between releases.
+
+## Scratchpad
+
+Open the **Scratchpad** submenu in the menu bar and choose **Enable Scratchpad**.
+Then focus a floating or tiled window and choose **Stash Window** or use **Stash**
+on its hover bar.
+
+**Toggle Scratchpad** shows the next stashed window on the focused workspace.
+Press it again to hide that window and move it to the back of the queue. A
+workspace can show one scratchpad window at a time. Switching away hides it.
+**Tile Here** releases the shown window as a tile on the current workspace.
+**Return to Home Workspace** releases it as a float at home.
+
+Stashing a tiled window frees its tile after parking is confirmed. Windows in
+tab groups and native fullscreen windows are ineligible. Scratchpad membership
+lasts until WinMuxX restarts or you disable it. The existing recovery journal
+retains recoverable frames. Bind or run `scratchpad stash`, `scratchpad toggle`,
+`scratchpad tile-here`, or `scratchpad return`.

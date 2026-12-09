@@ -106,6 +106,7 @@ final class WorkspaceFocusState {
         didSet { previousWorkspaceDate = .now }
     }
     var previousWorkspaceDate: Date = .distantPast
+    var directionalFocusCounter: UInt64 = 0
     var runningCallbacks = false
 }
 
@@ -137,6 +138,10 @@ enum FocusChangeOrigin: Equatable { case explicit, native }
     }
 
     runtime.focus.requested = newFocus.frozen
+    if let window = newFocus.windowOrNil {
+        runtime.focus.directionalFocusCounter &+= 1
+        window.directionalFocusOrder = runtime.focus.directionalFocusCounter
+    }
     if leavingWorkspace { runtime.refresh.workspaceSelectionGeneration &+= 1 }
     newFocus.windowOrNil?.markAsMostRecentChild()
     newFocus.windowOrNil?.noteTabbedFocus()
@@ -153,7 +158,7 @@ extension Window {
         }
     }
 
-    @MainActor func toLiveFocusOrNil() -> LiveFocus? { visualWorkspace.map { LiveFocus(windowOrNil: self, workspace: $0) } }
+    @MainActor func toLiveFocusOrNil() -> LiveFocus? { WindowPresentation(self).focusWorkspace.map { LiveFocus(windowOrNil: self, workspace: $0) } }
 }
 extension Workspace {
     @MainActor func focusWorkspace() -> Bool {
@@ -163,12 +168,14 @@ extension Workspace {
         return setFocus(to: toLiveFocus())
     }
 
-    func toLiveFocus() -> LiveFocus {
+    @MainActor func toLiveFocus() -> LiveFocus {
         toLiveFocus(excluding: nil)
     }
 
-    func toLiveFocus(excluding excludedWindow: Window?) -> LiveFocus {
-        if let wd = mostRecentWorkspaceFocusableWindowRecursive(excluding: excludedWindow) {
+    @MainActor func toLiveFocus(excluding excludedWindow: Window?) -> LiveFocus {
+        if let wd = mostRecentWorkspaceFocusableWindowRecursive(
+            excluding: excludedWindow, including: { !Scratchpad.shared.contains($0) }
+        ) {
             LiveFocus(windowOrNil: wd, workspace: self)
         } else {
             LiveFocus(windowOrNil: nil, workspace: self) // emptyWorkspace

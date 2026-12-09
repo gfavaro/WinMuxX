@@ -1,4 +1,5 @@
 import Common
+import HotKey
 
 func isSidebarDraftWorkspaceName(_ name: String) -> Bool {
     name.hasPrefix(sidebarDraftWorkspacePrefix)
@@ -32,9 +33,11 @@ func clearOrphanedWorkspaceSidebarLabels() {
 
 @MainActor
 func workspacePresentationDisplayIndex(_ workspace: Workspace, focusedWorkspace: Workspace? = nil) -> Int? {
-    if projectHasPersistentWorkspaces(workspace.projectId) {
+    if workspace.explicitWorkspaceLetter != nil { return nil }
+    if workspace.usesAutomaticDisplayName || workspace.isConfiguredPersistent || projectHasPersistentWorkspaces(workspace.projectId) {
         return automaticWorkspaceDisplayIndex(workspace, focusedWorkspace: focusedWorkspace ?? focus.workspace)
     }
+    if let number = parsePositiveWorkspaceDisplayIndex(workspace.name) { return number }
     return orderedUserFacingWorkspaces(in: workspace.projectId, focusedWorkspace: focusedWorkspace ?? focus.workspace)
         .firstIndex(of: workspace).map { $0 + 1 }
 }
@@ -42,6 +45,8 @@ func workspacePresentationDisplayIndex(_ workspace: Workspace, focusedWorkspace:
 @MainActor
 func workspaceDefaultDisplayName(_ workspaceName: String) -> String {
     if let workspace = Workspace.existing(byName: workspaceName) {
+        if let letter = workspace.explicitWorkspaceLetter { return letter }
+        if let shortcut = workspaceNavigationShortcut(workspace) { return shortcut.key }
         if workspace.isConfiguredPersistent {
             return parsePositiveWorkspaceDisplayIndex(workspaceName).map { "Workspace \($0)" } ?? workspaceName
         }
@@ -73,4 +78,65 @@ func workspaceDisplayName(_ workspaceName: String) -> String {
         return configuredName
     }
     return workspaceDefaultDisplayName(workspaceName)
+}
+
+/// Full titles use the workspace noun once, including for custom labels.
+func workspaceTitle(_ displayName: String) -> String {
+    let lowercased = displayName.lowercased()
+    if lowercased == "workspace" || lowercased.hasPrefix("workspace ") { return displayName }
+    return "Workspace \(displayName)"
+}
+
+/// The shortcut determines list position independently of the displayed label.
+@MainActor
+func workspaceOrderingKey(_ workspace: Workspace) -> String {
+    if let letter = workspace.explicitWorkspaceLetter { return letter }
+    if let shortcut = workspaceNavigationShortcut(workspace) { return shortcut.key }
+    if let number = automaticWorkspaceDisplayIndex(workspace, focusedWorkspace: nil)
+        ?? parsePositiveWorkspaceDisplayIndex(workspace.name) { return String(number) }
+    return workspaceDisplayName(workspace.name)
+}
+
+@MainActor
+func workspacesInShortcutOrder(_ workspaces: [Workspace]) -> [Workspace] {
+    workspaces.map { ($0, workspaceOrderingKey($0)) }
+        .sorted { workspaceTitlePrecedes($0.1, $1.1) }.map { $0.0 }
+}
+
+/// Natural order for visible workspace lists. Equal labels keep their existing order.
+func workspaceTitlePrecedes(_ lhs: String, _ rhs: String) -> Bool {
+    let prefix = "workspace "
+    func label(_ title: String) -> String {
+        title.lowercased().hasPrefix(prefix) ? String(title.dropFirst(prefix.count)) : title
+    }
+    let left = label(lhs)
+    let right = label(rhs)
+    switch (Int(left), Int(right)) {
+        case let (a?, b?): return a < b
+        case (_?, nil): return true
+        case (nil, _?): return false
+        case (nil, nil): return left.localizedStandardCompare(right) == .orderedAscending
+    }
+}
+
+/// Only direct Go bindings name a workspace. Send, relative and compound bindings
+/// can have different keys and do not identify one destination.
+@MainActor
+func workspaceNavigationShortcut(_ workspace: Workspace) -> (key: String, notation: String)? {
+    let bindings = config.modes[mainModeId]?.bindings.values.sorted {
+        $0.descriptionWithKeyNotation > $1.descriptionWithKeyNotation
+    } ?? []
+    for binding in bindings {
+        guard binding.commands.count == 1, let command = binding.commands.first as? WorkspaceCommand,
+              command.args.monitorDescription == nil else { continue }
+        let key = binding.keyCode.toString().uppercased()
+        guard key.utf8.count == 1, key.first?.isLetter == true || key.first?.isNumber == true else { continue }
+        if let name = command.args.internalName {
+            if name.raw == workspace.name { return (key, binding.descriptionWithKeyNotation) }
+        } else if case .direct(let name) = command.args.target.val,
+                  findDirectWorkspaceTarget(named: name.raw, from: workspace) === workspace {
+            return (key, binding.descriptionWithKeyNotation)
+        }
+    }
+    return nil
 }

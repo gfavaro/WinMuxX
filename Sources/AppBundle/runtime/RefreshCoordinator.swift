@@ -140,7 +140,12 @@ final class RefreshCoordinator {
             (e.requiresHiddenWindowsReassertion ? 4 : 0) +
                 (e.requiresWindowRefreshBarrier ? 2 : 0) + (e.canReuseLastAppliedWindowFrames ? 0 : 1)
         }
-        return score(new) >= score(old) ? new : old
+        let oldScore = score(old)
+        let newScore = score(new)
+        if oldScore != newScore { return newScore > oldScore ? new : old }
+        if shouldRunWorkspaceLayoutAfterRefresh(event: old, layoutStateChanged: false),
+           !shouldRunWorkspaceLayoutAfterRefresh(event: new, layoutStateChanged: false) { return old }
+        return new
     }
 
     /// Cancels the running session and takes ownership away from it: its completion no longer

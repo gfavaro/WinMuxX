@@ -1,5 +1,12 @@
 # Menu bar, diagnostics and recovery
 
+The menu starts with **Go to Workspace**, **Send Window To**, and **Arrange Windows**.
+The first two group workspace destinations by display and show configured shortcuts.
+Sending leaves you on the current workspace unless you choose **Move and Follow**.
+Arrange Windows collects layout choices, float or tile, fullscreen, and resize.
+Directional movement and other commands live under **Commands**.
+
+
 The status item, the native menu, `winmuxx doctor`, and how WinMuxX restores your windows after a restart or crash.
 
 ## Menu-bar indicator
@@ -50,6 +57,10 @@ Recovery pauses tiling and restores the original positions and sizes recorded be
 the windows. It validates the owning app's process and launch identity, skips disconnected displays
 and native fullscreen/minimized windows, and retains failed entries for another attempt. Turn
 **Enabled** back on to resume tiling. The recovery journal is separate from the saved managed layout.
+
+When disabling tiling or quitting, WinMuxX retries failed frame restorations
+once after a short delay. If windows still cannot be restored during a normal
+quit, it reports the count and keeps recovery entries for the next launch.
 
 ## Restarts
 

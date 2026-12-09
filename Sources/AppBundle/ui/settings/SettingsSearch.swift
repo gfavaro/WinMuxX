@@ -55,6 +55,8 @@ enum SettingsControl: String, CaseIterable, Identifiable {
     case automaticallyUnhideApps = "automatically-unhide-macos-hidden-apps"
     case defaultLayout = "default-root-container-layout"
     case defaultOrientation = "default-root-container-orientation"
+    case fullscreenHeight = "fullscreen-height"
+    case windowActionsHold = "window-actions-hold"
     case fullscreenWidth = "fullscreen-width"
     case workspaceSwipes = "workspace-swipe.enabled"
     case focusFollowsMouse = "focus-follows-mouse"
@@ -113,9 +115,11 @@ enum SettingsControl: String, CaseIterable, Identifiable {
             case .automaticallyUnhideApps: "Unhide macOS-hidden apps"
             case .defaultLayout: "Root layout"
             case .defaultOrientation: "Root orientation"
+            case .fullscreenHeight: "Height"
             case .fullscreenWidth: "Width"
-            case .workspaceSwipes: "Enable workspace swipes"
+            case .workspaceSwipes: "Workspace gesture"
             case .focusFollowsMouse: "Focus windows under the pointer"
+            case .windowActionsHold: "Hold to show window actions"
             case .followAppActivation: "Follow app activation"
             case .tabEnabled: "Show tab strips"
             case .shakeToToggleTiling: "Shake to toggle tiling"
@@ -151,10 +155,12 @@ enum SettingsControl: String, CaseIterable, Identifiable {
             case .startWorkspacesOnMain, .startAtLogin, .autoReloadConfig: .general
             case .appearance, .chromeStyle, .menuBarIndicator, .glideEnabled, .glideDuration, .bordersEnabled, .borderOrder, .dimInactive: .appearance
             case .sidebarEnabled, .sidebarDisplayMode, .sidebarPosition, .showClock, .showSeconds, .showDate, .showWeekday: .sidebar
-            case .automaticallyTileNewWindows, .autoAddNewWindowsToTabGroup, .automaticallyUnhideApps, .defaultLayout, .defaultOrientation, .fullscreenWidth, .workspaceSwipes, .focusFollowsMouse, .followAppActivation, .tabEnabled, .shakeToToggleTiling: .windows
+            case .automaticallyTileNewWindows, .autoAddNewWindowsToTabGroup, .automaticallyUnhideApps, .defaultLayout, .defaultOrientation, .fullscreenWidth, .fullscreenHeight, .windowActionsHold, .focusFollowsMouse, .followAppActivation, .tabEnabled, .shakeToToggleTiling: .windows
             case .sidebarMenuBarBackground, .sidebarFocusFilter, .sidebarWidth, .sidebarCollapsedWidth, .sidebarHeightMode: .sidebar
             case .followAppActivationExcluded, .tabHeight, .doubleSidedWindows, .scrollingColumnWidth, .scrollingWidthPresets, .scrollingEdgePreview, .scrollingCenter, .scrollingMinimap, .masterSize, .masterSide: .windows
-            case .menuBarIconAppearance, .inactiveBorderColor, .accentColor, .gapInnerHorizontal, .gapInnerVertical, .gapOuterLeft, .gapOuterRight, .gapOuterTop, .gapOuterBottom: .appearance
+            case .menuBarIconAppearance, .inactiveBorderColor, .accentColor: .appearance
+            case .workspaceSwipes: .workspaces
+            case .gapInnerHorizontal, .gapInnerVertical, .gapOuterLeft, .gapOuterRight, .gapOuterTop, .gapOuterBottom: .windows
         }
     }
 }

@@ -80,6 +80,12 @@ private let configParser: [String: any ParserProtocol<Config>] = [
     "automatically-unhide-macos-hidden-apps": Parser(\.automaticallyUnhideMacosHiddenApps, parseBool),
     "automatically-tile-new-windows": Parser(\.automaticallyTileNewWindows, parseBool),
     "enable-shake-to-toggle-tiling": Parser(\.enableShakeToToggleTiling, parseBool),
+    "window-actions-hold": Parser(\.windowActionsHold) { raw, backtrace in
+        parseString(raw, backtrace).flatMap {
+            WindowActionsHold(rawValue: $0).orFailure(.semantic(backtrace, "Possible values: off, option-shift, control-shift, command-shift"))
+        }
+    },
+    "scratchpad-enabled": Parser(\.scratchpadEnabled, parseBool),
     "focus-follows-mouse": Parser(\.focusFollowsMouse, parseBool),
     "master": Parser(\.master, parseMaster),
     "follow-app-activation": Parser(\.followAppActivation, parseFollowAppActivation),
@@ -92,6 +98,7 @@ private let configParser: [String: any ParserProtocol<Config>] = [
     modeConfigRootKey: Parser(\.modes, skipParsing(Config().modes)), // Parsed manually
 
     "auto-add-new-windows-to-tab-group": Parser(\.autoAddNewWindowsToTabGroup, parseBool),
+    "fullscreen-height": Parser(\.fullscreenHeight, parseFullscreenWidth),
     "fullscreen-width": Parser(\.fullscreenWidth, parseFullscreenWidth),
     "display": Parser(\.displayWindowSettings, parseDisplayWindowSettings),
     "single-window-aspect-ratio": Parser(\.singleWindowAspectRatio, parseSingleWindowAspectRatio),

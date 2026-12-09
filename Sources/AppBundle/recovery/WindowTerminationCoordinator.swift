@@ -29,3 +29,17 @@ func restoreTerminationWindows<Window>(
     }
     return failed
 }
+
+/// Retry a failed pass once. The restore tracker prevents repeating completed
+/// writes and preserves windows moved while tiling was disabled.
+@MainActor
+func retryFailedRestoration<Identity>(
+    restore: () async -> [Identity],
+    wait: () async throws -> Void
+) async -> [Identity] {
+    let first = await restore()
+    guard !first.isEmpty, !Task.isCancelled else { return first }
+    do { try await wait() } catch { return first }
+    guard !Task.isCancelled else { return first }
+    return await restore()
+}

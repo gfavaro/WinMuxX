@@ -11,7 +11,7 @@ final class MacApp: AbstractApp {
     let appId: KnownBundleId?
     let nsApp: NSRunningApplication
     let isAccessoryApp: Bool
-    private let axApp: ThreadGuardedValue<AXUIElement>
+    let axApp: ThreadGuardedValue<AXUIElement>
     /// Second app element with a much shorter messaging timeout, for the focused-window query
     /// that fronts every refresh session: when the app is too busy to answer quickly, the
     /// session must leave confirmed focus untouched instead of treating a timeout as no focus.
@@ -315,6 +315,10 @@ final class MacApp: AbstractApp {
     @MainActor
     func setAxFrame(_ windowId: UInt32, _ topLeft: CGPoint?, _ size: CGSize?) {
         guard !WindowRecoveryController.shared.suppressAutomaticFrameWrites else { return }
+        if let topLeft, let size {
+            runtime.events.record(.frameWriteRequested, source: .model, generation: 0, windowID: windowId,
+                                  intendedFrame: Rect(topLeftX: topLeft.x, topLeftY: topLeft.y, width: size.width, height: size.height), reason: "ax-frame")
+        }
         setFrameJobs.removeValue(forKey: windowId)?.cancel()
         setFrameJobs[windowId] = withWindowAsync(windowId) { [axApp, animatedSizes] window, job in
             animatedSizes.threadGuarded[windowId] = nil
@@ -325,6 +329,8 @@ final class MacApp: AbstractApp {
     @MainActor
     func setAnimatedAxFrame(_ windowId: UInt32, _ frame: CGRect, session: UUID) {
         guard !WindowRecoveryController.shared.suppressAutomaticFrameWrites else { return }
+        runtime.events.record(.frameWriteRequested, source: .model, generation: 0, windowID: windowId,
+                              intendedFrame: Rect(topLeftX: frame.minX, topLeftY: frame.minY, width: frame.width, height: frame.height), reason: "animation-step")
         setFrameJobs.removeValue(forKey: windowId)?.cancel()
         setFrameJobs[windowId] = withWindowAsync(windowId) { [axApp, animatedSizes] window, job in
             // Intermediate steps need no readback or minimum-size confirmation.
@@ -343,6 +349,10 @@ final class MacApp: AbstractApp {
     /// False when nothing was written: the app object is retired or the window has no AX element.
     @discardableResult
     func setAxFrameBlocking(_ windowId: UInt32, _ topLeft: CGPoint?, _ size: CGSize?, positionFirst: Bool = false) async throws -> Bool {
+        if let topLeft, let size {
+            runtime.events.record(.frameWriteRequested, source: .model, generation: 0, windowID: windowId,
+                                  intendedFrame: Rect(topLeftX: topLeft.x, topLeftY: topLeft.y, width: size.width, height: size.height), reason: "ax-frame-blocking")
+        }
         setFrameJobs.removeValue(forKey: windowId)?.cancel()
         let written = try await withWindow(windowId) { [axApp, animatedSizes] window, job -> Bool in
             animatedSizes.threadGuarded[windowId] = nil
@@ -420,9 +430,10 @@ final class MacApp: AbstractApp {
     }
 
     func getAxUiElementWindowType(_ windowId: UInt32, _ windowLevel: MacOsWindowLevel?) async throws -> AxUiElementWindowType {
-        return try await withWindow(windowId) { [nsApp, axApp, appId, isAccessoryApp] window, job in
+        let result = try await withWindow(windowId) { [nsApp, axApp, appId, isAccessoryApp] window, job in
             window.getWindowType(axApp: axApp.threadGuarded, appId, nsApp.activationPolicy, windowLevel, accessory: isAccessoryApp)
-        } ?? .window
+        }
+        return classifiedWindowType(result)
     }
 
     func isDialogHeuristic(_ windowId: UInt32, _ windowLevel: MacOsWindowLevel?) async throws -> Bool {
@@ -672,7 +683,7 @@ final class MacApp: AbstractApp {
     /// A destroyed app object has no AX thread; windows still holding it cannot be read or moved.
     var isRetired: Bool { thread == nil }
 
-    private func withWindow<T>(_ windowId: UInt32, _ body: @Sendable @escaping (AXUIElement, RunLoopJob) throws -> T?) async throws -> T? {
+    func withWindow<T>(_ windowId: UInt32, _ body: @Sendable @escaping (AXUIElement, RunLoopJob) throws -> T?) async throws -> T? {
         try await thread?.runInLoop { [windows, axApp, nsApp, animatedSizes] job in
             if AXReadBudget.current?.permits(nsApp.processIdentifier) == false { throw AXReadFailure(code: .cannotComplete) }
             let value = try Self.withRecoverableAxWindow(

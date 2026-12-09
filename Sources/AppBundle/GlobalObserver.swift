@@ -6,6 +6,11 @@ import PrivateApi
 /// How long the pointer rests on a window before focus follows it.
 let focusFollowsMouseDwellMs = 250
 
+func shouldRefreshAfterGlobalMouseUp(hitWindowId: UInt32?, managedWindowIds: Set<UInt32>) -> Bool {
+    guard let hitWindowId else { return true }
+    return !managedWindowIds.contains(hitWindowId)
+}
+
 enum GlobalObserver {
     @MainActor private static var isInitialized = false
     @MainActor private static var notificationObserverTokens: [NSObjectProtocol] = []
@@ -85,6 +90,7 @@ enum GlobalObserver {
         runOnMainActor {
             WorkspaceSwipeController.shared.cancelGesture()
             noteTapBindingKeyDown()
+            WindowHoverBar.shared.endHold()
         }
     }
 
@@ -94,6 +100,7 @@ enum GlobalObserver {
         let modifierFlags = event.modifierFlags
         runOnMainActor {
             noteTapBindingFlagsChanged(keyCode: keyCode, modifierFlags: modifierFlags)
+            WindowHoverBar.shared.modifiersChanged(modifierFlags)
         }
     }
 
@@ -230,8 +237,18 @@ enum GlobalObserver {
                         workspace.focusWorkspace()
                     }
                 } else {
-                    // Detect close button clicks for unfocused windows and delayed new windows.
-                    scheduleRefreshSession(.globalObserverLeftMouseUp)
+                    // A click in a managed app window is already covered by that app's AX
+                    // lifecycle notifications. Avoid a workspace-wide reconciliation for
+                    // ordinary content clicks (which can dismiss native menus and popovers).
+                    // Keep the fallback when the hit target is unknown or unmanaged so
+                    // delayed window creation and other desktop changes are still discovered.
+                    let point = normalizeAppKitScreenPoint(NSEvent.mouseLocation)
+                    let hitWindowId = await PointerFocusNativeHitTester.shared.windowId(at: point)
+                    let managedWindowIds = Set(MacWindow.allWindowsMap.keys)
+                    if shouldRefreshAfterGlobalMouseUp(hitWindowId: hitWindowId,
+                                                       managedWindowIds: managedWindowIds) {
+                        scheduleRefreshSession(.globalObserverLeftMouseUp)
+                    }
                 }
             }
         })

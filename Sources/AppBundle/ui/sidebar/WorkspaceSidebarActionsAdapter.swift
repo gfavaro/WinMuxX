@@ -73,6 +73,8 @@ func handleWorkspaceSidebarAction(
             createWorkspaceFromSidebarButton(projectId: projectId, monitorScopeId: monitorScopeId)
         case .renameWorkspace(let name, let displayName):
             renameWorkspaceFromSidebar(name, displayName: displayName)
+        case .changeWorkspaceNumber(let name):
+            changeWorkspaceNumberFromSidebar(name)
         case .deleteWorkspace(let name):
             if let workspace = workspaceSidebarWorkspaceViewModel(name) {
                 deleteWorkspaceFromSidebar(workspace)

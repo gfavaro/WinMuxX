@@ -9,7 +9,8 @@ final class WindowRecoveryController {
     private var initializationError: String?
     private var stagedOriginals: [UInt32: RecoveryWindowEntry] = [:]
     private var isCrashRecovering = false
-    var isRecovering: Bool { isCrashRecovering || restoreCoordinator.isRunning }
+    private var automaticRecoveriesInFlight = 0
+    var isRecovering: Bool { isCrashRecovering || restoreCoordinator.isRunning || automaticRecoveriesInFlight > 0 }
     private var managedIdentities: [UInt32: RecoveryWindowIdentity] = [:]
     private let restoreCoordinator = WindowRestoreCoordinator()
     private let restoreTracker = OriginalWindowRestoreTracker()
@@ -19,7 +20,7 @@ final class WindowRecoveryController {
 
     func beginTermination() { isTerminating = true }
 
-    var suppressAutomaticFrameWrites: Bool { isTerminating || !TrayMenuModel.shared.isEnabled }
+    var suppressAutomaticFrameWrites: Bool { isTerminating || isRecovering || !TrayMenuModel.shared.isEnabled }
 
     func resumeTiling() {
         isGeometryPaused = false
@@ -80,6 +81,12 @@ final class WindowRecoveryController {
         stagedOriginals.removeAll(keepingCapacity: true)
     }
 
+    func prepareScratchpadParking(_ window: MacWindow, frame: Rect) -> Bool {
+        recordBeforeMutation(window, originalRect: frame)
+        guard let identity = identity(for: window), let journal else { return false }
+        return journal.lastError == nil && journal.entries[window.windowId]?.identity == identity
+    }
+
     func forget(_ window: MacWindow) {
         guard let identity = identity(for: window) ?? managedIdentities[window.windowId],
               identity.pid == window.macApp.pid else { return }
@@ -87,6 +94,50 @@ final class WindowRecoveryController {
         if managedIdentities[window.windowId] == identity { managedIdentities[window.windowId] = nil }
         restoreTracker.forget(identity)
         journal?.forget(identity, deferSave: true)
+    }
+
+    /// Startup-only recovery for exact journal matches that remain at a known WinMuxX parking point.
+    /// Visible or uncertain windows stay in the journal for the explicit recovery command.
+    func restoreParkedOrphanBeforeRestartMatching(_ window: MacWindow) async -> Bool {
+        guard isStartup, TrayMenuModel.shared.isEnabled, !isTerminating,
+              let recoveryIdentity = identity(for: window) else { return false }
+        initializeIfNeeded()
+        guard let entry = journal?.recoverableEntries(liveIdentities: [recoveryIdentity]).first,
+              entry.hasValidFrame else { return false }
+        let displays = sortedMonitors.map { CGRect(x: $0.rect.minX, y: $0.rect.minY, width: $0.rect.width, height: $0.rect.height) }
+        guard recoveryFrameIntersectsDisplay(entry.originalFrame, displays: displays),
+              let baseline = window.nativeFrameForRecovery(),
+              isKnownWorkspaceParkingFrame(baseline,
+                  visibleRects: sortedMonitors.map { CGRect(origin: $0.visibleRect.topLeftCorner, size: $0.visibleRect.size) },
+                  displays: displays, zeroOffset: window.macApp.appId == .zoom) else { return false }
+
+        automaticRecoveriesInFlight += 1
+        defer { automaticRecoveriesInFlight -= 1 }
+        do {
+            guard MacWindow.allWindowsMap[window.windowId] === window,
+                  try await window.macApp.containsAxWindow(window.windowId) == true,
+                  let state = try await window.readNativeState(), !state.fullscreen, !state.minimized,
+                  MacWindow.allWindowsMap[window.windowId] === window,
+                  identity(for: window) == recoveryIdentity,
+                  restoreTracker.frameIsUnchanged(baseline, window.nativeFrameForRecovery()),
+                  recoveryFrameIntersectsDisplay(entry.originalFrame, displays: sortedMonitors.map {
+                      CGRect(x: $0.rect.minX, y: $0.rect.minY, width: $0.rect.width, height: $0.rect.height)
+                  }),
+                  isKnownWorkspaceParkingFrame(window.nativeFrameForRecovery() ?? .null,
+                      visibleRects: sortedMonitors.map { CGRect(origin: $0.visibleRect.topLeftCorner, size: $0.visibleRect.size) },
+                      displays: sortedMonitors.map { CGRect(x: $0.rect.minX, y: $0.rect.minY, width: $0.rect.width, height: $0.rect.height) },
+                      zeroOffset: window.macApp.appId == .zoom) else { return false }
+            try await window.setAxFrameBlocking(entry.originalFrame.origin, entry.originalFrame.size, positionFirst: true)
+            guard let actual = try await window.getAxRect(), recoveryFrameMatches(
+                actual: CGRect(origin: actual.topLeftCorner, size: actual.size), expected: entry.originalFrame),
+                  MacWindow.allWindowsMap[window.windowId] === window,
+                  identity(for: window) == recoveryIdentity else { return false }
+            window.lastFloatingSize = entry.originalFrame.size
+            journal?.forget(recoveryIdentity)
+            return true
+        } catch {
+            return false
+        }
     }
 
     var recoverableEntries: [RecoveryWindowEntry] {
@@ -108,7 +159,11 @@ final class WindowRecoveryController {
     func restoreManagedWindows() async -> [RecoveryWindowIdentity] {
         await restoreCoordinator.run { [self] in
             guard !managedIdentities.isEmpty else { return [] }
-            return await performManagedRestore()
+            return await retryFailedRestoration {
+                await performManagedRestore()
+            } wait: {
+                try await Task.sleep(for: .milliseconds(250))
+            }
         }
     }
 
@@ -147,8 +202,16 @@ final class WindowRecoveryController {
                           CGRect(origin: $0.rect.topLeftCorner, size: $0.rect.size)
                       }),
                       let state = try await window.readNativeState(), !state.fullscreen, !state.minimized,
-                      MacWindow.allWindowsMap[window.windowId] === window,
-                      restoreTracker.frameIsUnchanged(baseline, window.nativeFrameForRecovery()) else {
+                      MacWindow.allWindowsMap[window.windowId] === window else {
+                    throw OriginalWindowRestoreError.unavailable
+                }
+                let current = window.nativeFrameForRecovery()
+                guard restoreTracker.frameIsUnchanged(baseline, current) else {
+                    if baseline != nil, current != nil {
+                        // The user now owns this placement. Do not retry it.
+                        restoreTracker.succeeded(identity)
+                        return
+                    }
                     throw OriginalWindowRestoreError.unavailable
                 }
                 try await window.setAxFrameBlocking(entry.originalFrame.origin, entry.originalFrame.size, positionFirst: true)
@@ -188,6 +251,7 @@ final class WindowRecoveryController {
                     failures.append("Window \(entry.identity.windowId): identity changed")
                     continue
                 }
+                let baselineFrame = window.nativeFrameForRecovery()
                 guard recoveryFrameIntersectsDisplay(entry.originalFrame, displays: sortedMonitors.map {
                     CGRect(x: $0.rect.minX, y: $0.rect.minY, width: $0.rect.width, height: $0.rect.height)
                 }) else {
@@ -203,6 +267,10 @@ final class WindowRecoveryController {
                     let minimized = try await window.isMacosMinimized
                     guard !fullscreen, !minimized else {
                         failures.append("Window \(window.windowId): native fullscreen or minimized")
+                        continue
+                    }
+                    guard restoreTracker.frameIsUnchanged(baselineFrame, window.nativeFrameForRecovery()) else {
+                        failures.append("Window \(window.windowId): moved during recovery checks; left untouched")
                         continue
                     }
                     try await window.setAxFrameBlocking(entry.originalFrame.origin, entry.originalFrame.size)

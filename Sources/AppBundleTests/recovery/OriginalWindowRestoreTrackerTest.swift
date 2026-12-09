@@ -25,7 +25,7 @@ final class OriginalWindowRestoreTrackerTest: XCTestCase {
         XCTAssertFalse(tracker.shouldRestore(identity, currentFrame: frame))
     }
 
-    func testUnknownGeometryNeverPassesTheBeforeWriteGuard() {
+    func testRecoveryInspectionRejectsMissingOrChangedNativeFrameBeforeWrite() {
         let tracker = OriginalWindowRestoreTracker()
         XCTAssertFalse(tracker.frameIsUnchanged(nil, frame))
         XCTAssertFalse(tracker.frameIsUnchanged(frame, nil))

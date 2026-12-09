@@ -102,7 +102,7 @@ struct WorkspaceCommand: Command {
 }
 
 @MainActor
-private func findDirectWorkspaceTarget(named workspaceName: String, from current: Workspace) -> Workspace? {
+func findDirectWorkspaceTarget(named workspaceName: String, from current: Workspace) -> Workspace? {
     if let targetIndex = parsePositiveWorkspaceDisplayIndex(workspaceName) {
         if let workspace = scopedAutomaticDisplayWorkspaces(current: current).first(where: { automaticWorkspaceDisplayIndex($0, focusedWorkspace: current) == targetIndex }) {
             return workspace
@@ -151,7 +151,7 @@ private func resolveRelativeWorkspaceCandidates(current: Workspace, stdin: Strin
             }
     }
 
-    return orderedUserFacingWorkspaces(in: current.projectId, focusedWorkspace: current)
+    return workspacesInShortcutOrder(orderedUserFacingWorkspaces(in: current.projectId, focusedWorkspace: current))
 }
 
 @MainActor

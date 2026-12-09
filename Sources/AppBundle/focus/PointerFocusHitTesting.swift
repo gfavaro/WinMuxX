@@ -20,12 +20,22 @@ func pointerFocusTarget(at point: CGPoint, frontmostWindowId: UInt32?) -> Window
     return window
 }
 
-/// Resolve native occlusion only after dwell, off MainActor. Pointer movement
-/// uses cached model geometry and never enumerates native windows per event.
+/// Resolve native occlusion only for settled focus or click classification, off
+/// MainActor. Pointer movement uses cached model geometry and never enumerates
+/// native windows per movement event.
 actor PointerFocusNativeHitTester {
     static let shared = PointerFocusNativeHitTester()
 
+    struct Hit: Sendable {
+        let id: UInt32
+        let frame: CGRect
+    }
+
     func windowId(at point: CGPoint) -> UInt32? {
+        window(at: point)?.id
+    }
+
+    func window(at point: CGPoint) -> Hit? {
         guard !Task.isCancelled,
               let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
                 as? [[String: Any]] else { return nil }
@@ -36,7 +46,8 @@ actor PointerFocusNativeHitTester {
             guard let bounds = info[kCGWindowBounds as String] as? NSDictionary,
                   let frame = CGRect(dictionaryRepresentation: bounds), frame.contains(point),
                   ((info[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 1) > 0 else { continue }
-            return (info[kCGWindowNumber as String] as? NSNumber)?.uint32Value
+            guard let id = (info[kCGWindowNumber as String] as? NSNumber)?.uint32Value else { return nil }
+            return Hit(id: id, frame: frame)
         }
         return nil
     }

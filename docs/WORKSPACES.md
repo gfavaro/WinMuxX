@@ -92,9 +92,8 @@ to move it; subsequent switches remember that display. New, unassigned workspace
 use the focused display or an explicit `--monitor` target.
 `workspace next` and `workspace prev` skip workspaces owned by other displays; numbering stays
 project-wide. `workspace-back-and-forth` and `--auto-back-and-forth` use each display's own history.
-Clicking a workspace assigned to another display in a sidebar offers Override / Cancel,
-whether the workspace is visible or hidden. Override brings it to that sidebar’s display;
-Cancel changes nothing.
+Clicking a workspace in the sidebar focuses it on its owning display, whether
+it was visible or hidden.
 For a workspace on another display, its sidebar context menu offers **Bring Here**:
 bring it to the display containing that sidebar. On a secondary display, the previous
 workspace returns to main, hidden and reachable by shortcuts or swipes. Main can own
@@ -121,13 +120,15 @@ but each must show a different workspace.
 
 ## Workspace swipes
 
-**Settings → Windows → Workspace swipes** enables three-finger
-workspace swipes. Workspaces stack like the sidebar: swiping up brings the workspace
-below into view and swiping down the one above, sliding vertically. It is off by default:
+**Settings → Workspaces → Workspace gesture** offers Off, Vertical, and Horizontal.
+Vertical switches in sidebar order with up/down. Horizontal switches in the same
+order with left/right, except in Scrolling where that gesture pans columns.
+Off leaves both gestures with macOS. Existing enabled configurations stay vertical:
 
 ```toml
 [workspace-swipe]
 enabled = false
+axis = "vertical"
 ```
 
 When **System Settings → Trackpad → More Gestures → Mission Control** uses three
@@ -154,3 +155,8 @@ A short quick flick or a longer drag followed by release switches to the adjacen
 workspace; pulling back before release cancels it. Nothing moves during the gesture:
 the switch happens on release. Window dragging/resizing blocks it. With Mission
 Control on four fingers or off, WinMuxX does not take the swipe.
+
+Settings → Workspaces → Workspace gesture reports which directions WinMuxX can
+currently read. Vertical switching uses the macOS Mission Control gesture.
+Horizontal panning in Scrolling uses the gesture for switching between
+full-screen applications. Each direction requires its own three-finger assignment.

@@ -6,7 +6,16 @@ func unbindAndGetBindingDataForNewWindow(_ windowId: UInt32, _ macApp: any Windo
                                           newlyOpened: Bool = false) async throws -> BindingData {
     let parent = window?.parent
     let windowLevel = getWindowLevel(for: windowId)
-    let type = try await macApp.getAxUiElementWindowType(windowId, windowLevel)
+    let type: AxUiElementWindowType
+    if runtime.events.isRecording, let app = macApp as? MacApp {
+        let (classified, fallback) = try await app.classificationWithFallback(windowId, windowLevel)
+        type = classified
+        let details = (try? await app.classificationDiagnostics(windowId)) ?? "unavailable"
+        runtime.events.record(.windowClassification, source: .model, generation: 0, windowID: windowId,
+                              workspaceID: workspace.id, reason: "\(type.rawValue):fallback=\(fallback),pid=\(macApp.pid),normalLevel=\(windowLevel == .normalWindow),\(details)")
+    } else {
+        type = try await macApp.getAxUiElementWindowType(windowId, windowLevel)
+    }
     try checkCancellation()
     if let window {
         guard window.parent === parent, Window.get(byId: windowId) === window else { throw CancellationError() }

@@ -45,6 +45,7 @@ func getOrCreateAdjacentBlankWorkspace(projectId: WorkspaceProjectId, monitor: M
 
 @MainActor
 func deleteWorkspace(_ workspace: Workspace) throws {
+    adoptPresentedWorkspaceOrder(workspace.projectId)
     let fallback = workspaceFallbackForDeletion(
         excluding: workspace,
         projectId: workspace.projectId,
@@ -144,22 +145,24 @@ func moveWorkspaceContents(from source: Workspace, to target: Workspace) {
 /// `forgetLabel` is for the user deleting the workspace; an automatic prune keeps a
 /// configured label for when the workspace comes back.
 func removeWorkspaceFromRegistry(_ workspace: Workspace, forgetLabel: Bool) {
+    if projectWorkspaces(projectId: workspace.projectId).contains(where: { $0.restoredDisplayIndex != nil }) {
+        adoptPresentedWorkspaceOrder(workspace.projectId)
+    }
     discardPendingRestartWindows(forWorkspace: workspace.name)
     if forgetLabel || isSidebarDraftWorkspaceName(workspace.name) { clearWorkspaceSidebarLabelIfNeeded(workspace.name) }
     _ = runtime.workspaces.removeWorkspace(workspace)
-    // Restored numbers preserve the session while its workspaces are rebuilt.
-    // Once a slot disappears, presentation must follow the live project order.
-    adoptPresentedWorkspaceOrder(workspace.projectId)
 }
 
 /// Makes the live project order match the order shown, then drops the restored numbers,
 /// so no workspace changes number.
 @MainActor
 func adoptPresentedWorkspaceOrder(_ projectId: WorkspaceProjectId) {
+    stabilizeWorkspaceNumbers(in: projectId)
+    guard projectWorkspaces(projectId: projectId).contains(where: { $0.restoredDisplayIndex != nil }) else { return }
     runtime.workspaces.reorderProjectWorkspaces(projectId,
         leading: orderedWorkspaces(in: projectId).map(\.id))
     for survivor in projectWorkspaces(projectId: projectId)
-    where survivor.usesAutomaticDisplayName && !survivor.isConfiguredPersistent {
+    where survivor.restoredDisplayIndex != nil {
         survivor.restoredDisplayIndex = nil
     }
 }
@@ -180,7 +183,10 @@ func moveWorkspaceInOrder(_ workspace: Workspace, before target: Workspace?) -> 
     // A move that changes nothing must not renumber anything.
     guard order != before else { return false }
     adoptPresentedWorkspaceOrder(projectId)
+    let numbered = automaticWorkspaceDisplayIndices(in: projectId, focusedWorkspace: focus.workspace)
     runtime.workspaces.reorderProjectWorkspaces(projectId, leading: order)
+    renumberReorderedWorkspaces(in: projectId, previouslyNumbered: numbered)
+    schedulePersistedFrozenWorldSave()
     return orderedWorkspaces(in: projectId).map(\.id) != before
 }
 
@@ -203,6 +209,14 @@ func pruneEmptyWorkspaces() {
     let workspacesToRemove = Workspace.all.filter {
         !workspaceShouldSurviveReconciliation($0, retainedEmptyWorkspaceIds: retainedEmptyWorkspaceIds)
     }
+    let collectedByProject = Dictionary(grouping: workspacesToRemove.filter(\.usesAutomaticDisplayName), by: \.projectId)
+    var numbersBeforeCollection: [WorkspaceProjectId: [WorkspaceId: Int]] = [:]
+    for (projectId, collected) in collectedByProject where !projectHasPersistentWorkspaces(projectId) {
+        let indices = automaticWorkspaceDisplayIndices(in: projectId, focusedWorkspace: focusedWorkspaceBeforePrune)
+        if collected.contains(where: { indices[$0.id] != nil }) {
+            numbersBeforeCollection[projectId] = indices
+        }
+    }
     var focusedReplacement: Workspace?
 
     for workspace in workspacesToRemove {
@@ -220,6 +234,10 @@ func pruneEmptyWorkspaces() {
             focusedReplacement = focusReplacementForPrunedWorkspace(workspace) ?? replacement
         }
         removeWorkspaceFromRegistry(workspace, forgetLabel: false)
+    }
+
+    for (projectId, priorIndices) in numbersBeforeCollection {
+        compactAutomaticWorkspaceNumbers(in: projectId, priorIndices: priorIndices)
     }
 
     if let focusedReplacement, focus.workspace != focusedReplacement {
@@ -244,6 +262,7 @@ func workspaceShouldSurviveReconciliation(
     guard !workspace.isArchived else { return false }
     return workspace.isVisible || workspaceHasLifecycleWindows(workspace) || workspace.isConfiguredPersistent ||
         workspaceIsAwaitingRestoredWindows(workspace.name) ||
+        macosMinimizedWindowsContainer.children.contains { ($0 as? Window)?.minimizedOriginWorkspace === workspace } ||
         projectWorkspaces(projectId: workspace.projectId).filter { !$0.isArchived }.count == 1 ||
         retainedEmptyWorkspaceIds[WorkspaceScope(projectId: workspace.projectId)] == workspace.id
 }

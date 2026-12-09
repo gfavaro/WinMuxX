@@ -117,6 +117,11 @@ final class MacWindow: Window {
                 window.restartIdentity = RestartWindowIdentity(bundleId: bundleId, pid: macApp.pid,
                     launchDate: macApp.launchDate, title: "")
             }
+            if isStartup, await WindowRecoveryController.shared.restoreParkedOrphanBeforeRestartMatching(window),
+               let restoredIdentity = try? await macApp.getRestartWindowIdentity(windowId) {
+                window.restartIdentity = restoredIdentity
+            }
+            try WindowDetectionOperations.current?.check()
             try await debugWindowsIfRecording(window)
             try WindowDetectionOperations.current?.check()
             let didRestorePersistedFrozenWorld = try await restorePersistedFrozenWorldIfNeeded(newlyDetectedWindow: window)
@@ -312,11 +317,13 @@ final class MacWindow: Window {
         let p = workspaceParkingPoint(corner: effectiveCorner,
             visibleRect: CGRect(origin: nodeMonitor.visibleRect.topLeftCorner, size: nodeMonitor.visibleRect.size),
             windowSize: windowSize, zeroOffset: macApp.appId == .zoom)
+        guard !WindowRecoveryController.shared.suppressAutomaticFrameWrites else { return }
+        // A queued animation must not write its visible destination after parking.
+        runtime.windowMotion.cancel(windowId)
         guard workspaceShouldRepark(parked: parkedFrame, requested: p,
             displays: monitors.map { CGRect(origin: $0.rect.topLeftCorner, size: $0.rect.size) }, budget: &reparkBudget) else { return }
         // Complete parking before another workspace is revealed. AX frame writes
         // are otherwise queued, allowing outgoing windows to overlap the destination.
-        guard !WindowRecoveryController.shared.suppressAutomaticFrameWrites else { return }
         workspaceReveal.park()
         WindowBorderController.shared.remove(windowId: windowId)
         let parkingGeneration = workspaceReveal.generation
@@ -376,6 +383,22 @@ final class MacWindow: Window {
             displays: monitors.map { CGRect(origin: $0.rect.topLeftCorner, size: $0.rect.size) })
     }
 
+    /// AX can accept a move before WindowServer publishes the new frame.
+    /// Only explicit operations wait here. Normal workspace refreshes never poll.
+    @MainActor
+    func waitForConfirmedNativeParking() async throws -> Bool {
+        guard hasCompletedNativeParking else { return false }
+        let generation = workspaceReveal.generation
+        for delay in [0, 16, 32, 64, 128] {
+            if delay > 0 { try await Task.sleep(for: .milliseconds(delay)) }
+            try checkCancellation()
+            guard workspaceReveal.generation == generation, hasCompletedNativeParking,
+                  MacWindow.allWindowsMap[windowId] === self else { return false }
+            if hasConfirmedNativeParkingPosition() { return true }
+        }
+        return false
+    }
+
     @MainActor
     func unhideFromCorner() async throws {
         guard let prevUnhiddenProportionalPositionInsideWorkspaceRect else { return }
@@ -409,8 +432,8 @@ final class MacWindow: Window {
 
     @MainActor
     @discardableResult
-    func restoreFromCorner(to target: CGRect, resize: Bool = true) async throws -> Bool {
-        guard isHiddenInCorner, let workspace = nodeWorkspace else { return false }
+    func restoreFromCorner(to target: CGRect, resize: Bool = true, fittingWithin bounds: CGRect? = nil) async throws -> Bool {
+        guard isHiddenInCorner, let workspace = WindowPresentation(self).workspace else { return false }
         let token = workspaceReveal.begin()
         WindowBorderController.shared.remove(windowId: windowId)
         // Once a reveal starts, the old parking coordinates no longer describe
@@ -431,8 +454,13 @@ final class MacWindow: Window {
             // A newer reveal or park owns the layout cache now. Even failure cleanup
             // from this response must not invalidate its completed placement.
             guard workspaceReveal.generation == token else { return false }
-            let matches = actual.map { abs($0.topLeftX - target.minX) <= 2 && abs($0.topLeftY - target.minY) <= 2 } ?? false
-            let current = nodeWorkspace === workspace && (workspace.isVisible || !TrayMenuModel.shared.isEnabled)
+            let matches = actual.map {
+                guard abs($0.topLeftX - target.minX) <= 2, abs($0.topLeftY - target.minY) <= 2 else { return false }
+                guard let bounds else { return true }
+                return bounds.contains(CGRect(origin: $0.topLeftCorner, size: $0.size))
+            } ?? false
+            let presentation = WindowPresentation(self)
+            let current = presentation.workspace === workspace && (!presentation.parksWithWorkspace || !TrayMenuModel.shared.isEnabled)
             guard workspaceReveal.finish(token, succeeded: matches && current) else {
                 lastAppliedLayoutPhysicalRect = nil
                 WorkspaceTransitionDiagnostics.record("restore-pending", window: self, generation: token, requested: target)

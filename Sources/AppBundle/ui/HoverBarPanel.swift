@@ -12,6 +12,7 @@ final class HoverBarPanel: NSPanelHud {
     private var run: (([String]) -> Void)?
     /// Choices of the buttons that open a menu, by button; a menu open keeps the bar on screen.
     private var choicesByButton: [ObjectIdentifier: [HoverBarChoice]] = [:]
+    var menuDidClose: (() -> Void)?
     private(set) var isMenuOpen = false
     static let cornerRadius: CGFloat = 12
 
@@ -75,6 +76,17 @@ final class HoverBarPanel: NSPanelHud {
             let symbol = NSImage(systemSymbolName: action.symbol, accessibilityDescription: nil)?
                 .withSymbolConfiguration(.init(pointSize: 12, weight: .medium))
             let button = HoverBarButton.make(title: action.title, image: symbol, command: action.command, target: self, action: #selector(pressed(_:)))
+            button.toolTip = switch action.title {
+                case "Main": "Make this the main tile"
+                case "Focus": "Expand this window to fill the workspace"
+                case "Unfocus": "Restore the split layout"
+                case "Float": "Take this window out of the tiled layout"
+                case "Tile", "Tile Here": "Place this window in the tiled layout"
+                case "Swap": "Swap this window with a neighboring tile"
+                case "Stash": "Hide this window in the scratchpad"
+                case "Send to": "Choose a workspace or display for this window"
+                default: action.title
+            }
             button.font = .systemFont(ofSize: 13, weight: .medium)
             if !action.choices.isEmpty { choicesByButton[ObjectIdentifier(button)] = action.choices }
             let column = NSStackView(views: [button])
@@ -146,7 +158,10 @@ final class HoverBarPanel: NSPanelHud {
             menu.addItem(item)
         }
         isMenuOpen = true
-        defer { isMenuOpen = false }
+        defer {
+            isMenuOpen = false
+            menuDidClose?()
+        }
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.height + 4), in: button)
     }
 

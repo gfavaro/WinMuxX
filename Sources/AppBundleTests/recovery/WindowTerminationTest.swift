@@ -32,6 +32,34 @@ final class WindowTerminationTest: XCTestCase {
         XCTAssertEqual(reported, [2])
     }
 
+    func testFailedRestoreRetriesOnceAndKeepsRemainingFailures() async {
+        var passes = 0
+        var waits = 0
+        let pending: [Int] = await retryFailedRestoration {
+            passes += 1
+            return passes == 1 ? [1, 2] : [2]
+        } wait: {
+            waits += 1
+        }
+        XCTAssertEqual(passes, 2)
+        XCTAssertEqual(waits, 1)
+        XCTAssertEqual(pending, [2])
+    }
+
+    func testSuccessfulRestoreDoesNotWaitOrRetry() async {
+        var passes = 0
+        var waits = 0
+        let pending: [Int] = await retryFailedRestoration {
+            passes += 1
+            return []
+        } wait: {
+            waits += 1
+        }
+        XCTAssertTrue(pending.isEmpty)
+        XCTAssertEqual(passes, 1)
+        XCTAssertEqual(waits, 0)
+    }
+
     func testConcurrentAndRepeatedTerminationSharesCleanup() async {
         let coordinator = WindowTerminationCoordinator()
         var count = 0

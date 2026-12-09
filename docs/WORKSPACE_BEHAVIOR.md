@@ -16,7 +16,7 @@ workspaces. Unless stated otherwise, no forced assignment applies.
 | B on M; an assignment of B to T is added (reload) | B moves to T and keeps focus; M gets a fallback | `testAnAssignedWorkspaceShowingElsewhereMovesToItsDisplay` |
 | B assigned to a display that is not connected | The assignment constrains nothing until it is | `testAnAssignmentToADisconnectedDisplayConstrainsNothing` |
 | C assigned to S in config; WinMuxX restores a saved arrangement with B on S | B stays on S and C stays hidden there, unless Start workspaces on main display is on | `testARestoredWorldKeepsItsDisplaysWhereAssignmentsAllow` |
-| Activate a sidebar row for a workspace on another display | The row may show bring-here confirmation; confirming or using its Bring Here context action explicitly relocates it | `WorkspaceSidebarWorkspaceSection.swift`; `WorkspaceSidebarOverrideTest` |
+| Activate a sidebar row for a workspace on another display | The row focuses the workspace on its owning display. Bring Here explicitly relocates it | `WorkspaceSidebarWorkspaceSection.swift`; `WorkspaceSidebarOverrideTest` |
 | Disconnect and reconnect a display | Reconcile valid active viewports and preserve surviving display history; do not promise physical restoration beyond tested behavior | `testDisconnectAndReconnectPreservesSurvivingDisplayHistory`; desktop checks still required |
 | B on S; S disconnects and reconnects, possibly elsewhere in the arrangement | S shows B again, matched by display UUID; if the user showed B elsewhere meanwhile, B stays there and S gets a fallback | `testReconnectedDisplayShowsItsWorkspaceAgainEvenWhenRearranged`, `testReconnectedDisplayLeavesItsWorkspaceWhereTheUserShowedItMeanwhile` |
 | A on M, B on S; M and S swap positions in the arrangement | Each display keeps its workspace | `testDisplaysThatSwapPositionsKeepTheirOwnWorkspaces` |
@@ -43,3 +43,24 @@ On the desktop, move a populated workspace between unequal displays and back.
 Inspect focus, tab interaction and floating windows. Exercise startup assignment
 and disconnect/reconnect when affected. Model tests do not establish native
 Accessibility behavior or physical display restoration.
+
+### Workspace numbers
+
+A numbered workspace receives its position among numbered workspaces when reordered;
+lettered workspaces keep their letter and do not consume a number. Configured fixed
+numbers stay reserved, and custom labels stay with their workspaces. A display move
+keeps the number. When WinMuxX collects an empty automatic workspace, it closes
+the number gap in projects without configured fixed workspaces. Projects with
+fixed workspaces keep their assigned slots. Explicit deletion frees a number. Numbers
+belong to a project and are saved across restarts. If an older sidebar label and
+a numeric shortcut disagreed, the existing shortcut destination determines the
+number after upgrade.
+
+Use **Change Number…** in the workspace context menu to change a number or swap
+with another workspace. A later reorder assigns numbers in sidebar order again.
+Configured numeric workspaces reserve their numbers.
+
+The sidebar follows the user-defined workspace order. Workspace pickers, swipes,
+and Next and Previous follow shortcut order. Numeric Go shortcuts come first in numeric order, followed by letter
+shortcuts alphabetically. Without a Go shortcut, the workspace's number or
+label supplies the order. A custom display label does not override its shortcut.

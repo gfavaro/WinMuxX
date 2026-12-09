@@ -96,6 +96,58 @@ final class WorkspaceRetentionTest: WorkspaceTestCase {
         XCTAssertFalse(workspaceHasPendingRestartWindows(stale.name))
     }
 
+    func testCollectingEmptyAutomaticWorkspaceClosesNumberGap() {
+        let occupied = focus.workspace
+        occupied.markAsAutomaticallyNamed()
+        occupied.stableWorkspaceNumber = 1
+        _ = TestWindow.new(id: 8104, parent: occupied.rootTilingContainer)
+        let empty = Workspace.get(byName: "empty")
+        empty.markAsAutomaticallyNamed()
+        empty.stableWorkspaceNumber = 2
+        let survivor = Workspace.get(byName: "survivor")
+        survivor.markAsAutomaticallyNamed()
+        survivor.stableWorkspaceNumber = 3
+        let window = TestWindow.new(id: 8105, parent: survivor.rootTilingContainer)
+
+        Workspace.reconcileWorkspaceState()
+
+        XCTAssertNil(Workspace.existing(byName: empty.name))
+        XCTAssertEqual(automaticWorkspaceDisplayIndex(survivor, focusedWorkspace: occupied), 2)
+        XCTAssertTrue(findDirectWorkspaceTarget(named: "2", from: occupied) === survivor)
+        XCTAssertTrue(window.nodeWorkspace === survivor)
+    }
+
+    func testCollectingUnnumberedAutomaticDraftDoesNotRenumberOccupiedWorkspace() {
+        let occupied = focus.workspace
+        occupied.markAsAutomaticallyNamed()
+        occupied.stableWorkspaceNumber = 7
+        _ = TestWindow.new(id: 8106, parent: occupied.rootTilingContainer)
+        let draft = Workspace.get(byName: "unused-draft")
+        draft.markAsAutomaticallyNamed()
+
+        Workspace.reconcileWorkspaceState()
+
+        XCTAssertNil(Workspace.existing(byName: draft.name))
+        XCTAssertEqual(automaticWorkspaceDisplayIndex(occupied, focusedWorkspace: occupied), 7)
+    }
+
+    func testCollectingNumberedSlotInFixedProjectDoesNotRenumberOccupiedWorkspace() {
+        let fixed = focus.workspace
+        config.persistentWorkspaces = [fixed.name]
+        let occupied = Workspace.get(byName: "numbered-survivor")
+        occupied.markAsAutomaticallyNamed()
+        occupied.stableWorkspaceNumber = 7
+        _ = TestWindow.new(id: 8107, parent: occupied.rootTilingContainer)
+        let empty = Workspace.get(byName: "numbered-empty")
+        empty.markAsAutomaticallyNamed()
+        empty.stableWorkspaceNumber = 2
+
+        Workspace.reconcileWorkspaceState()
+
+        XCTAssertNil(Workspace.existing(byName: empty.name))
+        XCTAssertEqual(automaticWorkspaceDisplayIndex(occupied, focusedWorkspace: fixed), 7)
+    }
+
     func testExtraEmptyWorkspaceIsCollectedAfterLeaving() {
         let occupied = focus.workspace
         _ = TestWindow.new(id: 8203, parent: occupied.rootTilingContainer)

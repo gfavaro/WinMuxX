@@ -22,6 +22,13 @@ for every other app, and the next one tries the skipped step again. A tile that
 was not written is not remembered as applied. A session that fails for another
 reason is recorded in the `session` log category.
 
+After an unexpected WinMuxX termination, startup restores an original frame
+automatically only for an exact recovery-journal match that is still at a known
+offscreen parking position. Visible or uncertain windows remain untouched for
+the explicit recovery action. Automatic and manual recovery both check native
+state and read the resulting frame back; native application behavior still
+limits what can be guaranteed.
+
 An unanswered read that fails window discovery or layout during startup is logged
 and startup still finishes. The refresh that follows discovers the windows again,
 and the saved placement of a window not seen yet stays pending.
@@ -107,3 +114,9 @@ window is recorded once per session. Cancelled captures remain retryable.
 Stale-element recovery considers only errors from the target window, not errors
 from nested buttons or the application element. The target identity is stored
 without retaining an AX object across threads.
+
+Settings → General → Activity exposes the same bounded capture as the
+`debug-windows` event controls. Start begins a fresh capture. Export writes a
+private JSON file and reveals it in Finder. Export before choosing Stop & Clear,
+which discards the capture. Settings refreshes the display once a second while
+the Activity section is open.

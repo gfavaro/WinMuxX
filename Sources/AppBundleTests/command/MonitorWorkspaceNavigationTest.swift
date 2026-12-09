@@ -454,12 +454,21 @@ final class MonitorWorkspaceNavigationTest: XCTestCase {
         XCTAssertEqual(focus.workspace.workspaceMonitor.rect.topLeftCorner, displays[0].rect.topLeftCorner)
     }
 
-    func testSidebarSwitchOfAnotherDisplayKeepsFocusOnTheDisplayInUse() {
+    func testSidebarSwitchOfAnotherDisplayFollowsWorkspaceFocus() {
         XCTAssertTrue(focusWorkspaceFromSidebar(spaces[3], targetMonitorScopeId: workspaceSidebarMonitorScopeId(for: displays[1])))
         XCTAssertEqual(displays[1].activeWorkspace, spaces[3])
         XCTAssertEqual(displays[0].activeWorkspace, spaces[0])
-        XCTAssertEqual(focus.workspace, spaces[0])
+        XCTAssertEqual(focus.workspace, spaces[3])
         checkWorkspaceHierarchyInvariants(requireActiveMonitorViewports: true)
+    }
+
+    func testSidebarSelectsHiddenOwnedWorkspaceOnItsDisplay() {
+        spaces[3].preferredMonitorPoint = displays[1].rect.topLeftCorner
+        XCTAssertFalse(spaces[3].isVisible)
+        XCTAssertTrue(focusWorkspaceFromSidebar(spaces[3], targetMonitorScopeId: workspaceSidebarMonitorScopeId(for: displays[0])))
+        XCTAssertEqual(displays[0].activeWorkspace, spaces[0])
+        XCTAssertEqual(displays[1].activeWorkspace, spaces[3])
+        XCTAssertEqual(focus.workspace, spaces[3])
     }
 
     func testSidebarSwitchOfTheFocusedDisplayFocusesTheWorkspace() {

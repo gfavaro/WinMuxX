@@ -215,6 +215,54 @@ final class DwindleParityTest: XCTestCase {
         XCTAssertEqual(geometry[ObjectIdentifier(last)], corner)
     }
 
+    func testDirectionalFocusReturnsToRecentlyFocusedNeighbor() async throws {
+        let root = root()
+        root.dwindleOrientation = .h
+        let left = TestWindow.new(id: 18901, parent: root)
+        let right = TilingContainer(parent: root, adaptiveWeight: 1, .v, .tiles, index: 1)
+        let top = TestWindow.new(id: 18902, parent: right)
+        let bottom = TestWindow.new(id: 18903, parent: right)
+        try await focus.workspace.layoutWorkspace()
+
+        _ = bottom.focusWindow()
+        let leftResult = try await parseCommand("focus left").cmdOrDie.run(.defaultEnv, .emptyStdin)
+        XCTAssertEqual(leftResult.exitCode, 0)
+        XCTAssertTrue(focus.windowOrNil === left)
+        let rightResult = try await parseCommand("focus right").cmdOrDie.run(.defaultEnv, .emptyStdin)
+        XCTAssertEqual(rightResult.exitCode, 0)
+        XCTAssertTrue(focus.windowOrNil === bottom)
+        XCTAssertTrue(dwindleDirectionalFocusTarget(from: left, direction: .right) === top)
+    }
+
+    func testMasterFocusReturnsToRecentStackWindow() async throws {
+        let workspace = focus.workspace
+        let root = root()
+        let master = TestWindow.new(id: 18911, parent: root)
+        _ = TestWindow.new(id: 18912, parent: root)
+        let bottom = TestWindow.new(id: 18913, parent: root)
+        workspace.transitionArrangement(to: .master)
+        try await workspace.layoutWorkspace()
+        _ = bottom.focusWindow()
+        let leftResult = try await parseCommand("focus left").cmdOrDie.run(.defaultEnv, .emptyStdin)
+        XCTAssertEqual(leftResult.exitCode, 0)
+        XCTAssertTrue(focus.windowOrNil === master)
+        let rightResult = try await parseCommand("focus right").cmdOrDie.run(.defaultEnv, .emptyStdin)
+        XCTAssertEqual(rightResult.exitCode, 0)
+        XCTAssertTrue(focus.windowOrNil === bottom)
+    }
+
+    func testNearerWindowWinsOverMoreRecentWindow() async throws {
+        let root = root()
+        root.dwindleOrientation = .h
+        let left = TestWindow.new(id: 18921, parent: root)
+        let near = TestWindow.new(id: 18922, parent: root)
+        let far = TestWindow.new(id: 18923, parent: root)
+        try await focus.workspace.layoutWorkspace()
+        _ = far.focusWindow()
+        _ = left.focusWindow()
+        XCTAssertTrue(dwindleDirectionalFocusTarget(from: left, direction: .right, ranking: .recentOnNearestEdge) === near)
+    }
+
     func testDirectionalFocusTreatsTabsAsOneSlotAndTabCommandsReachHiddenTabs() async throws {
         let root = root()
         let left = TestWindow.new(id: 18090, parent: root)

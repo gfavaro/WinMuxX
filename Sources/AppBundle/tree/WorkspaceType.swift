@@ -8,6 +8,7 @@ final class Workspace: TreeNode, NonLeafTreeNodeObject, Hashable, Comparable {
     private(set) var namingStyle: WorkspaceNamingStyle = .explicit
     var projectId: WorkspaceProjectId = workspaceProjectDefaultId
     var restoredDisplayIndex: Int?
+    var stableWorkspaceNumber: Int?
     var preferredMonitorPoint: CGPoint? {
         didSet { if oldValue != preferredMonitorPoint { scrollingState.sessionEpoch &+= 1 } }
     }
@@ -114,6 +115,9 @@ final class Workspace: TreeNode, NonLeafTreeNodeObject, Hashable, Comparable {
         pruneEmptyWorkspaces()
         clearOrphanedWorkspaceSidebarLabels()
         ensureVisibleActiveProjectWorkspaces()
+        for project in workspaceProjects() {
+            adoptPresentedWorkspaceOrder(project.id)
+        }
         checkWorkspaceHierarchyInvariants(requireActiveMonitorViewports: true)
     }
 
@@ -140,6 +144,7 @@ extension Workspace {
     func assignProject(_ projectId: WorkspaceProjectId) {
         guard self.projectId != projectId else { return }
         restoredDisplayIndex = nil
+        stableWorkspaceNumber = nil
         runtime.workspaces.assignWorkspace(self, to: projectId)
     }
 

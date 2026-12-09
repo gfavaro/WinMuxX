@@ -61,7 +61,7 @@ struct FocusCommand: Command {
                     }
                 }
                 if target.workspace.usesSpatialFocus, let window {
-                    if let neighbor = dwindleDirectionalFocusTarget(from: window, direction: direction) {
+                    if let neighbor = dwindleDirectionalFocusTarget(from: window, direction: direction, ranking: .recentOnNearestEdge) {
                         return neighbor.focusWindow()
                     }
                     return hitWorkspaceBoundaries(target, io, args, direction)

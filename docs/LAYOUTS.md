@@ -162,3 +162,7 @@ command lists:
 master promotes the targeted pane and keeps tab groups atomic; leaving it keeps
 existing containers. The query value `fixed` describes a tiles or tab-group root,
 not a reserved-cell fixed grid.
+
+In Dwindle and Master, directional focus prefers the most recently focused
+window when several eligible tiles are equally close on that side. A nearer
+tile takes precedence. Directional movement still uses geometric ordering.

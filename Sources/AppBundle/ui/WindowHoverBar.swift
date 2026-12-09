@@ -1,27 +1,53 @@
 import AppKit
 import Common
 
+enum WindowActionsHold: String, Sendable {
+    case off
+    case optionShift = "option-shift"
+    case controlShift = "control-shift"
+    case commandShift = "command-shift"
+
+    func matches(_ flags: NSEvent.ModifierFlags) -> Bool {
+        let modifiers = flags.intersection([.command, .option, .control, .shift, .function])
+        return switch self {
+            case .off: false
+            case .optionShift: modifiers == [.option, .shift]
+            case .controlShift: modifiers == [.control, .shift]
+            case .commandShift: modifiers == [.command, .shift]
+        }
+    }
+}
+
 /// Rest the pointer on a tiled window's top edge and a bar offers Main (in Master), Focus
-/// and Float for that window where the pointer is, so they need no shortcut. Pointer
-/// moves only compare cached layout frames; which window is really on top is checked
-/// once the pointer has rested. Each button runs the ordinary command for that window.
+/// and Float for that window where the pointer is, so they need no shortcut.
+/// After the pointer rests, one WindowServer snapshot identifies the front window
+/// and its actual frame. Each button runs the ordinary command for that window.
 @MainActor
 final class WindowHoverBar {
     static let shared = WindowHoverBar()
-    /// A thin band on the window's top edge: the whole title bar summoned the bar too readily.
-    static let zoneHeight: CGFloat = 8
-    /// How far the band reaches above the edge, so resting on the border itself counts.
-    static let zoneAboveEdge: CGFloat = 3
+    /// Keep the trigger to a few points along the top border, inside the window so native hit testing can confirm it.
+    static let zoneHeight: CGFloat = 4
     static let dwell: Duration = .milliseconds(350)
-    private var pending: (windowId: UInt32, task: Task<Void, Never>)?
+    private var pending: Task<Void, Never>?
+    private var holdStarted: ContinuousClock.Instant?
+    private var hideAfterMenu = false
+    private var chordWasDown = false
     private var shown: UInt32?
-    private lazy var panel = HoverBarPanel()
+    private lazy var panel: HoverBarPanel = {
+        let panel = HoverBarPanel()
+        panel.menuDidClose = { [weak self] in
+            guard let self, self.hideAfterMenu else { return }
+            self.hideAfterMenu = false
+            self.hide()
+        }
+        return panel
+    }()
 
-    /// The band along a window's top edge that summons the bar: all of it but the corners,
-    /// which hold the window buttons and resize handles (80 pt each, a quarter on narrow windows).
+    /// The narrow band along a window's top border that summons the bar, excluding the corners
+    /// that hold window buttons and resize handles (80 pt each, a quarter on narrow windows).
     static func triggerZone(for frame: Rect) -> Rect {
         let corner = min(80, frame.width / 4)
-        return Rect(topLeftX: frame.minX + corner, topLeftY: frame.minY - zoneAboveEdge, width: frame.width - 2 * corner, height: zoneHeight)
+        return Rect(topLeftX: frame.minX + corner, topLeftY: frame.minY, width: frame.width - 2 * corner, height: min(zoneHeight, frame.height))
     }
 
     /// The bar's place: centred on the pointer along the window's top edge, just inside the
@@ -33,15 +59,6 @@ final class WindowHoverBar {
         return Rect(topLeftX: x, topLeftY: frame.minY + inset, width: size.width, height: size.height)
     }
 
-    /// Where the window is: a focused (fullscreen) window has no tile, only the screen it
-    /// fills, and a floating one only where WindowServer has it (no cached frame follows it).
-    static func frame(of window: Window, liveFrame: (UInt32) -> CGRect? = windowServerFrame) -> Rect? {
-        if window.parent is Workspace {
-            return liveFrame(window.windowId).map { Rect(topLeftX: $0.minX, topLeftY: $0.minY, width: $0.width, height: $0.height) }
-        }
-        return window.isFullscreen ? window.lastAppliedLayoutVirtualRect : window.lastAppliedLayoutPhysicalRect
-    }
-
     /// The actions offered for a window. `shortcut` is the plain command a binding would run,
     /// so the bar can print its configured keys.
     static func actions(for window: Window) -> [HoverBarAction] {
@@ -49,9 +66,15 @@ final class WindowHoverBar {
         if window.isFullscreen {
             return [HoverBarAction(title: "Unfocus", symbol: "arrow.down.right.and.arrow.up.left", command: "fullscreen off --window-id \(id)", shortcut: "fullscreen")]
         }
+        if Scratchpad.shared.presentedWorkspace(for: window) != nil {
+            return [HoverBarAction(title: "Tile Here", symbol: "rectangle.split.2x1",
+                                   command: "scratchpad stash --window-id \(id)", shortcut: "scratchpad tile-here")]
+        }
         if window.parent is Workspace {
-            return [HoverBarAction(title: "Tile", symbol: "rectangle.split.2x1", command: "layout tiling --window-id \(id)", shortcut: "layout floating tiling"),
-                    sendToAction(for: window)]
+            var actions = [HoverBarAction(title: "Tile", symbol: "rectangle.split.2x1", command: "layout tiling --window-id \(id)", shortcut: "layout floating tiling")]
+            if let stash = stashAction(for: window) { actions.append(stash) }
+            actions.append(sendToAction(for: window))
+            return actions
         }
         var actions: [HoverBarAction] = []
         if window.nodeWorkspace?.arrangement == .master {
@@ -59,8 +82,25 @@ final class WindowHoverBar {
         }
         actions.append(HoverBarAction(title: "Focus", symbol: "arrow.up.left.and.arrow.down.right", command: "fullscreen --window-id \(id)", shortcut: "fullscreen"))
         actions.append(HoverBarAction(title: "Float", symbol: "macwindow.on.rectangle", command: "layout floating tiling --window-id \(id)", shortcut: "layout floating tiling"))
+        actions.append(swapAction(for: window))
+        if let stash = stashAction(for: window) { actions.append(stash) }
         actions.append(sendToAction(for: window))
         return actions
+    }
+
+    private static func swapAction(for window: Window) -> HoverBarAction {
+        let choices = ["left", "down", "up", "right"].map { direction in
+            HoverBarChoice(title: direction.capitalized,
+                           commands: ["swap --window-id \(window.windowId) \(direction)"])
+        }
+        return HoverBarAction(title: "Swap", symbol: "arrow.left.arrow.right", command: "",
+                              shortcut: "swap", choices: choices)
+    }
+
+    private static func stashAction(for window: Window) -> HoverBarAction? {
+        guard Scratchpad.shared.canStash(window) else { return nil }
+        return HoverBarAction(title: "Stash", symbol: "archivebox",
+                              command: "scratchpad stash --window-id \(window.windowId)", shortcut: "scratchpad stash")
     }
 
     /// A menu of the workspaces, and the other displays, to send the window to. A floating
@@ -91,44 +131,90 @@ final class WindowHoverBar {
         return bindings.bindings(for: command).first.map(shortcutHintText)
     }
 
-    /// The managed window whose top-edge zone holds the point, from cached frames.
-    /// Floating windows and a focused one cover the tiles beneath them, so they come first.
-    static func candidate(at point: CGPoint) -> Window? {
-        for workspace in Workspace.all where workspace.isVisible {
-            let windows = workspace.allLeafWindowsRecursive
-            let floating = workspace.floatingWindows.filter { $0.participatesInWorkspaceFocus && !$0.isHiddenInCorner }
-            for window in floating + windows.filter(\.isFullscreen) + windows.filter({ !$0.isFullscreen }) {
-                guard window.parent is TilingContainer || window.parent is Workspace,
-                      !window.isInactiveWindowTab, let frame = frame(of: window),
-                      triggerZone(for: frame).contains(point) else { continue }
-                return window
-            }
+    static func target(_ window: Window, at point: CGPoint, nativeFrame: CGRect) -> Rect? {
+        guard isEligible(window) else { return nil }
+        let frame = Rect(topLeftX: nativeFrame.minX, topLeftY: nativeFrame.minY,
+                         width: nativeFrame.width, height: nativeFrame.height)
+        return triggerZone(for: frame).contains(point) ? frame : nil
+    }
+
+    private static func isEligible(_ window: Window) -> Bool {
+        (window.parent is TilingContainer || window.parent is Workspace) &&
+            WindowPresentation(window).workspace?.isVisible == true &&
+            !window.isHiddenInCorner && !window.isInactiveWindowTab &&
+            !window.isConcealedByScrolling
+    }
+
+    func modifiersChanged(_ flags: NSEvent.ModifierFlags) {
+        let down = config.windowActionsHold.matches(flags)
+        defer { chordWasDown = down }
+        guard down else { endHold(); return }
+        guard !chordWasDown else { return }
+        holdStarted = .now
+        pointerMoved(normalizeAppKitScreenPoint(NSEvent.mouseLocation))
+    }
+
+    func endHold() {
+        guard holdStarted != nil else { return }
+        holdStarted = nil
+        if panel.isMenuOpen {
+            hideAfterMenu = true
+        } else { hide() }
+    }
+
+    private var canShow: Bool {
+        TrayMenuModel.shared.isEnabled && !isLeftMouseButtonDown && !isMouseManipulationActive &&
+            !WindowBorderController.shared.isMissionControlActive
+    }
+
+    private func updateHeldTarget(_ point: CGPoint, started: ContinuousClock.Instant) {
+        cancelPending()
+        pending = Task { @MainActor [weak self] in
+            try? await Task.sleep(until: started + .milliseconds(150), clock: .continuous)
+            guard let self, !Task.isCancelled, self.canShow, self.holdStarted == started else { return }
+            let hit = await PointerFocusNativeHitTester.shared.window(at: point)
+            guard !Task.isCancelled, self.canShow, self.holdStarted == started else { return }
+            self.pending = nil
+            let hovered = hit.flatMap { Window.get(byId: $0.id) }.flatMap { Self.isEligible($0) ? $0 : nil }
+            guard let window = hovered ?? focus.windowOrNil, Self.isEligible(window) else { self.hide(); return }
+            let frame: Rect
+            if hovered != nil, let native = hit?.frame {
+                frame = Rect(topLeftX: native.minX, topLeftY: native.minY, width: native.width, height: native.height)
+            } else if let actual = runtime.windowServer.frame(window.windowId) {
+                frame = Rect(topLeftX: actual.minX, topLeftY: actual.minY, width: actual.width, height: actual.height)
+            } else { self.hide(); return }
+            guard self.shown != window.windowId else { return }
+            self.show(for: window, frame: frame, pointerX: point.x)
         }
-        return nil
     }
 
     func pointerMoved(_ point: CGPoint) {
         // The pointer is on a menu this bar opened: leave the bar until the menu closes.
         if panel.isMenuOpen { return }
+        if let started = holdStarted {
+            guard canShow else { endHold(); return }
+            if shown != nil, panelRect.contains(point) { return }
+            updateHeldTarget(point, started: started)
+            return
+        }
         // Over the bar, a press is a click on it.
         if shown != nil, panelRect.insetBy(dx: -12, dy: -12).contains(point) { return }
         guard TrayMenuModel.shared.isEnabled, !isLeftMouseButtonDown, !isMouseManipulationActive else { return hide() }
         if shown != nil { hide() }
-        guard let window = Self.candidate(at: point) else { return cancelPending() }
-        if pending?.windowId == window.windowId { return }
         cancelPending()
-        let id = window.windowId
-        pending = (id, Task { @MainActor [weak self] in
+        pending = Task { @MainActor [weak self] in
             try? await Task.sleep(for: Self.dwell)
             guard let self, !Task.isCancelled else { return }
             let now = normalizeAppKitScreenPoint(NSEvent.mouseLocation)
-            let onTop = Self.candidate(at: now)?.windowId == id ? await PointerFocusNativeHitTester.shared.windowId(at: now) == id : false
+            let hit = await PointerFocusNativeHitTester.shared.window(at: now)
             guard !Task.isCancelled else { return }
-            // A failed check must not stay pending, or resting there again would never retry.
             self.pending = nil
-            guard onTop, let window = Window.get(byId: id) else { return }
-            self.show(for: window, pointerX: now.x)
-        })
+            guard TrayMenuModel.shared.isEnabled, !isLeftMouseButtonDown, !isMouseManipulationActive,
+                  normalizeAppKitScreenPoint(NSEvent.mouseLocation) == now,
+                  let hit, let window = Window.get(byId: hit.id),
+                  let frame = Self.target(window, at: now, nativeFrame: hit.frame) else { return }
+            self.show(for: window, frame: frame, pointerX: now.x)
+        }
     }
 
     private var panelRect: CGRect {
@@ -136,8 +222,7 @@ final class WindowHoverBar {
         return CGRect(x: frame.minX, y: mainMonitor.height - frame.maxY, width: frame.width, height: frame.height)
     }
 
-    private func show(for window: Window, pointerX: CGFloat) {
-        guard let frame = Self.frame(of: window) else { return }
+    private func show(for window: Window, frame: Rect, pointerX: CGFloat) {
         let id = window.windowId
         let actions = Self.actions(for: window)
         let size = panel.configure(actions, hints: actions.map(Self.shortcutHint)) { [weak self] commands in
@@ -150,14 +235,21 @@ final class WindowHoverBar {
                 if case .cmd(let parsed) = parseCommand(command) { parsed } else { nil }
             }
             guard parsed.count == commands.count else { return }
+            let actionSequence = parsed.first is ScratchpadCommand ? parsed : [raise] + parsed
             Task { @MainActor in
                 await runUnattendedLightSession(.menuBarButton, token, shouldSchedulePostRefresh: true) {
-                    let result = try await ([raise] + parsed).runCmdSeq(.defaultEnv, .emptyStdin)
+                    let result = try await actionSequence.runCmdSeq(.defaultEnv, .emptyStdin)
                     showShortcutFailure("Hover bar", result)
                 }
             }
         }
-        let bar = Self.barFrame(for: frame, size: size, pointerX: pointerX)
+        var bar = Self.barFrame(for: frame, size: size, pointerX: pointerX)
+        if holdStarted != nil {
+            let area = frame.center.monitorApproximation.visibleRect
+            bar = Rect(topLeftX: max(area.minX, min(bar.minX, area.maxX - size.width)),
+                       topLeftY: max(area.minY, min(bar.minY, area.maxY - size.height)),
+                       width: size.width, height: size.height)
+        }
         panel.setFrame(CGRect(x: bar.minX, y: mainMonitor.height - bar.maxY, width: bar.width, height: bar.height), display: true)
         if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             panel.alphaValue = 1
@@ -174,7 +266,7 @@ final class WindowHoverBar {
     }
 
     private func cancelPending() {
-        pending?.task.cancel()
+        pending?.cancel()
         pending = nil
     }
 

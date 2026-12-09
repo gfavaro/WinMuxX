@@ -161,7 +161,7 @@ and blurs everything but the focused window until you turn it off.
 
 ## Hover bar
 
-Rest the pointer on a tiled window's top edge, away from its corners, and a bar in your
+Rest the pointer within 4 points of a tiled window's top edge, away from its corners, and a bar in your
 accent color (`accent-color`, or blue with the Graphite accent) appears where the pointer is, offering
 **Main** (Master layout: swap it into the main pane), **Focus** (`fullscreen`) and
 **Float** (`layout floating tiling`) for that window, and **Send to**, a menu of the workspaces
@@ -224,3 +224,12 @@ layout = 'dwindle'
 
 A display override in a workspace section chooses another arrangement while the
 workspace is on that display.
+
+## Everyday settings
+
+General lets you pause or resume window management and open the configuration
+editor. Layout & Input offers a gap preview, shared gap presets, and common
+sizes for lone windows and fullscreen. Customize gaps edits each axis and edge.
+Shared gap presets preserve per-display overrides. In Automation → Rules, use
+Add Rule to start with app routing or floating, then review the draft before
+creating the rule.

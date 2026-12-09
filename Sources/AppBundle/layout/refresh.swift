@@ -61,6 +61,61 @@ private var pendingActivation: RefreshActivationContext? {
     set { runtime.refresh.pendingActivation = newValue }
 }
 
+private struct WorkspaceLayoutStateSnapshot: Equatable {
+    let workspaceTrees: [String]
+    let focusedWorkspace: String
+    let focusedWindowId: UInt32?
+    let selectionGeneration: UInt64
+
+    @MainActor
+    static func capture() -> Self {
+        func nodeSignature(_ node: TreeNode) -> String {
+            if let window = node as? Window {
+                return "w\(window.windowId):inactive-tab=\(window.isInactiveWindowTab):minimum=\(window.minimumLayoutSize)"
+            }
+            guard let container = node as? TilingContainer else {
+                return "n[\(node.children.map(nodeSignature).joined(separator: ","))]"
+            }
+            let children = container.children.map { child in
+                let weight = child.getWeight(container.orientation)
+                let scrollWidth = child.scrollingColumnWidth.map(String.init(describing:)) ?? "nil"
+                return "\(weight):scroll-width=\(scrollWidth):\(nodeSignature(child))"
+            }
+            let masterRatio = container.masterRatio.map(String.init(describing:)) ?? "nil"
+            let dwindleOrientation = container.dwindleOrientation.map(String.init(describing:)) ?? "nil"
+            let masterConfig = String(describing: container.appliedMasterConfig)
+            return "c:\(container.layout):\(container.orientation):master-stack=\(container.isMasterStack):master=\(masterRatio):master-config=\(masterConfig):dwindle=\(dwindleOrientation):\(container.dwindleChildRatios)[\(children.joined(separator: ","))]"
+        }
+
+        let trees = Workspace.all.map { workspace in
+            let floating = workspace.floatingWindows.map {
+                "\($0.windowId):\(String(describing: $0.lastKnownActualRect))"
+            }.joined(separator: ",")
+            let monitor = workspace.workspaceMonitor
+            let visible = monitor.visibleRect
+            return "\(ObjectIdentifier(workspace)):\(workspace.arrangement):\(monitor.displayUUID ?? monitor.name):\(visible):\(nodeSignature(workspace.rootTilingContainer)):f[\(floating)]"
+        }
+        return Self(workspaceTrees: trees,
+                    focusedWorkspace: String(describing: ObjectIdentifier(focus.workspace)),
+                    focusedWindowId: focus.windowOrNil?.windowId,
+                    selectionGeneration: runtime.refresh.workspaceSelectionGeneration)
+    }
+}
+
+func shouldRunWorkspaceLayoutAfterRefresh(event: RefreshSessionEvent, layoutStateChanged: Bool) -> Bool {
+    switch event {
+    case .ax(let notification)
+        where notification == kAXMovedNotification as String || notification == kAXResizedNotification as String
+            || notification == kAXUIElementDestroyedNotification as String:
+        // Native frames can drift, and destruction can remove a tile before the snapshot.
+        return true
+    case .ax:
+        return layoutStateChanged
+    default:
+        return true
+    }
+}
+
 @MainActor
 func recordRefreshActivation(workspaceName: String, pid: Int32) {
     activationGeneration += 1
@@ -183,13 +238,13 @@ func runRefreshSessionBlocking(_ event: RefreshSessionEvent, layoutWorkspaces: B
     if stateStore.transactionDepth == 0, hasPublicStateSubscribers { _ = publicStateSnapshot() }
     stateStore.transactionDepth += 1
     defer { stateStore.transactionDepth -= 1; requestPublicStateUpdate(structural: true) }
-    try await AXReadBudget.$current.withValue(AXReadBudget()) {
+    let didLayoutWorkspaces = try await AXReadBudget.$current.withValue(AXReadBudget()) {
         try await performRefreshSession(event, layoutWorkspaces: layoutWorkspaces,
                                         optimisticallyPreLayoutWorkspaces: optimisticallyPreLayoutWorkspaces)
     }
     // Settled topology work can coalesce with another native event. Its pending
     // state belongs to the display owner, rather than the winning event's name.
-    if layoutWorkspaces, event.requiresWindowRefreshBarrier { runSettledDisplayChangeHook() }
+    if didLayoutWorkspaces, event.requiresWindowRefreshBarrier { runSettledDisplayChangeHook() }
 }
 
 @MainActor
@@ -254,23 +309,28 @@ private func performRefreshSession(
     _ event: RefreshSessionEvent,
     layoutWorkspaces shouldLayoutWorkspaces: Bool = true,
     optimisticallyPreLayoutWorkspaces: Bool = false,
-) async throws {
+) async throws -> Bool {
     let state = signposter.beginInterval(#function, "event: \(event) axTaskLocalAppThreadToken: \(axTaskLocalAppThreadToken?.idForDebug)")
     defer { signposter.endInterval(#function, state) }
-    if !TrayMenuModel.shared.isEnabled { return }
+    if !TrayMenuModel.shared.isEnabled { return false }
     if case .onWindowParkingDrift = event {
-        guard !WindowBorderController.shared.isMissionControlActive else { return }
+        guard !WindowBorderController.shared.isMissionControlActive else { return false }
         // A native window can move without an AX event. Repair placement promptly
         // while preserving logical focus and avoiding unrelated AX enumeration.
         try await $refreshSessionEvent.withValue(event) { try await layoutWorkspaces() }
-        return
+        return true
     }
+    let layoutStateBeforeAXRefresh: WorkspaceLayoutStateSnapshot? = {
+        if case .ax = event { return WorkspaceLayoutStateSnapshot.capture() }
+        return nil
+    }()
     let focusSnapshot = captureRefreshSessionFocusSnapshot()
     let activation = pendingActivation
     debugLog(.focus, "runRefreshSessionBlocking begin event=\(event) snapshot=\(debugDescribe(focusSnapshot))")
-    try await $refreshSessionEvent.withValue(event) {
+    return try await $refreshSessionEvent.withValue(event) {
         try await $_isStartup.withValue(event.isStartup) {
             try await $_refreshSessionFocusSnapshot.withValue(focusSnapshot) {
+                var didLayoutWorkspaces = false
                 let frontmostApplication = NSWorkspace.shared.frontmostApplication
                 let frontmostActivationPolicy = frontmostApplication?.activationPolicy
                 // Decided before this session registers new windows: a launching app has none yet.
@@ -281,7 +341,10 @@ private func performRefreshSession(
                 let observation = try await observeAndRecordNativeFocusForSession()
                 let nativeFocused = observation.window
 
-                if shouldLayoutWorkspaces && optimisticallyPreLayoutWorkspaces { try await layoutWorkspaces() }
+                if shouldLayoutWorkspaces && optimisticallyPreLayoutWorkspaces {
+                    try await layoutWorkspaces()
+                    didLayoutWorkspaces = true
+                }
                 try checkCancellation()
 
                 refreshModel()
@@ -304,10 +367,14 @@ private func performRefreshSession(
                     try checkCancellation()
                     refreshModel()
                 }
+                let layoutStateChanged = layoutStateBeforeAXRefresh.map { $0 != WorkspaceLayoutStateSnapshot.capture() } ?? true
+                let shouldLayoutAfterAXRefresh = shouldRunWorkspaceLayoutAfterRefresh(
+					event: event, layoutStateChanged: layoutStateChanged)
                 updateTrayText()
                 SecureInputPanel.shared.refresh()
-                if shouldLayoutWorkspaces {
+                if shouldLayoutWorkspaces && shouldLayoutAfterAXRefresh {
                     try await layoutWorkspaces()
+                    didLayoutWorkspaces = true
                     try checkCancellation()
                     if observation.known && shouldSyncFocusBackToMacOs(
                         nativeFocused: nativeFocused,
@@ -345,6 +412,7 @@ private func performRefreshSession(
                 await updateWindowTabModel()
                 schedulePersistedFrozenWorldSave()
                 debugLog(.focus, "runRefreshSessionBlocking end event=\(event) nativeFocused=\(nativeFocused?.windowId.description ?? "nil") focus=\(debugDescribe(focus))")
+                return didLayoutWorkspaces
             }
         }
     }
@@ -602,6 +670,7 @@ func refreshObs(_: AXObserver, _ ax: AXUIElement, notif: CFString, _ context: Un
 @MainActor
 private func layoutWorkspaces() async throws {
     if WindowRecoveryController.shared.suppressAutomaticFrameWrites { return }
+    try await skippingUnansweredApp { try await Scratchpad.shared.reconcile() }
     let monitors = monitors
     var monitorToOptimalHideCorner: [CGPoint: OptimalHideCorner] = [:]
     for monitor in monitors {
@@ -617,7 +686,7 @@ private func layoutWorkspaces() async throws {
         let shouldReassertHiddenWindows = refreshSessionEvent?.requiresHiddenWindowsReassertion == true
         for window in workspace.allLeafWindowsRecursive {
             try checkCancellation()
-            guard let macWindow = window as? MacWindow else { continue }
+            guard let macWindow = window as? MacWindow, WindowPresentation(window).parksWithWorkspace else { continue }
             macWindow.lastAppliedLayoutPhysicalRect = nil
             macWindow.lastAppliedLayoutVirtualRect = nil
             // A nil cached rect means a geometry event arrived since the window was last
@@ -646,12 +715,11 @@ private func layoutWorkspaces() async throws {
     }
     for monitor in monitors {
         let workspace = monitor.activeWorkspace
+        let fullscreenTarget = workspace.fullscreenLayoutTarget
         for window in workspace.allLeafWindowsRecursive {
             try checkCancellation()
             guard let macWindow = window as? MacWindow else { continue }
-            if shouldKeepWindowHiddenForVisibleWorkspaceLayout(window) {
-                continue
-            }
+            guard WindowPresentation(window).revealsWithWorkspace(fullscreenTarget: fullscreenTarget) else { continue }
             if macWindow.isHiddenInCorner { revealed += 1 }
             try await skippingUnansweredApp { try await macWindow.unhideFromCorner() }
         }
@@ -659,12 +727,6 @@ private func layoutWorkspaces() async throws {
         try checkCancellation()
         if monitor.activeWorkspace === workspace { WorkspaceMotionDiagnostics.layoutReady(workspace) }
     }
-}
-
-@MainActor
-private func shouldKeepWindowHiddenForVisibleWorkspaceLayout(_ window: Window) -> Bool {
-    guard let tabGroup = window.nearestWindowTabGroup, tabGroup.usesWindowTabBehavior else { return false }
-    return tabGroup.tabActiveWindow != window
 }
 
 @MainActor

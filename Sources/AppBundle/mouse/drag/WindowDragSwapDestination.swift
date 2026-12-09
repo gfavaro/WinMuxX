@@ -34,7 +34,7 @@ func swapDestination(
         kind: .swap(targetWindowId: targetWindow.windowId),
         previewRect: previewRect,
         interactionRect: interactionRect,
-        title: isTabGroup ? "Swap With Tab Group" : "Swap Positions",
+        title: isTabGroup ? "Swap With Tab Group" : "Swap Windows",
         subtitle: isTabGroup ? "Drop in the body to move around the whole group" : "Drop in the body to swap these windows",
         previewStyle: .swap,
         previewGeometry: .rounded,

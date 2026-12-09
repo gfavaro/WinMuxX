@@ -29,8 +29,8 @@ struct DebugWindowsCommand: Command {
         if eventFlags > 1 || (eventFlags > 0 && args.windowId != nil) {
             return io.err("Use only one event/model diagnostic flag, without --window-id")
         }
-        if args.eventsStart { runtime.events.start(); runtime.workMetrics.start(); io.out("Event history started"); return true }
-        if args.eventsStop { runtime.events.stop(); runtime.workMetrics.stop(); io.out("Event history stopped and cleared"); return true }
+        if args.eventsStart { ActivityCapture.start(); io.out("Event history started"); return true }
+        if args.eventsStop { ActivityCapture.stop(); io.out("Event history stopped and cleared"); return true }
         if args.checkModel {
             guard runtime.refresh.activeRefreshTask == nil else {
                 return io.err("A model refresh is in progress; retry after it settles")
@@ -40,11 +40,8 @@ struct DebugWindowsCommand: Command {
             return violations.isEmpty
         }
         if args.eventsExport {
-            let url = FileManager.default.temporaryDirectory.appendingPathComponent("winmuxx-events-\(UUID().uuidString).json")
             do {
-                try runtime.events.export(to: url, configURL: configUrl,
-                    topology: monitors.map { String(describing: $0.rect) })
-                io.out(url.path)
+                io.out(try ActivityCapture.export().path)
                 return true
             } catch { return io.err("Event export failed: \(error.localizedDescription)") }
         }

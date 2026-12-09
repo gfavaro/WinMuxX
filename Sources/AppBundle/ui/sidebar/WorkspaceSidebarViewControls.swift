@@ -94,6 +94,7 @@ extension WorkspaceSidebarView {
         .frame(width: workspaceSidebarSectionWidth(expansionProgress, layout: snapshot.configuration), height: workspaceSidebarSearchHeight)
         .padding(.leading, leadingInset)
         .padding(.trailing, trailingInset)
+        .padding(.top, workspaceSidebarSearchTopPadding)
         .padding(.bottom, workspaceSidebarSectionGap)
         .transition(.opacity.combined(with: .move(edge: .top)))
     }

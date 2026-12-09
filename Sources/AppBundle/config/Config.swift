@@ -66,6 +66,8 @@ struct Config: ConvenienceCopyable {
     var automaticallyUnhideMacosHiddenApps: Bool = false
     var automaticallyTileNewWindows: Bool = true
     var enableShakeToToggleTiling: Bool = true
+    var windowActionsHold: WindowActionsHold = .off
+    var scratchpadEnabled = false
     var focusFollowsMouse: Bool = false
     var master = MasterConfig()
     var followAppActivation = FollowAppActivationConfig()
@@ -84,6 +86,7 @@ struct Config: ConvenienceCopyable {
     var onDisplayChanged: [any Command] = []
 
     var autoAddNewWindowsToTabGroup: Bool = false
+    var fullscreenHeight: Double?
     var fullscreenWidth: Double?
     var displayWindowSettings: [WorkspaceDisplayLayout] = []
     var singleWindowAspectRatio: DynamicConfigValue<Double> = .constant(1.5)

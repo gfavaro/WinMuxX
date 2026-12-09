@@ -31,6 +31,19 @@ display; use **display** in explanatory text.
 
 Existing project rule: ordinary selection MUST NOT silently relocate a workspace; an explicit move MUST carry organization and identity. Proposed: a managed window SHOULD have an explainable context including minimized/popup exceptions. Workspace owns window organization / layout owns presentation is **partially descriptive, not an established clean boundary**: layout transitions and arrangement-specific commands also reshape or synchronize organization. A migration would need to preserve nested groups, focus, geometry and saved snapshots. No migration is approved here.
 
+The reveal pass and fullscreen layout use the same target subtree. This keeps
+background windows parked across refreshes while a window or tab group is
+fullscreen. They become eligible for reveal when fullscreen ends. Parking
+cancels pending layout motion, and in-layout hiding uses the same display-aware
+corner choice as workspace switches.
+
+A minimized window stays in the native minimized container. WinMuxX remembers
+its live source workspace for palette restoration and keeps that workspace
+available while the window is minimized. The palette restores the existing
+floating or tiled placement and suppresses app-activation relocation during
+the restore. Dock restoration uses the current workspace as before.
+
+
 ## Technical reference
 
 | Entity | Observed ownership / identity | Evidence |
@@ -50,3 +63,13 @@ Reused IDs, missing AX metadata, ambiguous UUIDs, unavailable displays, or a win
 ## Open questions
 
 Unknown: whether all workspace rename/restart paths preserve the same user-facing identity in every case; trace the specific path before relying on runtime IDs. Verify behaviors for app-specific transient and hidden windows on a real desktop.
+
+[WindowPresentation](../../Sources/AppBundle/tree/WindowPresentation.swift)
+resolves workspace parking, reveal and focus context from the live window.
+Window membership still comes from the tree. The resolver currently follows
+workspace visibility and preserves the existing active-tab rule during reveal.
+
+When enabled, [Scratchpad](../../Sources/AppBundle/tree/Scratchpad.swift) supplies
+an alternate presentation workspace to the resolver for one floating window.
+Its tree membership remains at home. A stashed window is excluded from ordinary
+reveal and workspace focus fallback. The scratchpad has no saved membership.

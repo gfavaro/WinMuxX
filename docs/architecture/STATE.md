@@ -10,6 +10,10 @@ Existing: preferences belong to TOML; state snapshots and recovery data are sepa
 
 ## Technical reference
 
+The restart snapshot stores each stable workspace number alongside the workspace
+record. Snapshot array order restores sidebar order independently. Older snapshots
+use their legacy display indices during migration. [ADR-014](DECISIONS/014-stable-numbered-workspaces.md)
+
 | State | Observed owner and lifetime | Limits |
 | --- | --- | --- |
 | Workspace/project registry, active viewport | `WinMuxRuntime.workspaces`; `Workspace` tree and arrangement; display viewport keyed by coordinate with UUID recorded for connected/disconnected matching. | Native desktop can diverge; coordinates change on topology changes. |
@@ -29,7 +33,7 @@ At startup, automatic tiling enables snapshot loading. Discovered windows are ma
 
 Normal shutdown saves the workspace snapshot and attempts to restore each managed window’s recorded original position and size. If a parked window has no recorded original frame, the controller uses its fallback recovery frame when available. It skips fullscreen and minimized windows. It also refuses a restore if the native frame changes during its check, the display is unavailable, or the application cannot accept the frame. Failed restorations can remain pending. See [termination](../../Sources/AppBundle/util/appBundleUtil.swift) and [controller](../../Sources/AppBundle/recovery/WindowRecoveryController.swift).
 
-After an unexpected termination, original-frame recovery is an explicit menu action. It pauses tiling before attempting matched original positions and sizes. It checks identity, display intersection, Accessibility reachability, fullscreen and minimized state, then reads the result back. An unavailable display, unresponsive application, rejected frame, or changed identity can prevent restoration. The action reports failures. See [menu](../../Sources/AppBundle/ui/menubar/NativeActionMenu.swift) and [crash recovery](../../Sources/AppBundle/recovery/WindowRecoveryController.swift).
+After an unexpected termination, startup automatically restores only exact journal matches whose live native frames are confirmed at a known WinMuxX parking position on a connected display. It checks that the original frame remains reachable, the window is accessible and neither fullscreen nor minimized, then rechecks identity, geometry and display before writing. The restored frame must read back successfully before the journal entry is removed. Visible, moved, disconnected, uncertain or failed windows stay available to the explicit menu recovery action. That manual action pauses tiling and applies the same identity, reachability, native-state, frame-stability and readback safeguards. See [menu](../../Sources/AppBundle/ui/menubar/NativeActionMenu.swift), [crash recovery](../../Sources/AppBundle/recovery/WindowRecoveryController.swift), [parking predicate](../../Sources/AppBundle/layout/WorkspaceWindowReveal.swift), [parking tests](../../Sources/AppBundleTests/ui/WorkspaceWindowRevealTest.swift), and [restore guard tests](../../Sources/AppBundleTests/recovery/OriginalWindowRestoreTrackerTest.swift).
 
 ### Scenarios
 
@@ -37,7 +41,7 @@ After an unexpected termination, original-frame recovery is an explicit menu act
 | --- | --- |
 | Startup | Snapshot load is gated by automatic tiling; startup prepares pending restoration and discovered windows match incrementally. Missing windows can remain pending; startup need not block forever. |
 | Normal shutdown | Termination path saves workspace state and invokes window recovery; successful restoration depends on native operations. Do not assume the two stores commit atomically. |
-| Unexpected termination | Journal and last completed snapshot provide recovery inputs; a crash between mutations/writes may lose the latest state. Exact guarantees depend on termination mode. |
+| Unexpected termination | Journal and last completed snapshot provide recovery inputs. Startup restores only verified parked orphans; visible or uncertain entries remain for manual recovery. A crash between mutations/writes may lose the latest state. |
 | App terminates while WinMuxX inactive | No live termination observation while the process is down. On restart only available snapshots and currently discovered windows can be matched; no guarantee of exact placement. |
 | Display disconnect | Display viewport reconciliation retains disconnected viewport metadata by UUID and chooses available ownership/fallback; unresolved or duplicate identity can prevent exact recovery. |
 | Display reconnect | UUID-based reconciliation can recover an earlier display viewport where identity matches; topology and intervening choices matter. Do not promise all physical sequences without testing. |

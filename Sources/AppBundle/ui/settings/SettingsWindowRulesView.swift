@@ -186,7 +186,7 @@ final class SettingsWindowRulesModel {
             self?.isSaving = false
             self?.error = error.localizedDescription
         }) { current in
-            let block = creating ? "[[on-window-detected]]\nrun = 'layout tiling'\n" : baseline.entries[selection].text
+            let block = creating ? Self.newRuleBlock : baseline.entries[selection].text
             let replacement = try SettingsRuleDocument.editing(block, edits: draft.edits(from: original))
             if creating {
                 return try baseline.adding(replacement, in: current)
@@ -202,15 +202,19 @@ final class SettingsWindowRulesModel {
         save(using: model)
     }
 
-    func add() {
+    private static let newRuleBlock = "[[on-window-detected]]\nrun = 'layout tiling'\n"
+
+    func add(command: String = "layout tiling", appID: String? = nil) {
         attemptedDraft = nil
         guard !isDirty else { error = "Finish or discard the current rule first."; return }
         load()
         guard error == nil else { return }
         do {
-            let value = try SettingsRuleDraft(block: "[[on-window-detected]]\nrun = 'layout tiling'\n")
+            let baseline = try SettingsRuleDraft(block: Self.newRuleBlock)
+            var value = try SettingsRuleDraft(block: "[[on-window-detected]]\nrun = \(settingsQuotedString(command))\n")
+            if let appID { value.appId = appID }
             selection = document.entries.count
-            draft = value; original = value; isNewRule = true
+            draft = value; original = baseline; isNewRule = true
         } catch { self.error = error.localizedDescription }
     }
 
@@ -231,14 +235,41 @@ struct SettingsWindowRulesView: View {
     var rules: SettingsWindowRulesModel
     var onRawEditor: () -> Void
     @State private var confirmsDelete = false
+    @State private var previewWindow: UInt32?
+    @State private var previewResult: String?
+    @State private var previewGeneration = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("Window rules").font(.headline)
                 Spacer()
-                Button("Add rule") { rules.add() }
+                Menu("Add Rule") {
+                    Button("Open App on Workspace…") {
+                        chooseApp(for: "move-node-to-workspace " + settingsQuotedString(focus.workspace.name))
+                    }
+                    Button("Always Float App…") { chooseApp(for: "layout floating") }
+                    Button("Custom Rule…") { rules.add() }
+                }
+                .accessibilityIdentifier("settings.rules.add")
+            }.padding(.horizontal, 20)
+            DisclosureGroup("Advanced tools") {
                 Button("Configuration editor…", action: onRawEditor)
+                HStack {
+                    Picker("Preview window", selection: $previewWindow) {
+                        Text("Choose a window").tag(UInt32?.none)
+                        ForEach(previewWindows, id: \.windowId) { window in
+                            Text("\(window.app.name ?? "Unknown") · \(window.windowId)")
+                                .tag(Optional(window.windowId))
+                        }
+                    }
+                    Button("Preview loaded rules") { previewRules() }
+                        .help("Uses current window state and loaded rules. Startup-only conditions are evaluated as runtime.")
+                        .disabled(previewWindow == nil)
+                }
+                if let previewResult {
+                    Text(previewResult).font(.callout).textSelection(.enabled)
+                }
             }.padding(.horizontal, 20)
             GeometryReader { geometry in
                 if SettingsRulesLayout.usesSplit(width: geometry.size.width) {
@@ -260,11 +291,44 @@ struct SettingsWindowRulesView: View {
             if rules.draft != nil { actionBar }
         }
         .disabled(model.savingSettingIDs.contains("on-window-detected"))
+        .onChange(of: previewWindow) { previewGeneration += 1; previewResult = nil }
         .onAppear { rules.load() }
         .onChange(of: model.settingsRevision) { rules.load() }
         .alert("Delete this rule?", isPresented: $confirmsDelete) {
             Button("Cancel", role: .cancel) {}
             Button("Delete", role: .destructive) { rules.change(using: model, delete: true) }
+        }
+    }
+
+    private var previewWindows: [Window] {
+        Workspace.all.flatMap { $0.allLeafWindowsRecursive }.filter(\.isBound)
+    }
+
+    private func previewRules() {
+        guard let id = previewWindow, let window = Window.get(byId: id) else {
+            previewResult = "The selected window is no longer available."
+            return
+        }
+        previewGeneration += 1
+        let generation = previewGeneration
+        previewResult = "Checking loaded rules…"
+        Task { @MainActor in
+            do {
+                var lines: [String] = []
+                for (index, rule) in config.onWindowDetected.enumerated() {
+                    guard try await rule.matches(window) else { continue }
+                    guard Window.get(byId: id) === window else { throw SettingsDisplayError("The window closed during preview.") }
+                    let isDialog = (try? await (window as? MacWindow)?.isDialogHeuristic(getWindowLevel(for: id))) ?? false
+                    let actions = windowRuleCommands(rule.run, isDialog: isDialog)
+                    lines.append("Rule \(index + 1): " + (actions.isEmpty ? "No actions" : actions.prettyDescription))
+                    if !rule.checkFurtherCallbacks { break }
+                }
+                guard generation == previewGeneration else { return }
+                previewResult = lines.isEmpty ? "No loaded rules match this window." : lines.joined(separator: "\n")
+            } catch {
+                guard generation == previewGeneration else { return }
+                previewResult = "Preview failed: \(error.localizedDescription)"
+            }
         }
     }
 
@@ -288,11 +352,11 @@ struct SettingsWindowRulesView: View {
             Form {
                 Section("Match windows") {
                     SettingsEditorField("App ID", prompt: "Any app", text: field(\.appId))
-                    SettingsEditorField("App ID regex", prompt: "Any bundle ID", text: field(\.appIdRegex))
                     Button("Choose app…") { chooseApp() }
-                    SettingsEditorField("App name regex", prompt: "Any app name", text: field(\.appRegex))
-                    SettingsEditorField("Window title regex", prompt: "Any window title", text: field(\.titleRegex))
-                    DisclosureGroup("Additional matching options") {
+                    DisclosureGroup("Advanced matching") {
+                        SettingsEditorField("App ID regex", prompt: "Any bundle ID", text: field(\.appIdRegex))
+                        SettingsEditorField("App name regex", prompt: "Any app name", text: field(\.appRegex))
+                        SettingsEditorField("Window title regex", prompt: "Any window title", text: field(\.titleRegex))
                         SettingsEditorField("Workspace", prompt: "Any workspace", text: field(\.workspace))
                         Picker("Timing", selection: field(\.timing)) {
                             Text("Any").tag("any"); Text("Startup").tag("startup"); Text("Runtime").tag("runtime")
@@ -353,14 +417,15 @@ struct SettingsWindowRulesView: View {
         Binding(get: { rules.draft?.guided?[keyPath: path] ?? "" }, set: { rules.draft?.guided?[keyPath: path] = $0 })
     }
 
-    private func chooseApp() {
+    private func chooseApp(for command: String? = nil) {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.application]
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
         panel.begin { response in
             guard response == .OK, let url = panel.url, let id = Bundle(url: url)?.bundleIdentifier else { return }
-            rules.draft?.appId = id
+            if let command { rules.add(command: command, appID: id) }
+            else { rules.draft?.appId = id }
         }
     }
 }

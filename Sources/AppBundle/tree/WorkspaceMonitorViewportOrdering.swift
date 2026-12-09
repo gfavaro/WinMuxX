@@ -112,8 +112,7 @@ func orderedWorkspacesForPresentation() -> [Workspace] {
 @MainActor
 func workspacesInRestorationOrder(in scope: WorkspaceScope) -> [Workspace] {
     orderWorkspacesByDisplayIndex(
-        projectWorkspaces(projectId: scope.projectId).filter { !$0.isArchived },
-        useLiveIndices: false,
+        projectWorkspaces(projectId: scope.projectId).filter { !$0.isArchived }, useLegacyLiveIndices: false,
     )
 }
 
@@ -135,31 +134,30 @@ func workspacesInRestorationOrder() -> [Workspace] {
     result.append(contentsOf: Workspace.all.filter { !$0.isArchived && seen.insert($0.id).inserted })
     for projectId in Set(result.map(\.projectId)) {
         let slots = result.indices.filter { result[$0].projectId == projectId }
-        let ordered = orderWorkspacesByDisplayIndex(slots.map { result[$0] }, useLiveIndices: false)
+        let ordered = orderWorkspacesByDisplayIndex(slots.map { result[$0] }, useLegacyLiveIndices: false)
         for (slot, workspace) in zip(slots, ordered) { result[slot] = workspace }
     }
     return result
 }
 
-// Sort both restored and live numbered slots within each project while leaving
-// genuinely custom-named slots in place. Retention uses only restored indices.
+// Legacy snapshots can carry display order in their old indices. Once adopted,
+// the registry owns order independently of stable shortcut numbers.
 @MainActor
-private func orderWorkspacesByDisplayIndex(_ workspaces: [Workspace], useLiveIndices: Bool = true) -> [Workspace] {
+private func orderWorkspacesByDisplayIndex(_ workspaces: [Workspace], useLegacyLiveIndices: Bool = true) -> [Workspace] {
     let byName = Dictionary(workspaces.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
     let persistent = config.persistentWorkspaces.compactMap { byName[$0] }
     if !persistent.isEmpty {
-        return persistent + orderWorkspacesByDisplayIndex(workspaces.filter { !$0.isConfiguredPersistent }, useLiveIndices: useLiveIndices)
+        return persistent + orderWorkspacesByDisplayIndex(workspaces.filter { !$0.isConfiguredPersistent }, useLegacyLiveIndices: useLegacyLiveIndices)
     }
-    let liveIndices = useLiveIndices
+    guard workspaces.contains(where: { $0.restoredDisplayIndex != nil }) else { return workspaces }
+    let legacyIndices = useLegacyLiveIndices
         ? workspaces.first.map { automaticWorkspaceDisplayIndices(in: $0.projectId) } ?? [:]
         : [:]
     let numbered = workspaces.enumerated().compactMap { offset, workspace -> (offset: Int, workspace: Workspace, index: Int)? in
-        // Explicit numeric names share numbered slots with restored automatic
-        // names. Only genuinely nonnumeric custom names keep a fixed slot.
-        let displayIndex = (workspace.usesAutomaticDisplayName || projectHasPersistentWorkspaces(workspace.projectId)) && !workspace.isConfiguredPersistent
-            ? liveIndices[workspace.id] ?? workspace.restoredDisplayIndex
+        let index = workspace.usesAutomaticDisplayName
+            ? legacyIndices[workspace.id] ?? workspace.restoredDisplayIndex
             : parsePositiveWorkspaceDisplayIndex(workspace.name)
-        guard let index = displayIndex else { return nil }
+        guard let index else { return nil }
         return (offset, workspace, index)
     }
     let sorted = numbered.sorted {

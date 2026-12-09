@@ -14,7 +14,8 @@ extension Workspace {
         if isEffectivelyEmpty { return }
         let rect = workspaceTilingRect(self)
         let context = LayoutContext(self)
-        if let tabGroup = rootTilingContainer.allTabbedContainersRecursive.first(where: \.hasFullscreenTab) {
+        let fullscreenTarget = fullscreenLayoutTarget
+        if let tabGroup = fullscreenTarget as? TilingContainer {
             lastAppliedLayoutPhysicalRect = rect
             lastAppliedLayoutVirtualRect = rect
             rootTilingContainer.lastAppliedLayoutPhysicalRect = rect
@@ -25,7 +26,7 @@ extension Workspace {
             try await tabGroup.layoutRecursive(rect.topLeftCorner, width: rect.width, height: rect.height, virtual: rect, context)
             return
         }
-        if let fullscreenWindow = rootTilingContainer.mostRecentWindowRecursive, fullscreenWindow.isFullscreen {
+        if let fullscreenWindow = fullscreenTarget as? Window {
             lastAppliedLayoutPhysicalRect = rect
             lastAppliedLayoutVirtualRect = rect
             rootTilingContainer.lastAppliedLayoutPhysicalRect = rect
@@ -135,6 +136,7 @@ extension TreeNode {
                     try await skippingUnansweredApp { try await window.layoutFloatingWindow(context) }
                 }
             case .window(let window):
+                guard WindowPresentation(window).followsWorkspaceLayout else { return }
                 window.preserveRestoredWorkspacePreview = false
                 if window.windowId != currentlyManipulatedWithMouseWindowId || isPinnedDraggedWindow(window.windowId) {
                     let previousPhysicalRect = lastAppliedLayoutPhysicalRect
@@ -203,6 +205,7 @@ private struct LayoutContext {
 extension Window {
     @MainActor
     fileprivate func layoutFloatingWindow(_ context: LayoutContext) async throws {
+        guard WindowPresentation(self).followsWorkspaceLayout else { return }
                 // A failed corner restoration must retry from its saved position, rather
         // than treating the still-parked native frame as a cross-display move.
         guard !isHiddenInCorner else { return }
@@ -438,10 +441,12 @@ extension TreeNode {
 extension Window {
     @MainActor
     fileprivate func parkHiddenLayoutWindow() async throws {
+        guard WindowPresentation(self).followsWorkspaceLayout else { return }
         lastAppliedLayoutPhysicalRect = nil
         lastAppliedLayoutVirtualRect = nil
-        if let macWindow = self as? MacWindow {
-            try await skippingUnansweredApp { try await macWindow.hideInCorner(.bottomRightCorner) }
+        if let macWindow = self as? MacWindow, let monitor = macWindow.nodeMonitor {
+            let corner = optimalWorkspaceHideCorner(for: monitor.rect, displays: monitors.map(\.rect))
+            try await skippingUnansweredApp { try await macWindow.hideInCorner(corner) }
         }
     }
 }

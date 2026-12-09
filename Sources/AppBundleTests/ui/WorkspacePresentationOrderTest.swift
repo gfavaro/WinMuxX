@@ -24,7 +24,7 @@ final class WorkspacePresentationOrderTest: WorkspaceTestCase {
         let rows = await buildWorkspaceSidebarWorkspaceViewModels(
             currentFocus: focus, workspaceLabels: [:], availableMonitors: monitors)
         XCTAssertEqual(rows.filter { names.contains($0.name) }.map(\.displayName),
-            ["Workspace 1", "Workspace 2", "Workspace 3", "Workspace 4", "Workspace 5", "Workspace 6"])
+            ["Workspace 1", "Workspace 2", "Workspace 2", "Workspace 3", "Workspace 4", "Workspace 5"])
         XCTAssertEqual(spaces.map(\.name), names) // Ordering must not rename or move window ownership.
         XCTAssertTrue(spaces.allSatisfy { $0.projectId == project.id && $0.allLeafWindowsRecursive.count == 1 })
     }

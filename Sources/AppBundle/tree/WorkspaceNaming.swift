@@ -27,3 +27,14 @@ func parsePositiveWorkspaceDisplayIndex(_ workspaceName: String) -> Int? {
     }
     return targetIndex
 }
+
+
+extension Workspace {
+    /// A named letter is a workspace identity, independent of numbered slots.
+    @MainActor var explicitWorkspaceLetter: String? {
+        guard !usesAutomaticDisplayName || isConfiguredPersistent,
+              name.utf8.count == 1, let byte = name.lowercased().utf8.first,
+              (97...122).contains(byte) else { return nil }
+        return name.uppercased()
+    }
+}

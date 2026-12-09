@@ -106,7 +106,7 @@ enum SettingsSidebarItem: String, Hashable, Identifiable, CaseIterable {
             case .shortcuts: "Shortcuts"
             case .workspaces: "Workspaces"
             case .displays: "Displays"
-            case .windows: "Windows"
+            case .windows: "Layout & Input"
             case .sidebar: "Sidebar"
             case .appearance: "Appearance"
             case .automation: "Automation"
@@ -244,7 +244,7 @@ struct ShortcutSettingsView: View {
                 Group {
                 switch selectedItem {
                     case .general:
-                        ShortcutGeneralSettingsView(model: model)
+                        ShortcutGeneralSettingsView(model: model, onConfiguration: { selectedItem = .configuration })
                     case .shortcuts:
                         ShortcutSettingsShortcutsView(model: model, query: $shortcutSearch)
                     case .workspaces:
@@ -280,7 +280,20 @@ struct ShortcutSettingsShortcutsView: View {
     @Binding var query: String
 
     var body: some View {
-        ShortcutCategoryView(model: model, category: .managed, query: $query)
+        VStack(spacing: 0) {
+            if TrayMenuModel.shared.shortcutHealth == .unavailable {
+                HStack {
+                    Label("Some side-filtered shortcuts or mode exit may be unavailable.",
+                          systemImage: "exclamationmark.triangle.fill")
+                    Spacer()
+                    Button("Diagnostics…") { DiagnosticsWindowController.shared.show() }
+                }
+                .font(.callout)
+                .padding(12)
+                .background(Color.orange.opacity(0.12))
+            }
+            ShortcutCategoryView(model: model, category: .managed, query: $query)
+        }
     }
 }
 
@@ -321,6 +334,9 @@ struct ShortcutCategoryView: View {
             }
 
             if category == .common {
+                Section("Workspace gesture") {
+                    WorkspaceGestureSettings(model: model)
+                }
                 Section("Workspace availability") {
                     SettingsTextField("Persistent workspaces", id: "persistent-workspaces", text: $persistentWorkspaces,
                         help: "Comma-separated names in sidebar order, for example 1, 3, 5, Code. These workspaces stay available when empty.") {
@@ -447,6 +463,15 @@ struct ShortcutRow: View {
                         .foregroundStyle(.orange)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityLabel("Shortcut conflict: \(conflict)")
+                }
+                if let status = model.registrationStatus(for: action.id) {
+                    let isUnavailable = status.hasPrefix("Unavailable:")
+                    let isAvailable = status == "Registered." || status.hasPrefix("Available with")
+                    Label(status, systemImage: isUnavailable ? "exclamationmark.triangle.fill" : isAvailable ? "checkmark.circle.fill" : "minus.circle")
+                        .font(.callout)
+                        .foregroundStyle(isUnavailable ? Color.orange : isAvailable ? Color.green : Color.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityLabel("Shortcut status: \(status)")
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

@@ -87,7 +87,7 @@ private func _normalizeLayoutReason(workspace: Workspace, windows: [Window]) asy
                         window.rememberMacOsLayoutOrigin()
                         window.bind(to: workspace.macOsNativeFullscreenWindowsContainer, adaptiveWeight: WEIGHT_DOESNT_MATTER, index: INDEX_BIND_LAST)
                     case isMacosMinimized:
-                        window.rememberMacOsLayoutOrigin(detachFromWorkspace: true)
+                        window.rememberNativeMinimizeOrigin()
                         window.bind(to: macosMinimizedWindowsContainer, adaptiveWeight: 1, index: INDEX_BIND_LAST)
                     case isMacosWindowOfHiddenApp:
                         window.rememberMacOsLayoutOrigin()
@@ -114,8 +114,9 @@ func exitMacOsNativeUnconventionalState(
     prevWorkspaceName: String?,
     workspace fallbackWorkspace: Workspace,
 ) async throws {
+    let paletteDestination = window.isRestoringMinimizedWindow ? window.minimizedOriginWorkspace : nil
     window.layoutReason = .standard
-    let workspace = prevWorkspaceName
+    let workspace = paletteDestination ?? prevWorkspaceName
         .flatMap { Workspace.existing(byName: $0) }
         ?? fallbackWorkspace
     workspace.seedMonitorIfNeeded(fallbackWorkspace.workspaceMonitor)
@@ -128,5 +129,46 @@ func exitMacOsNativeUnconventionalState(
             try await window.relayoutWindow(on: workspace)
         case .macosMinimizedWindowsContainer, .macosFullscreenWindowsContainer, .macosHiddenAppsWindowsContainer: // wtf case, should never be possible. But If encounter it, let's just re-layout window
             try await window.relayoutWindow(on: workspace)
+    }
+}
+
+
+/// Restore a managed minimized window using the same placement as a native
+/// deminiaturize event. The window can close or be reconciled during the AX call.
+@MainActor
+func restoreMinimizedWindow(_ window: MacWindow) async throws -> Bool {
+    guard window.parent is MacosMinimizedWindowsContainer, !window.isRestoringMinimizedWindow else { return false }
+    window.isRestoringMinimizedWindow = true
+    defer { window.isRestoringMinimizedWindow = false }
+    window.invalidateLastKnownNativeState()
+    let confirmed = try await window.macApp.restoreNativeMinimizedWindow(window.windowId)
+    guard Window.get(byId: window.windowId) === window else { return false }
+    // A native deminiaturize event can already have reattached the window.
+    guard confirmed || window.toLiveFocusOrNil() != nil else { return false }
+    window.invalidateLastKnownNativeState()
+    if window.parent is MacosMinimizedWindowsContainer,
+       case .macos(let parentKind, let workspaceName) = window.layoutReason {
+        try await exitMacOsNativeUnconventionalState(
+            window: window, prevParentKind: parentKind, prevWorkspaceName: workspaceName, workspace: focus.workspace,
+        )
+    }
+    return window.toLiveFocusOrNil() != nil
+}
+
+
+extension MacApp {
+    func restoreNativeMinimizedWindow(_ windowId: UInt32) async throws -> Bool {
+        setNativeMinimized(windowId, false)
+        // AX accepts the request before some apps finish the Dock animation.
+        // Let AppKit process events between reads and never repeat the write.
+        for _ in 0..<10 {
+            try await Task.sleep(for: .milliseconds(50))
+            do {
+                if try await isMacosNativeMinimized(windowId) == false { return true }
+            } catch let failure as AXReadFailure where failure.code == .cannotComplete {
+                continue
+            }
+        }
+        return false
     }
 }

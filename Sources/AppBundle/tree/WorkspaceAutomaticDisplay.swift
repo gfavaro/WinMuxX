@@ -1,8 +1,8 @@
 @MainActor
 func automaticWorkspaceDisplayIndex(_ workspace: Workspace, focusedWorkspace: Workspace?) -> Int? {
+    if workspace.explicitWorkspaceLetter != nil { return nil }
     if workspace.isConfiguredPersistent { return parsePositiveWorkspaceDisplayIndex(workspace.name) }
     let persistent = projectHasPersistentWorkspaces(workspace.projectId)
-    if !persistent, let index = workspace.restoredDisplayIndex { return index }
     let indices = automaticWorkspaceDisplayIndices(in: workspace.projectId, focusedWorkspace: focusedWorkspace)
     // A newly created transient slot may not enter retention until a window is
     // moved into it. Its provisional name still uses the next unreserved number.
@@ -21,33 +21,31 @@ func automaticWorkspaceDisplayIndices(in projectId: WorkspaceProjectId, focusedW
     let workspaces = projectWorkspaces(projectId: projectId).filter { !$0.isArchived }
     let visible = userFacingWorkspaces(workspaces, focusedWorkspace: focusedWorkspace)
     var indices: [WorkspaceId: Int] = [:]
-    if workspaces.contains(where: \.isConfiguredPersistent) {
-        var reserved = Set(workspaces.filter(\.isConfiguredPersistent).compactMap {
-            parsePositiveWorkspaceDisplayIndex($0.name)
-        })
-        for workspace in workspaces where workspace.isConfiguredPersistent {
-            indices[workspace.id] = parsePositiveWorkspaceDisplayIndex(workspace.name)
-        }
-        for workspace in visible where !workspace.isConfiguredPersistent {
-            let index = lowestUnusedPositiveIndex(reserved)
-            indices[workspace.id] = index
-            reserved.insert(index)
-        }
-        return indices
-    }
-    for workspace in workspaces {
-        if let index = workspace.isConfiguredPersistent
-            ? parsePositiveWorkspaceDisplayIndex(workspace.name) : workspace.restoredDisplayIndex {
-            indices[workspace.id] = index
-        }
-    }
-    var reserved = Set(visible.filter { !$0.usesAutomaticDisplayName || $0.isConfiguredPersistent }
+    let hasPersistent = workspaces.contains(where: \.isConfiguredPersistent)
+    var reserved = Set(workspaces.filter { $0.isConfiguredPersistent || (!$0.usesAutomaticDisplayName && !hasPersistent) }
         .compactMap { parsePositiveWorkspaceDisplayIndex($0.name) })
-    reserved.formUnion(visible.compactMap(\.restoredDisplayIndex))
-    for candidate in visible where candidate.usesAutomaticDisplayName && !candidate.isConfiguredPersistent && candidate.restoredDisplayIndex == nil {
-        let index = lowestUnusedPositiveIndex(reserved)
-        indices[candidate.id] = index
-        reserved.insert(index)
+    for workspace in workspaces where workspace.isConfiguredPersistent {
+        indices[workspace.id] = parsePositiveWorkspaceDisplayIndex(workspace.name)
+    }
+
+    let numbered = workspaces.filter { !$0.isConfiguredPersistent && $0.explicitWorkspaceLetter == nil && ($0.usesAutomaticDisplayName || hasPersistent) }
+    for workspace in numbered {
+        if let number = workspace.stableWorkspaceNumber, number > 0, reserved.insert(number).inserted {
+            indices[workspace.id] = number
+        }
+    }
+    if !hasPersistent {
+        for workspace in numbered where indices[workspace.id] == nil {
+            if let number = workspace.restoredDisplayIndex, number > 0, reserved.insert(number).inserted {
+                indices[workspace.id] = number
+            }
+        }
+    }
+    let visibleIds = Set(visible.map(\.id))
+    for workspace in numbered where indices[workspace.id] == nil && visibleIds.contains(workspace.id) {
+        let number = lowestUnusedPositiveIndex(reserved)
+        indices[workspace.id] = number
+        reserved.insert(number)
     }
     return indices
 }
@@ -76,6 +74,7 @@ func createAdjacentTransientBlankWorkspaceIfAllowed(named workspaceName: String,
     let workspace = Workspace.get(byName: nextAutomaticWorkspaceName(for: current.workspaceMonitor))
     workspace.markAsTransientBlank()
     workspace.assignProject(current.projectId)
+    workspace.stableWorkspaceNumber = targetIndex
     workspace.seedMonitorIfNeeded(current.workspaceMonitor)
     return workspace
 }
@@ -87,10 +86,8 @@ func nextAdjacentWorkspaceDisplayIndex(current: Workspace) -> Int {
             ? automaticWorkspaceDisplayIndex($0, focusedWorkspace: current)
             : parsePositiveWorkspaceDisplayIndex($0.name)
     }
-    if projectHasPersistentWorkspaces(current.projectId) {
-        return lowestUnusedPositiveIndex(Set(indices))
-    }
-    return (indices.max() ?? 0) + 1
+    let reserved = Set(automaticWorkspaceDisplayIndices(in: current.projectId).values).union(indices)
+    return lowestUnusedPositiveIndex(reserved)
 }
 
 /// `next` past the last workspace, without wrapping or a list from stdin, may open a new blank
@@ -105,4 +102,49 @@ func createNextTransientBlankWorkspaceIfAllowed(
     guard isNext, !wrapAround, !usesStdin else { return nil }
     let nextWorkspaceIndex = nextAdjacentWorkspaceDisplayIndex(current: current)
     return createAdjacentTransientBlankWorkspaceIfAllowed(named: String(nextWorkspaceIndex), from: current)
+}
+
+
+/// Commit current targets before an operation can change retention or order.
+@MainActor
+func stabilizeWorkspaceNumbers(in projectId: WorkspaceProjectId) {
+    let indices = automaticWorkspaceDisplayIndices(in: projectId, focusedWorkspace: focus.workspace)
+    for workspace in projectWorkspaces(projectId: projectId)
+    where !workspace.isConfiguredPersistent && (!workspace.isOrdinaryEmptySlot ||
+        workspace.restoredDisplayIndex != nil || workspace.stableWorkspaceNumber != nil) {
+        workspace.stableWorkspaceNumber = indices[workspace.id]
+    }
+}
+
+/// After an explicit reorder, assign numbered slots in presentation order.
+/// Fixed and explicitly named numeric identities retain their reservations.
+@MainActor
+func renumberReorderedWorkspaces(in projectId: WorkspaceProjectId, previouslyNumbered: [WorkspaceId: Int]) {
+    let workspaces = orderedWorkspaces(in: projectId)
+    var reserved = Set(workspaces.filter { $0.isConfiguredPersistent || !$0.usesAutomaticDisplayName }
+        .compactMap { parsePositiveWorkspaceDisplayIndex($0.name) })
+    for workspace in workspaces where !workspace.isConfiguredPersistent &&
+        workspace.explicitWorkspaceLetter == nil && previouslyNumbered[workspace.id] != nil &&
+        (workspace.usesAutomaticDisplayName || projectHasPersistentWorkspaces(projectId)) {
+        let number = lowestUnusedPositiveIndex(reserved)
+        workspace.stableWorkspaceNumber = number
+        reserved.insert(number)
+    }
+}
+
+/// Collection frees a numeric slot in automatic projects. Keep survivors in
+/// their prior numeric order and reserve explicitly named numeric workspaces.
+@MainActor
+func compactAutomaticWorkspaceNumbers(in projectId: WorkspaceProjectId, priorIndices: [WorkspaceId: Int]) {
+    let workspaces = projectWorkspaces(projectId: projectId).filter { !$0.isArchived }
+    var reserved = Set(workspaces.filter { !$0.usesAutomaticDisplayName }
+        .compactMap { parsePositiveWorkspaceDisplayIndex($0.name) })
+    let numbered = workspaces.compactMap { workspace in
+        workspace.usesAutomaticDisplayName ? priorIndices[workspace.id].map { (workspace, $0) } : nil
+    }.sorted { $0.1 < $1.1 }
+    for (workspace, _) in numbered {
+        let number = lowestUnusedPositiveIndex(reserved)
+        workspace.stableWorkspaceNumber = number
+        reserved.insert(number)
+    }
 }

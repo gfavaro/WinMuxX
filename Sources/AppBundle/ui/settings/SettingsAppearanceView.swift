@@ -12,21 +12,12 @@ struct ShortcutAppearanceSettingsView: View, SettingsPersisting {
     @SettingsDraft("animations.enabled", load: { config.animations.enabled }) private var glideEnabled: Bool
     @SettingsDraft("dimming.inactive-windows", load: { Int((config.dimming.inactiveWindows * 100).rounded()) }) private var dimInactive: Int
     @SettingsDraft("animations.duration-ms", load: { min(max(config.animations.durationMs, 50), 1000) }) private var glideDurationMs: Int
-    @SettingsDraft("gaps.inner.horizontal", load: { settingsConstantValue(config.gaps.inner.horizontal) }) private var innerHorizontalGap: Int
-    @SettingsDraft("gaps.inner.vertical", load: { settingsConstantValue(config.gaps.inner.vertical) }) private var innerVerticalGap: Int
-    @SettingsDraft("gaps.outer.left", load: { settingsConstantValue(config.gaps.outer.left) }) private var outerLeftGap: Int
-    @SettingsDraft("gaps.outer.right", load: { settingsConstantValue(config.gaps.outer.right) }) private var outerRightGap: Int
-    @SettingsDraft("gaps.outer.top", load: { settingsConstantValue(config.gaps.outer.top) }) private var outerTopGap: Int
-    @SettingsDraft("gaps.outer.bottom", load: { settingsConstantValue(config.gaps.outer.bottom) }) private var outerBottomGap: Int
     @SettingsDraft("borders.enabled", load: { config.windowBorders.enabled }) private var bordersEnabled: Bool
     @SettingsDraft("borders.width", load: { config.windowBorders.width }) private var borderWidth: Double
     @SettingsDraft("borders.active-color", load: { config.windowBorders.activeColor }) private var activeBorderColor: String
     @SettingsDraft("borders.inactive-color", load: { config.windowBorders.inactiveColor }) private var inactiveBorderColor: String
     @SettingsDraft("borders.order", load: { config.windowBorders.order }) private var borderOrder: WindowBorderOrder
     @SettingsDraft("borders.exclude-apps", load: { config.windowBorders.excludeApps.joined(separator: ", ") }) private var excludedBorderApps: String
-
-    @State private var showsInnerSpacing = true
-    @State private var showsOuterSpacing = true
 
     var body: some View {
         SettingsScrollView {
@@ -91,42 +82,6 @@ struct ShortcutAppearanceSettingsView: View, SettingsPersisting {
                 }
                 .disabled(!glideEnabled)
             }
-            SettingsSection("Window spacing") {
-                if hasPerMonitorGaps {
-                    Text("These values edit the default spacing. Per-display overrides in your config are preserved.")
-                    .font(.callout).foregroundStyle(.secondary)
-                }
-                SettingsGapPreview(values: SettingsGapPreviewValues(horizontal: innerHorizontalGap, vertical: innerVerticalGap,
-                    left: outerLeftGap, right: outerRightGap, top: outerTopGap, bottom: outerBottomGap))
-                DisclosureGroup("Space between windows", isExpanded: $showsInnerSpacing) {
-                    SettingsGapSlider(id: "gaps.inner.horizontal", title: "Horizontal", value: $innerHorizontalGap, range: 0...80,
-                        help: "Space between windows side by side.", savedValue: settingsConstantValue(config.gaps.inner.horizontal)) {
-                        persist("gaps", "inner.horizontal", settingsGapValue(config.gaps.inner.horizontal, replacingDefaultWith: innerHorizontalGap))
-                    }
-                    SettingsGapSlider(id: "gaps.inner.vertical", title: "Vertical", value: $innerVerticalGap, range: 0...80,
-                        help: "Space between vertically stacked windows.", savedValue: settingsConstantValue(config.gaps.inner.vertical)) {
-                        persist("gaps", "inner.vertical", settingsGapValue(config.gaps.inner.vertical, replacingDefaultWith: innerVerticalGap))
-                    }
-                }
-                DisclosureGroup("Space around windows", isExpanded: $showsOuterSpacing) {
-                    SettingsGapSlider(id: "gaps.outer.left", title: "Left", value: $outerLeftGap, range: 0...120,
-                        help: "Space from the sidebar or the left display edge.", savedValue: settingsConstantValue(config.gaps.outer.left)) {
-                        persist("gaps", "outer.left", settingsGapValue(config.gaps.outer.left, replacingDefaultWith: outerLeftGap))
-                    }
-                    SettingsGapSlider(id: "gaps.outer.right", title: "Right", value: $outerRightGap, range: 0...120,
-                        help: "Space from the right display edge.", savedValue: settingsConstantValue(config.gaps.outer.right)) {
-                        persist("gaps", "outer.right", settingsGapValue(config.gaps.outer.right, replacingDefaultWith: outerRightGap))
-                    }
-                    SettingsGapSlider(id: "gaps.outer.top", title: "Top", value: $outerTopGap, range: 0...120,
-                        help: "Space from the top of the usable display area.", savedValue: settingsConstantValue(config.gaps.outer.top)) {
-                        persist("gaps", "outer.top", settingsGapValue(config.gaps.outer.top, replacingDefaultWith: outerTopGap))
-                    }
-                    SettingsGapSlider(id: "gaps.outer.bottom", title: "Bottom", value: $outerBottomGap, range: 0...120,
-                        help: "Space from the bottom display edge.", savedValue: settingsConstantValue(config.gaps.outer.bottom)) {
-                        persist("gaps", "outer.bottom", settingsGapValue(config.gaps.outer.bottom, replacingDefaultWith: outerBottomGap))
-                    }
-                }
-            }
             SettingsSection("Window borders") {
                 SettingsBorderPreview(enabled: bordersEnabled, width: borderWidth, activeColor: activeBorderColor,
                     inactiveColor: inactiveBorderColor, order: borderOrder, dimPercent: dimInactive)
@@ -168,19 +123,5 @@ struct ShortcutAppearanceSettingsView: View, SettingsPersisting {
         .navigationTitle("Appearance")
     }
 
-    private var hasPerMonitorGaps: Bool {
-        [config.gaps.inner.horizontal, config.gaps.inner.vertical, config.gaps.outer.left,
-        config.gaps.outer.right, config.gaps.outer.top, config.gaps.outer.bottom].contains {
-            if case .perMonitor = $0 { return true }
-            return false
-        }
-    }
 
-}
-
-private func settingsConstantValue(_ value: DynamicConfigValue<Int>) -> Int {
-    switch value {
-        case .constant(let value): value
-        case .perMonitor(_, let `default`): `default`
-    }
 }

@@ -26,7 +26,7 @@ final class SettingsDisplaysModel {
                 name: monitor.name, resolution: "\(Int(monitor.width)) × \(Int(monitor.height)) pt",
                 isMain: monitor.isMain, uuid: monitor.displayUUID,
                 hardware: monitor.hardwareIdentity?.selector,
-                workspaces: Workspace.all.filter { $0.assignedMonitor?.rect == monitor.rect }.map(\.name).sorted(),
+                workspaces: workspacesInShortcutOrder(Workspace.all.filter { $0.assignedMonitor?.rect == monitor.rect }).map(\.name),
                 activeWorkspace: runtime.workspaces.visibleWorkspace(for: monitor)?.name,
             )
         }
@@ -146,7 +146,7 @@ struct SettingsDisplaysView: View {
                 ForEach(config.workspaceToMonitorForceAssignment.keys.sorted(), id: \.self) { name in
                     HStack {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(workspaceDisplayName(name))
+                            Text(workspaceTitle(workspaceDisplayName(name)))
                             Text(assignmentSummary(name)).font(.caption).foregroundStyle(.secondary)
                                 .lineLimit(2).help(assignmentSummary(name))
                         }

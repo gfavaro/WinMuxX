@@ -96,6 +96,31 @@ final class WorkspaceSwipeControllerTest: XCTestCase {
         await fulfillment(of: [completed], timeout: 2)
     }
 
+    func testSwipeFollowsShortcutOrderAndSkipsOtherDisplays() {
+        let display = world.displays[0]
+        let spaces = world.spaces
+        let (shortcutConfig, errors) = parseConfig("""
+            [mode.main.binding]
+                alt-z = 'workspace 1'
+                alt-b = 'workspace 3'
+                alt-1 = 'workspace 4'
+            """)
+        XCTAssertTrue(errors.descriptions.isEmpty)
+        config.modes = shortcutConfig.modes
+        config.workspaceSidebar.workspaceLabels[spaces[0].name] = "Apple"
+        config.workspaceSidebar.workspaceLabels[spaces[2].name] = "Browser"
+        config.workspaceSidebar.workspaceLabels[spaces[3].name] = "10"
+        config.workspaceSidebar.workspaceLabels[spaces[1].name] = "Alpha"
+
+        XCTAssertNil(workspaceSwipeTarget(on: display, isNext: true))
+        XCTAssertTrue(workspaceSwipeTarget(on: display, isNext: false) === spaces[2])
+        XCTAssertTrue(display.setActiveWorkspace(spaces[2]))
+        XCTAssertTrue(workspaceSwipeTarget(on: display, isNext: false) === spaces[3])
+        XCTAssertTrue(workspaceSwipeTarget(on: display, isNext: true) === spaces[0])
+        XCTAssertTrue(getNextPrevWorkspace(current: spaces[2], isNext: true, wrapAround: false,
+                                           stdin: nil, on: display) === spaces[0])
+    }
+
     func testMacOSSwipeSwitchesAndAnEdgeDoesNothing() async throws {
         XCTAssertEqual(controller.beginDockSwipe(incomingFromBelow: false, progress: 0.1, timestamp: 1), .ignored,
                        "No previous workspace: the swipe is kept, so Mission Control does not open")

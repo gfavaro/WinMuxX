@@ -39,6 +39,52 @@ final class MacWindowNativeOperationsTest: WorkspaceTestCase {
         XCTAssertTrue(focus.workspace.allLeafWindowsRecursive.contains { $0 === window })
     }
 
+    func testPaletteFindsMinimizedWindowAndRestoresItToItsWorkspace() async throws {
+        let window = try await register()
+        let home = try XCTUnwrap(window.nodeWorkspace)
+        let command = try XCTUnwrap(parseCommand("macos-native-minimize --window-id \(window.windowId)").cmdOrDie)
+        let result = try await command.run(.defaultEnv, .emptyStdin)
+        XCTAssertEqual(result.exitCode, 0)
+        let other = Workspace.get(byName: "other")
+        XCTAssertTrue(other.focusWorkspace())
+        Workspace.reconcileWorkspaceState()
+        XCTAssertTrue(Workspace.existing(byName: home.name) === home)
+
+        let items = await buildSwitcherPaletteItems().filter { $0.id == window.windowId }
+        XCTAssertEqual(items.count, 1)
+        XCTAssertEqual(items.first?.workspaceName, home.name)
+        XCTAssertEqual(items.first?.visibilityHint, "Minimized")
+        XCTAssertEqual(items.first?.actionHint, "Restore on \(workspaceTitle(workspaceDisplayName(home.name)))")
+        XCTAssertEqual(filterSwitcherPaletteItems(items, query: "minimized").map(\.id), [window.windowId])
+
+        app.allowsMinimizedRestore = false
+        let rejected = try await restoreMinimizedWindow(window)
+        XCTAssertFalse(rejected)
+        XCTAssertTrue(window.parent === macosMinimizedWindowsContainer)
+
+        app.allowsMinimizedRestore = true
+        let restored = try await restoreMinimizedWindow(window)
+        XCTAssertTrue(restored)
+        XCTAssertTrue(window.nodeWorkspace === home)
+        XCTAssertTrue(window.parent is TilingContainer)
+    }
+
+    func testPaletteRestoreAcceptsWindowAlreadyReattachedByNativeEvent() async throws {
+        let window = try await register()
+        let home = try XCTUnwrap(window.nodeWorkspace)
+        window.rememberMacOsLayoutOrigin(detachFromWorkspace: true)
+        window.bind(to: macosMinimizedWindowsContainer, adaptiveWeight: 1, index: INDEX_BIND_LAST)
+        app.allowsMinimizedRestore = false
+        app.beforeMinimizedRestoreResponse = {
+            window.layoutReason = .standard
+            window.bindAsFloatingWindow(to: home)
+        }
+
+        let restored = try await restoreMinimizedWindow(window)
+        XCTAssertTrue(restored)
+        XCTAssertTrue(window.nodeWorkspace === home)
+    }
+
     func testCloseCommandCanQuitTheAppAndRemoveItsRealWindow() async throws {
         let window = try await register()
         let command = CloseCommand(args: CloseCmdArgs(rawArgs: []).copy(\.windowId, id).copy(\.quitIfLastWindow, true))

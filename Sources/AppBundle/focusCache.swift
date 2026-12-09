@@ -96,6 +96,8 @@ func bringActivatedWindowHereVerdict(_ window: Window, activation: RefreshActiva
     guard activation.workspaceName == focus.workspace.name,
           activation.selectionGeneration == runtime.refresh.currentSelectionGeneration
     else { return "activatedFromOtherWorkspace" }
+    guard !window.isRestoringMinimizedWindow else { return "restoringMinimizedWindow" }
+    guard WindowPresentation(window).followsWorkspaceLayout else { return "scratchpad" }
     guard window.isFloating else { return "notFloating" }
     guard let source = window.nodeWorkspace, source !== focus.workspace else { return "alreadyHere" }
     guard !source.isVisible else { return "sourceVisible" }

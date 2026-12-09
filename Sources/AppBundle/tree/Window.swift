@@ -7,6 +7,7 @@ import Common
 /// stub is a programming error and crashes with the diagnostic dump on purpose —
 /// continuing with a guessed frame/title would corrupt the tree silently.
 open class Window: TreeNode, Hashable {
+    var directionalFocusOrder: UInt64 = 0
     let windowId: UInt32
     let app: any AbstractApp
     var restartIdentity: RestartWindowIdentity?
@@ -26,6 +27,14 @@ open class Window: TreeNode, Hashable {
     }
     var noOuterGapsInFullscreen: Bool = false
     var layoutReason: LayoutReason = .standard
+    @MainActor var isRestoringMinimizedWindow = false
+    @MainActor private var minimizedOriginWorkspaceId: WorkspaceId?
+
+    @MainActor var minimizedOriginWorkspace: Workspace? {
+        minimizedOriginWorkspaceId.flatMap { runtime.workspaces.workspaceById[$0] }.flatMap {
+            $0.isArchived ? nil : $0
+        }
+    }
     /// Event-invalidated caches of the native window state (frame, fullscreen, minimized),
     /// read on hot paths instead of polling every window over AX. Entering/exiting native
     /// fullscreen always resizes the window (invalidated via moved/resized events); minimize
@@ -149,10 +158,17 @@ extension Window {
     @MainActor
     func rememberMacOsLayoutOrigin(detachFromWorkspace: Bool = false) {
         guard let parent else { return }
+        minimizedOriginWorkspaceId = nil
         layoutReason = .macos(
             prevParentKind: parent.kind,
             prevWorkspaceName: detachFromWorkspace ? nil : nodeWorkspace?.name,
         )
+    }
+
+    @MainActor
+    func rememberNativeMinimizeOrigin() {
+        rememberMacOsLayoutOrigin(detachFromWorkspace: true)
+        minimizedOriginWorkspaceId = nodeWorkspace?.id
     }
 
     func asMacWindow() -> MacWindow { self as! MacWindow }

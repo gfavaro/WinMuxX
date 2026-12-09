@@ -34,6 +34,7 @@ protocol WindowApplication: AbstractApp {
     func isDialogHeuristic(_ windowId: UInt32, _ level: MacOsWindowLevel?) async throws -> Bool
     func setNativeFullscreen(_ windowId: UInt32, _ value: Bool)
     func setNativeMinimized(_ windowId: UInt32, _ value: Bool)
+    func restoreNativeMinimizedWindow(_ windowId: UInt32) async throws -> Bool
     func dumpWindowAxInfo(windowId: UInt32) async throws -> [String: Json]
     func dumpAppAxInfo() async throws -> [String: Json]
     func getAxTitle(_ windowId: UInt32) async throws -> String?

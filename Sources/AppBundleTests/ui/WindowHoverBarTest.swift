@@ -1,16 +1,26 @@
 @testable import AppBundle
+import AppKit
 import Common
 import XCTest
 
 @MainActor
 final class WindowHoverBarTest: WorkspaceTestCase {
+    func testWindowActionHoldMatchesOnlyTheConfiguredChord() {
+        XCTAssertTrue(WindowActionsHold.optionShift.matches([.option, .shift]))
+        XCTAssertTrue(WindowActionsHold.controlShift.matches([.control, .shift]))
+        XCTAssertTrue(WindowActionsHold.commandShift.matches([.command, .shift]))
+        XCTAssertFalse(WindowActionsHold.optionShift.matches([.option]))
+        XCTAssertFalse(WindowActionsHold.optionShift.matches([.option, .shift, .command]))
+        XCTAssertFalse(WindowActionsHold.off.matches([.option, .shift]))
+    }
+
     func testZoneIsTheTopEdgeWithoutItsCorners() {
         let frame = Rect(topLeftX: 100, topLeftY: 50, width: 900, height: 600)
         let zone = WindowHoverBar.triggerZone(for: frame)
         XCTAssertEqual(zone.minX, 180)
         XCTAssertEqual(zone.width, 740)
-        XCTAssertEqual(zone.minY, 47, "Reaches just above the edge, so the border itself counts")
-        XCTAssertEqual(zone.height, 8, "Only the edge, not the whole title bar")
+        XCTAssertEqual(zone.minY, frame.minY)
+        XCTAssertEqual(zone.height, 4)
         let narrow = WindowHoverBar.triggerZone(for: Rect(topLeftX: 0, topLeftY: 0, width: 200, height: 400))
         XCTAssertEqual(narrow.minX, 50, "Narrow windows keep a quarter at each corner")
         XCTAssertEqual(narrow.width, 100)
@@ -32,8 +42,8 @@ final class WindowHoverBarTest: WorkspaceTestCase {
         let workspace = focus.workspace
         let a = TestWindow.new(id: 9601, parent: workspace.rootTilingContainer)
         _ = TestWindow.new(id: 9602, parent: workspace.rootTilingContainer)
-        XCTAssertEqual(WindowHoverBar.actions(for: a).map(\.title), ["Focus", "Float", "Send to"])
-        XCTAssertEqual(WindowHoverBar.actions(for: a).dropLast().map(\.command), ["fullscreen --window-id 9601", "layout floating tiling --window-id 9601"])
+        XCTAssertEqual(WindowHoverBar.actions(for: a).map(\.title), ["Focus", "Float", "Swap", "Send to"])
+        XCTAssertEqual(WindowHoverBar.actions(for: a).filter { $0.choices.isEmpty }.map(\.command), ["fullscreen --window-id 9601", "layout floating tiling --window-id 9601"])
         workspace.arrangement = .master
         XCTAssertEqual(WindowHoverBar.actions(for: a).first?.command, "swap-with-master --window-id 9601")
         let floating = TestWindow.new(id: 9603, parent: workspace)
@@ -42,6 +52,36 @@ final class WindowHoverBarTest: WorkspaceTestCase {
         for action in WindowHoverBar.actions(for: a) where action.choices.isEmpty {
             guard case .cmd = parseCommand(action.command) else { return XCTFail(action.command) }
         }
+    }
+
+    func testSwapMenuTargetsHoveredWindow() throws {
+        let window = TestWindow.new(id: 9650, parent: focus.workspace.rootTilingContainer)
+        let action = try XCTUnwrap(WindowHoverBar.actions(for: window).first { $0.title == "Swap" })
+        XCTAssertEqual(action.choices.map(\.title), ["Left", "Down", "Up", "Right"])
+        for choice in action.choices {
+            let command = try XCTUnwrap(parseCommand(choice.commands[0]).cmdOrNil as? SwapCommand)
+            XCTAssertEqual(command.args.windowId, window.windowId)
+        }
+    }
+
+    func testStashTargetsTheHoveredWindowWhenEnabled() throws {
+        let workspace = focus.workspace
+        let floating = TestWindow.new(id: 9611, parent: workspace)
+        let tiled = TestWindow.new(id: 9612, parent: workspace.rootTilingContainer)
+        let original = config.scratchpadEnabled
+        defer { config.scratchpadEnabled = original }
+
+        config.scratchpadEnabled = false
+        XCTAssertFalse(WindowHoverBar.actions(for: floating).contains { $0.title == "Stash" })
+
+        config.scratchpadEnabled = true
+        for window in [floating, tiled] {
+            let action = try XCTUnwrap(WindowHoverBar.actions(for: window).first { $0.title == "Stash" })
+            let command = try XCTUnwrap(parseCommand(action.command).cmdOrNil as? ScratchpadCommand)
+            XCTAssertEqual(command.args.windowId, window.windowId)
+        }
+        workspace.arrangement = .tabbed
+        XCTAssertFalse(WindowHoverBar.actions(for: tiled).contains { $0.title == "Stash" })
     }
 
     func testSendToListsTheWorkspacesAndTilesAFloatingWindowWhereItLands() async throws {
@@ -64,24 +104,21 @@ final class WindowHoverBarTest: WorkspaceTestCase {
         }
     }
 
-    func testCandidateIsTheTiledWindowUnderTheTopEdge() async throws {
+    func testScrollingHoverUsesTheNativeFrameRatherThanTheLayoutTarget() throws {
         let workspace = focus.workspace
-        let a = TestWindow.new(id: 9611, parent: workspace.rootTilingContainer)
-        let b = TestWindow.new(id: 9612, parent: workspace.rootTilingContainer)
-        try await workspace.layoutWorkspace()
-        let frameB = try XCTUnwrap(b.lastAppliedLayoutPhysicalRect)
-        let zone = WindowHoverBar.triggerZone(for: frameB)
-        XCTAssertEqual(WindowHoverBar.candidate(at: CGPoint(x: zone.minX + zone.width / 2, y: zone.minY + 2))?.windowId, b.windowId)
-        XCTAssertNil(WindowHoverBar.candidate(at: CGPoint(x: zone.minX + zone.width / 2, y: frameB.minY + 200)), "Not the window body")
-        XCTAssertNil(WindowHoverBar.candidate(at: CGPoint(x: frameB.minX + 2, y: frameB.minY + 2)), "Not the corners")
-        // Focused: the bar on it offers Unfocus, and it wins over the tiles beneath it.
-        b.isFullscreen = true
-        try await workspace.layoutWorkspace()
-        let full = try XCTUnwrap(WindowHoverBar.frame(of: b))
-        let fullZone = WindowHoverBar.triggerZone(for: full)
-        XCTAssertEqual(WindowHoverBar.candidate(at: CGPoint(x: fullZone.minX + fullZone.width / 2, y: fullZone.minY + 2))?.windowId, b.windowId)
-        XCTAssertEqual(WindowHoverBar.actions(for: b).map(\.command), ["fullscreen off --window-id 9612"])
-        _ = a
-        XCTAssertFalse(parseConfig("[hover-bar]\nenabled = false").errors.isEmpty)
+        workspace.arrangement = .scrolling
+        let window = TestWindow.new(id: 9641, parent: workspace.rootTilingContainer)
+        window.lastAppliedLayoutPhysicalRect = Rect(topLeftX: 100, topLeftY: 40, width: 800, height: 600)
+        let nativeFrame = CGRect(x: 100, y: 90, width: 800, height: 600)
+
+        let target = try XCTUnwrap(WindowHoverBar.target(window, at: CGPoint(x: 500, y: 92), nativeFrame: nativeFrame))
+        XCTAssertEqual(target.minY, 90)
+        XCTAssertNil(WindowHoverBar.target(window, at: CGPoint(x: 500, y: 96), nativeFrame: nativeFrame),
+                      "The top-edge trigger is only four points deep")
+        XCTAssertNil(WindowHoverBar.target(window, at: CGPoint(x: 500, y: 58), nativeFrame: nativeFrame))
+        XCTAssertNil(WindowHoverBar.target(window, at: CGPoint(x: 500, y: 290), nativeFrame: nativeFrame))
+        XCTAssertNil(WindowHoverBar.target(window, at: CGPoint(x: 102, y: 92), nativeFrame: nativeFrame))
+        window.isConcealedByScrolling = true
+        XCTAssertNil(WindowHoverBar.target(window, at: CGPoint(x: 500, y: 108), nativeFrame: nativeFrame))
     }
 }

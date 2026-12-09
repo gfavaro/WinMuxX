@@ -3,6 +3,12 @@ import Foundation
 import MASShortcut
 
 extension ShortcutSettingsModel {
+    func applyPairedWorkspaceShortcuts(base: NSEvent.ModifierFlags) {
+        workspaceSwitchModifiers = base
+        workspaceMoveModifiers = base.union(.shift)
+        persistBindings(assignments)
+    }
+
     func workspacePatternIncludesModifier(_ modifier: NSEvent.ModifierFlags, kind: WorkspaceShortcutKind) -> Bool {
         workspacePatternModifiers(for: kind).contains(modifier)
     }
