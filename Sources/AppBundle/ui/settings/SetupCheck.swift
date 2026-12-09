@@ -53,9 +53,13 @@ func setupCheckItems(_ input: SetupCheckInput) -> [SetupCheckItem] {
 
 private let setupCheckDismissedKey = "setupCheck.shown.virtual"
 
-@MainActor func openSettingsGeneralPage() {
-    UserDefaults.standard.set(SettingsSidebarItem.general.rawValue, forKey: "settings.selectedPage")
+@MainActor func openSettingsPage(_ item: SettingsSidebarItem) {
+    UserDefaults.standard.set(item.rawValue, forKey: "settings.selectedPage")
     ShortcutSettingsModel.shared.requestWindowOpen()
+}
+
+@MainActor func openSettingsGeneralPage() {
+    openSettingsPage(.general)
 }
 
 /// Opens Settings › General while something needs attention, until the user

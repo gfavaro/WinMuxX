@@ -133,8 +133,17 @@ final class ActionMenuTest: XCTestCase {
             menu.items.flatMap { [$0] + ($0.submenu.map(descendants) ?? []) }
         }
         let allTitles = descendants(menu).map(\.title)
-        for title in ["Advanced", "Projects", "Utilities", "Other Key Bindings", "Bring Here", "Copy Version", "Open Config", "Diagnostics…", "Close Other Windows…", "New Opposite Container", "Next Tab"] {
+        for title in ["Advanced", "Projects", "Utilities", "Other Key Bindings", "Bring Here", "Copy Version", "Close Other Windows…", "New Opposite Container", "Next Tab"] {
             XCTAssertFalse(allTitles.contains(title), title)
+        }
+        // Open Config / Diagnostics / Keyboard Shortcuts live by Settings at the bottom, not among the everyday tasks.
+        for title in ["Open Config…", "Diagnostics…", "Keyboard Shortcuts…"] {
+            XCTAssertTrue(allTitles.contains(title), title)
+        }
+        if let settingsIndex = allTitles.firstIndex(of: "Settings…"), let configIndex = allTitles.firstIndex(of: "Open Config…") {
+            XCTAssertGreaterThan(configIndex, settingsIndex)
+        } else {
+            XCTFail("Settings… and Open Config… both present")
         }
         let taskTitles = menu.items.compactMap { $0.submenu == nil ? nil : $0.title }
         XCTAssertEqual(Array(taskTitles.prefix(3)), ["Go to Workspace", "Send Window To", "Arrange Windows"])

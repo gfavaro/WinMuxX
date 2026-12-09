@@ -250,6 +250,9 @@ final class NativeActionMenu: NSObject, NSMenuDelegate {
         settingsItem.image = nil
         if #available(macOS 27.0, *) { settingsItem.preferredImageVisibility = .hidden }
         menu.addItem(settingsItem)
+        menu.addItem(callbackItem("Keyboard Shortcuts…", #selector(openShortcutsSettings)))
+        menu.addItem(callbackItem("Open Config…", #selector(openConfigFile)))
+        menu.addItem(callbackItem("Diagnostics…", #selector(openDiagnostics)))
         _ = addCommand(TrayMenuModel.shared.isEnabled ? "Pause Window Management" : "Resume Window Management", script: "enable toggle", to: menu, requiresWindow: false, allowDisabled: true)
         menu.addItem(callbackItem("Quit WinMuxX", #selector(quit)))
         normalizeActionMenuSeparators(menu)
@@ -402,11 +405,7 @@ final class NativeActionMenu: NSObject, NSMenuDelegate {
             for (workspace, target) in rows {
                 let item = addCommand(menuWorkspaceTitle(workspace), args: command + [target], to: menu)
                 item?.state = showsCurrent && workspace === focus.workspace ? .on : .off
-                if let pid = workspace.allLeafWindowsRecursive.first?.app.pid,
-                   let icon = NSRunningApplication(processIdentifier: pid)?.icon?.copy() as? NSImage {
-                    icon.size = NSSize(width: 16, height: 16)
-                    item?.image = icon
-                }
+                // No per-item icon: the first window's app icon misidentifies the workspace.
             }
         }
     }
@@ -436,7 +435,7 @@ final class NativeActionMenu: NSObject, NSMenuDelegate {
         let displayTitle = title.count > 140 ? String(title.prefix(140)) + "…" : title
         let item = callbackItem(displayTitle, #selector(runCommand(_:)))
         item.representedObject = MenuCommandPayload(commands: commands)
-        item.toolTip = commands.prettyDescription
+        item.toolTip = title.count > 140 ? title : nil
         item.isEnabled = TrayMenuModel.shared.isEnabled && (!commands.contains(where: menuCommandRequiresWindow) || focus.windowOrNil != nil)
         return item
     }
@@ -616,6 +615,20 @@ final class NativeActionMenu: NSObject, NSMenuDelegate {
     }
     @objc private func openDiagnostics() { DiagnosticsWindowController.shared.show() }
     @objc private func openSetupCheck() { openSettingsGeneralPage() }
+    @objc private func openShortcutsSettings() { openSettingsPage(.shortcuts) }
+    @objc private func openConfigFile() {
+        do {
+            _ = try ensureBootstrapConfigExistsIfNeeded()
+            let url = preferredEditableConfigUrl()
+            if !NSWorkspace.shared.open(url) {
+                MessageModel.shared.message = Message(description: "Could not open config",
+                                                      body: "No app could open \(url.path).")
+            }
+        } catch {
+            MessageModel.shared.message = Message(description: "Could not open config",
+                                                  body: error.localizedDescription)
+        }
+    }
     @objc private func toggleScratchpad() {
         persistMenuToggle(SettingsConfigEdit(section: nil, key: "scratchpad-enabled", renderedValue: config.scratchpadEnabled ? "false" : "true"))
     }
