@@ -86,6 +86,9 @@ final class RefreshCoordinator {
     /// the scheduler spaces follow-ups out once the chain is long (refresh.swift).
     private(set) var chainedSessionCount = 0
 
+    /// Spacing before a chained follow-up session, once a feedback chain runs long.
+    var followUpDelay: Duration? { chainedSessionCount > 100 ? .milliseconds(50) : nil }
+
     func finishScheduled(generation: Generation) -> RefreshRequest? {
         guard scheduledSessionGeneration.isCurrent(generation) else { return nil }
         active = nil

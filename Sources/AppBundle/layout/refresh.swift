@@ -228,18 +228,13 @@ func scheduleRefreshSession(
         }
         defer {
             if let pending = runtime.refresh.finishScheduled(generation: generation) {
-                if runtime.refresh.chainedSessionCount > 100 {
-                    // Break a feedback chain's back-to-back saturation with a
-                    // brief spacing delay; the follow-up itself is unchanged.
-                    runtime.task {
-                        try? await Task.sleep(for: .milliseconds(50))
-                        scheduleRefreshSession(pending.event, optimisticallyPreLayoutWorkspaces: pending.optimisticallyPreLayoutWorkspaces,
-                                               recordsActivation: false)
-                    }
-                } else {
+                let schedule = {
                     scheduleRefreshSession(pending.event, optimisticallyPreLayoutWorkspaces: pending.optimisticallyPreLayoutWorkspaces,
                                            recordsActivation: false)
                 }
+                if let delay = runtime.refresh.followUpDelay {
+                    runtime.task { try? await Task.sleep(for: delay); schedule() }
+                } else { schedule() }
             }
         }
         do {
