@@ -26,28 +26,28 @@ struct SettingsLayoutSpacingSection: View {
                 }
             }
             DisclosureGroup("Customize gaps", isExpanded: $showsDetails) {
-                SettingsGapSlider(id: "gaps.inner.horizontal", title: "Horizontal", value: $innerHorizontalGap, range: 0...80,
+                SettingsGapSlider(model: model, id: "gaps.inner.horizontal", title: "Horizontal", value: $innerHorizontalGap, range: 0...80,
                     help: "Space between windows side by side.", savedValue: settingsConstantValue(config.gaps.inner.horizontal)) {
                     persist("gaps", "inner.horizontal", settingsGapValue(config.gaps.inner.horizontal, replacingDefaultWith: innerHorizontalGap))
                 }
-                SettingsGapSlider(id: "gaps.inner.vertical", title: "Vertical", value: $innerVerticalGap, range: 0...80,
+                SettingsGapSlider(model: model, id: "gaps.inner.vertical", title: "Vertical", value: $innerVerticalGap, range: 0...80,
                     help: "Space between vertically stacked windows.", savedValue: settingsConstantValue(config.gaps.inner.vertical)) {
                     persist("gaps", "inner.vertical", settingsGapValue(config.gaps.inner.vertical, replacingDefaultWith: innerVerticalGap))
                 }
                 Divider()
-                SettingsGapSlider(id: "gaps.outer.left", title: "Left", value: $outerLeftGap, range: 0...120,
+                SettingsGapSlider(model: model, id: "gaps.outer.left", title: "Left", value: $outerLeftGap, range: 0...120,
                     help: "Space from the sidebar or the left display edge.", savedValue: settingsConstantValue(config.gaps.outer.left)) {
                     persist("gaps", "outer.left", settingsGapValue(config.gaps.outer.left, replacingDefaultWith: outerLeftGap))
                 }
-                SettingsGapSlider(id: "gaps.outer.right", title: "Right", value: $outerRightGap, range: 0...120,
+                SettingsGapSlider(model: model, id: "gaps.outer.right", title: "Right", value: $outerRightGap, range: 0...120,
                     help: "Space from the right display edge.", savedValue: settingsConstantValue(config.gaps.outer.right)) {
                     persist("gaps", "outer.right", settingsGapValue(config.gaps.outer.right, replacingDefaultWith: outerRightGap))
                 }
-                SettingsGapSlider(id: "gaps.outer.top", title: "Top", value: $outerTopGap, range: 0...120,
+                SettingsGapSlider(model: model, id: "gaps.outer.top", title: "Top", value: $outerTopGap, range: 0...120,
                     help: "Space from the top of the usable display area.", savedValue: settingsConstantValue(config.gaps.outer.top)) {
                     persist("gaps", "outer.top", settingsGapValue(config.gaps.outer.top, replacingDefaultWith: outerTopGap))
                 }
-                SettingsGapSlider(id: "gaps.outer.bottom", title: "Bottom", value: $outerBottomGap, range: 0...120,
+                SettingsGapSlider(model: model, id: "gaps.outer.bottom", title: "Bottom", value: $outerBottomGap, range: 0...120,
                     help: "Space from the bottom display edge.", savedValue: settingsConstantValue(config.gaps.outer.bottom)) {
                     persist("gaps", "outer.bottom", settingsGapValue(config.gaps.outer.bottom, replacingDefaultWith: outerBottomGap))
                 }

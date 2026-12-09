@@ -86,10 +86,11 @@ final class RuntimeWorkMetrics: @unchecked Sendable {
     func snapshot() -> Snapshot {
         state.withLock { s in
             let samples = s.samples.mapValues(\.chronological)
-            let percentiles = samples.mapValues { durations in
-                ["p50": Self.percentile(50, samples: durations)!,
-                 "p95": Self.percentile(95, samples: durations)!,
-                 "p99": Self.percentile(99, samples: durations)!]
+            let percentiles = samples.compactMapValues { durations -> [String: Double]? in
+                guard !durations.isEmpty else { return nil }
+                return ["p50": Self.percentile(50, samples: durations) ?? 0,
+                        "p95": Self.percentile(95, samples: durations) ?? 0,
+                        "p99": Self.percentile(99, samples: durations) ?? 0]
             }
             return Snapshot(operations: s.counts, failures: s.failures,
                             durationsMilliseconds: samples, droppedSamples: s.dropped,

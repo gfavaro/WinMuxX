@@ -190,6 +190,8 @@ final class MacWindow: Window {
             }
         }
         runtime.windowMotion.forget(windowId)
+        runtime.frameRecovery.forget(windowId)
+        reportedUnmovableWindows.remove(windowId)
         WindowBorderController.shared.remove(windowId: windowId)
         // macOS reuses window IDs; a later window must not inherit this one's corner radius.
         if MacWindow.allWindowsMap.removeValue(forKey: windowId) == nil {

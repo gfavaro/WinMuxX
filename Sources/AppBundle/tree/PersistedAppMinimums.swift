@@ -32,7 +32,10 @@ final class PersistedAppMinimums {
         self.defaults = defaults
         // Earlier evidence could mistake a repeated grid snap for a minimum.
         defaults.removeObject(forKey: "confirmedAppMinimumSizes.v1")
-        sizes = defaults.dictionary(forKey: key) as? [String: [Double]] ?? [:]
+        // Filter per entry: one malformed value must not drop every app's evidence.
+        sizes = (defaults.dictionary(forKey: key) as? [String: [Double]] ?? [:]).filter {
+            $1.count == 2 && $1.allSatisfy { $0.isFinite && $0 >= 0 && $0 <= 100_000 }
+        }
         globalGeneration = UInt64(defaults.string(forKey: globalGenerationKey) ?? "0") ?? 0
         appGenerations = (defaults.dictionary(forKey: appGenerationsKey) as? [String: String] ?? [:]).mapValues { UInt64($0) ?? 0 }
     }
@@ -66,10 +69,14 @@ final class PersistedAppMinimums {
 
     func remember(_ size: CGSize, for bundleId: String?) {
         guard let bundleId, !bundleId.isEmpty,
-              size.width.isFinite, size.height.isFinite, size.width >= 0, size.height >= 0 else { return }
+              size.width.isFinite, size.height.isFinite,
+              (0 ... 100_000).contains(size.width), (0 ... 100_000).contains(size.height) else { return }
         let next: [Double]? = size == .zero ? nil : [Double(size.width), Double(size.height)]
         guard sizes[bundleId] != next else { return }
         sizes[bundleId] = next
+        if sizes.count > 512 {
+            for stale in sizes.keys.sorted().prefix(sizes.count - 512) { sizes.removeValue(forKey: stale) }
+        }
         persistSizes()
         revision &+= 1
     }

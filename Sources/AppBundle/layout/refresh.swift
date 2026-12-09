@@ -62,43 +62,68 @@ private var pendingActivation: RefreshActivationContext? {
 }
 
 private struct WorkspaceLayoutStateSnapshot: Equatable {
-    let workspaceTrees: [String]
-    let focusedWorkspace: String
+    let workspaceTreeHashes: [Int]
+    let focusedWorkspace: ObjectIdentifier
     let focusedWindowId: UInt32?
-    let selectionGeneration: UInt64
+    let selectionGeneration: Generation
 
     @MainActor
     static func capture() -> Self {
-        func nodeSignature(_ node: TreeNode) -> String {
+        // Hash combine instead of building one large String per node: this runs
+        // twice per AX event over every workspace, and equality within this
+        // process is all the comparison at the call site needs.
+        func hashTree(_ node: TreeNode, _ hasher: inout Hasher) {
             if let window = node as? Window {
-                return "w\(window.windowId):inactive-tab=\(window.isInactiveWindowTab):minimum=\(window.minimumLayoutSize)"
+                hasher.combine("w")
+                hasher.combine(window.windowId)
+                hasher.combine(window.isInactiveWindowTab)
+                hasher.combine(window.minimumLayoutSize.width)
+                hasher.combine(window.minimumLayoutSize.height)
+                return
             }
             guard let container = node as? TilingContainer else {
-                return "n[\(node.children.map(nodeSignature).joined(separator: ","))]"
+                hasher.combine("n")
+                hasher.combine(node.children.count)
+                for child in node.children { hashTree(child, &hasher) }
+                return
             }
-            let children = container.children.map { child in
-                let weight = child.getWeight(container.orientation)
-                let scrollWidth = child.scrollingColumnWidth.map(String.init(describing:)) ?? "nil"
-                return "\(weight):scroll-width=\(scrollWidth):\(nodeSignature(child))"
+            hasher.combine("c")
+            hasher.combine(container.layout.rawValue)
+            hasher.combine(container.orientation.rawValue)
+            hasher.combine(container.isMasterStack)
+            hasher.combine(container.masterRatio ?? -1)
+            hasher.combine(String(describing: container.appliedMasterConfig))
+            hasher.combine(container.dwindleOrientation?.rawValue ?? "nil")
+            for ratio in container.dwindleChildRatios { hasher.combine(ratio) }
+            for child in container.children {
+                hasher.combine(child.getWeight(container.orientation))
+                hasher.combine(child.scrollingColumnWidth ?? -1)
+                hashTree(child, &hasher)
             }
-            let masterRatio = container.masterRatio.map(String.init(describing:)) ?? "nil"
-            let dwindleOrientation = container.dwindleOrientation.map(String.init(describing:)) ?? "nil"
-            let masterConfig = String(describing: container.appliedMasterConfig)
-            return "c:\(container.layout):\(container.orientation):master-stack=\(container.isMasterStack):master=\(masterRatio):master-config=\(masterConfig):dwindle=\(dwindleOrientation):\(container.dwindleChildRatios)[\(children.joined(separator: ","))]"
         }
 
-        let trees = Workspace.all.map { workspace in
-            let floating = workspace.floatingWindows.map {
-                "\($0.windowId):\(String(describing: $0.lastKnownActualRect))"
-            }.joined(separator: ",")
+        let hashes = Workspace.all.map { workspace in
+            var hasher = Hasher()
+            hasher.combine(ObjectIdentifier(workspace))
+            hasher.combine(workspace.arrangement.rawValue)
             let monitor = workspace.workspaceMonitor
-            let visible = monitor.visibleRect
-            return "\(ObjectIdentifier(workspace)):\(workspace.arrangement):\(monitor.displayUUID ?? monitor.name):\(visible):\(nodeSignature(workspace.rootTilingContainer)):f[\(floating)]"
+            hasher.combine(monitor.displayUUID ?? monitor.name)
+            hasher.combine(monitor.visibleRect.width)
+            hasher.combine(monitor.visibleRect.height)
+            hashTree(workspace.rootTilingContainer, &hasher)
+            for floating in workspace.floatingWindows {
+                hasher.combine(floating.windowId)
+                hasher.combine(floating.lastKnownActualRect?.width ?? -1)
+                hasher.combine(floating.lastKnownActualRect?.height ?? -1)
+                hasher.combine(floating.lastKnownActualRect?.topLeftX ?? -1)
+                hasher.combine(floating.lastKnownActualRect?.topLeftY ?? -1)
+            }
+            return hasher.finalize()
         }
-        return Self(workspaceTrees: trees,
-                    focusedWorkspace: String(describing: ObjectIdentifier(focus.workspace)),
+        return Self(workspaceTreeHashes: hashes,
+                    focusedWorkspace: ObjectIdentifier(focus.workspace),
                     focusedWindowId: focus.windowOrNil?.windowId,
-                    selectionGeneration: runtime.refresh.workspaceSelectionGeneration)
+                    selectionGeneration: runtime.refresh.currentSelectionGeneration)
     }
 }
 

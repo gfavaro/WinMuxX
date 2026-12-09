@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct SettingsGapSlider: View {
+    let model: ShortcutSettingsModel
     let id: String
     let title: String
     @Binding var value: Int
@@ -8,7 +9,6 @@ struct SettingsGapSlider: View {
     let help: String
     let savedValue: Int
     let save: () -> Void
-    private var model = ShortcutSettingsModel.shared
     @FocusState private var numberFocused: Bool
     @State private var dragging = false
     @State private var maximum = 0

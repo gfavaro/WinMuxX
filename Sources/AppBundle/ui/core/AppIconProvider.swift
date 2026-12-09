@@ -24,6 +24,7 @@ func appIconImage(bundleIdentifier: String?, bundlePath: String?) -> NSImage? {
 
     guard let icon else { return nil }
     icon.isTemplate = false
+    if appIconCache.count >= 256 { appIconCache.removeAll() }
     appIconCache[cacheKey] = icon
     return icon
 }

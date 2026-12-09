@@ -13,6 +13,11 @@ final class FrameRecovery {
     /// `retile` renews every window's budget.
     func reset() { budgets.removeAll() }
 
+    func forget(_ windowId: UInt32) {
+        budgets.removeValue(forKey: windowId)
+        pending.removeValue(forKey: windowId)?.cancel()
+    }
+
     func leavesAlone(_ id: UInt32, tile: Rect) -> Bool { budgets[id]?.isExhausted(on: tile) == true }
 
     /// A geometry change the user did not make. Windows without a tile refresh at once, as
