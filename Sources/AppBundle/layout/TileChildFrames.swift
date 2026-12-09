@@ -3,13 +3,13 @@ import Common
 
 extension TilingContainer {
     @MainActor
-    func tileChildFrames(in rect: Rect, gaps: ResolvedGaps, weightAt: ((TreeNode) -> CGFloat)? = nil) -> [(physical: Rect, virtual: Rect, weight: CGFloat)] {
+    func tileChildFrames(in rect: Rect, gaps: ResolvedGaps, weightAt: ((TreeNode) -> CGFloat)? = nil, snapshotCache: MinimumSnapshotCache? = nil) -> [(physical: Rect, virtual: Rect, weight: CGFloat)] {
         let children = children
         guard !children.isEmpty else { return [] }
         let axis = orientation
         let horizontal = axis == .h
         let weights = children.map { weightAt?($0) ?? $0.getWeight(axis) }
-        let minimums = children.map { $0.minimumLayoutExtent(along: axis, gaps: gaps, rect: rect) }
+        let minimums = children.map { $0.minimumLayoutExtent(along: axis, gaps: gaps, rect: rect, snapshotCache: snapshotCache) }
         let calculated = TileLayoutGeometry.calculate(TileLayoutInput(
             origin: rect.topLeftCorner, size: rect.size, horizontal: horizontal,
             innerGap: CGFloat(gaps.inner.get(axis).toDouble()), weights: weights,

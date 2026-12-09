@@ -3,8 +3,8 @@ import Common
 
 extension TilingContainer {
     @MainActor
-    func dwindleMinimumExtent(along axis: Orientation, rect: Rect, gaps: ResolvedGaps) -> CGFloat {
-        let snapshots = children.map(makeLayoutMinimumSnapshot)
+    func dwindleMinimumExtent(along axis: Orientation, rect: Rect, gaps: ResolvedGaps, snapshotCache: MinimumSnapshotCache? = nil) -> CGFloat {
+        let snapshots = children.map { makeLayoutMinimumSnapshot($0, cache: snapshotCache) }
         let settings = DwindleMinimumSettings(orientationHorizontal: dwindleOrientation.map { $0 == .h }, shares: dwindleChildShares)
         let node = LayoutMinimumSnapshot.container(layout: .dwindle, horizontal: orientation == .h,
             children: snapshots, dwindle: settings, tabChrome: .zero)
@@ -15,7 +15,7 @@ extension TilingContainer {
     }
 
     @MainActor
-    func dwindleChildFrames(in rect: Rect, gaps: ResolvedGaps, ratioAt: ((Int) -> CGFloat)? = nil, enforceMinimums: Bool = true) -> [Rect] {
+    func dwindleChildFrames(in rect: Rect, gaps: ResolvedGaps, ratioAt: ((Int) -> CGFloat)? = nil, enforceMinimums: Bool = true, snapshotCache: MinimumSnapshotCache? = nil) -> [Rect] {
         let children = children
         var shares = dwindleChildShares
         if let ratioAt, shares.count > 1 {
@@ -32,17 +32,27 @@ extension TilingContainer {
         }
         let input = DwindleLayoutInput(origin: rect.topLeftCorner, size: rect.size,
             horizontalGap: CGFloat(gaps.inner.horizontal.toDouble()), verticalGap: CGFloat(gaps.inner.vertical.toDouble()),
-            children: children.map(makeLayoutMinimumSnapshot),
+            children: children.map { makeLayoutMinimumSnapshot($0, cache: snapshotCache) },
             orientationHorizontal: dwindleOrientation.map { $0 == .h }, shares: shares,
             enforceMinimums: enforceMinimums)
         return DwindleLayoutGeometry.calculate(input).map { Rect(topLeftX: $0.minX, topLeftY: $0.minY, width: $0.width, height: $0.height) }
     }
 }
 
+/// Per-layout-pass memo for subtree minimum snapshots, keyed by node identity.
+/// A snapshot depends only on tree structure and current minimum sizes, both
+/// fixed for the pass (a minimum learned mid-pass applies from the next pass).
 @MainActor
-func makeLayoutMinimumSnapshot(_ node: TreeNode) -> LayoutMinimumSnapshot {
+final class MinimumSnapshotCache {
+    var snapshots: [ObjectIdentifier: LayoutMinimumSnapshot] = [:]
+}
+
+@MainActor
+func makeLayoutMinimumSnapshot(_ node: TreeNode, cache: MinimumSnapshotCache? = nil) -> LayoutMinimumSnapshot {
+    if let cache, let cached = cache.snapshots[ObjectIdentifier(node)] { return cached }
+    let result: LayoutMinimumSnapshot
     switch node.nodeCases {
-    case .window(let window): return .window(window.minimumLayoutSize)
+    case .window(let window): result = .window(window.minimumLayoutSize)
     case .tilingContainer(let container):
         let children = container.children
         let chrome = container.layout == .tabGroup && container.showsWindowTabs
@@ -51,11 +61,13 @@ func makeLayoutMinimumSnapshot(_ node: TreeNode) -> LayoutMinimumSnapshot {
             ? DwindleMinimumSettings(orientationHorizontal: container.dwindleOrientation.map { $0 == .h },
                 shares: container.dwindleChildShares)
             : nil
-        return .container(layout: container.layout, horizontal: container.orientation == .h,
-            children: children.map(makeLayoutMinimumSnapshot), dwindle: dwindle,
+        result = .container(layout: container.layout, horizontal: container.orientation == .h,
+            children: children.map { makeLayoutMinimumSnapshot($0, cache: cache) }, dwindle: dwindle,
             tabChrome: chrome)
-    default: return .window(.zero)
+    default: result = .window(.zero)
     }
+    cache?.snapshots[ObjectIdentifier(node)] = result
+    return result
 }
 
 extension TilingContainer {
@@ -76,9 +88,9 @@ extension TilingContainer {
                           fullRectForMasterAndTabGroup: Bool = false,
                           weightAt: ((TreeNode) -> CGFloat)? = nil,
                           dwindleRatioAt: ((Int) -> CGFloat)? = nil,
-                          enforceMinimums: Bool = true) -> [(node: TreeNode, frame: Rect, virtualFrame: Rect, weight: CGFloat?)] {
+                          enforceMinimums: Bool = true, snapshotCache: MinimumSnapshotCache? = nil) -> [(node: TreeNode, frame: Rect, virtualFrame: Rect, weight: CGFloat?)] {
         func tileFrames() -> [(node: TreeNode, frame: Rect, virtualFrame: Rect, weight: CGFloat?)] {
-            zip(children, tileChildFrames(in: rect, gaps: gaps, weightAt: weightAt)).map { child, frame in
+            zip(children, tileChildFrames(in: rect, gaps: gaps, weightAt: weightAt, snapshotCache: snapshotCache)).map { child, frame in
                 (node: child, frame: physical ? frame.physical : frame.virtual, virtualFrame: frame.virtual, weight: frame.weight)
             }
         }
@@ -88,7 +100,7 @@ extension TilingContainer {
         switch asLayout ?? layout {
         case .dwindle:
             return zip(children, dwindleChildFrames(in: rect, gaps: gaps, ratioAt: dwindleRatioAt,
-                                                    enforceMinimums: enforceMinimums)).map {
+                                                    enforceMinimums: enforceMinimums, snapshotCache: snapshotCache)).map {
                 (node: $0.0, frame: $0.1, virtualFrame: $0.1, weight: nil)
             }
         case .tiles:

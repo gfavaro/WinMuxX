@@ -5,6 +5,7 @@ import Common
 @MainActor
 func dwindleGeometry(in workspace: Workspace, weightMap: WindowResizePreviewWeightMap = .init(), physical: Bool = false) -> [ObjectIdentifier: Rect] {
     var result: [ObjectIdentifier: Rect] = [:]
+    let snapshotCache = MinimumSnapshotCache()
     let gaps = ResolvedGaps(gaps: config.gaps, monitor: workspace.workspaceMonitor)
     @MainActor
     func visit(_ node: TreeNode, _ rect: Rect) {
@@ -38,7 +39,7 @@ func dwindleGeometry(in workspace: Workspace, weightMap: WindowResizePreviewWeig
                         }
                         return weight
                     },
-                    dwindleRatioAt: { ratios[$0] }, enforceMinimums: physical)
+                    dwindleRatioAt: { ratios[$0] }, enforceMinimums: physical, snapshotCache: snapshotCache)
                 for frame in frames { visit(frame.node, frame.frame) }
         }
     }

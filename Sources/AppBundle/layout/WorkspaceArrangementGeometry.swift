@@ -11,7 +11,7 @@ struct WorkspaceGroupFrame {
 extension Workspace {
     /// Both rendering and directional navigation consume these workspace slots.
     @MainActor
-    func arrangementGroupFrames(in rect: Rect, gaps: ResolvedGaps) -> [WorkspaceGroupFrame] {
+    func arrangementGroupFrames(in rect: Rect, gaps: ResolvedGaps, snapshotCache: MinimumSnapshotCache? = nil) -> [WorkspaceGroupFrame] {
         let groups = workspaceLayoutUnits
         guard !groups.isEmpty else { return [] }
         switch arrangement {
@@ -43,8 +43,8 @@ extension Workspace {
                 let mainFrames = TileLayoutGeometry.calculate(TileLayoutInput(
                     origin: rect.topLeftCorner, size: rect.size, horizontal: axis == .h,
                     innerGap: CGFloat(gaps.inner.get(axis)), weights: [ratio, 1 - ratio],
-                    minimumExtents: [groups[primary].minimumLayoutExtent(along: axis, gaps: gaps, rect: rect),
-                        stack.map { $0.minimumLayoutExtent(along: axis, gaps: gaps, rect: rect) }.max() ?? 0],
+                    minimumExtents: [groups[primary].minimumLayoutExtent(along: axis, gaps: gaps, rect: rect, snapshotCache: snapshotCache),
+                        stack.map { $0.minimumLayoutExtent(along: axis, gaps: gaps, rect: rect, snapshotCache: snapshotCache) }.max() ?? 0],
                     master: true, reversed: config.master.side.isReversed))
                 guard mainFrames.count == 2 else { return [] }
                 var result = [WorkspaceGroupFrame(node: groups[primary], physical: mainFrames[0].physical.layoutRect,
@@ -54,7 +54,7 @@ extension Workspace {
                 let stackFrames = TileLayoutGeometry.calculate(TileLayoutInput(
                     origin: stackRect.topLeftCorner, size: stackRect.size, horizontal: stackAxis == .h,
                     innerGap: CGFloat(gaps.inner.get(stackAxis)), weights: Array(repeating: 1, count: stack.count),
-                    minimumExtents: stack.map { $0.minimumLayoutExtent(along: stackAxis, gaps: gaps, rect: stackRect) },
+                    minimumExtents: stack.map { $0.minimumLayoutExtent(along: stackAxis, gaps: gaps, rect: stackRect, snapshotCache: snapshotCache) },
                     master: true, reversed: false))
                 result += zip(stack, stackFrames).map { node, frame in
                     WorkspaceGroupFrame(node: node, physical: frame.physical.layoutRect,

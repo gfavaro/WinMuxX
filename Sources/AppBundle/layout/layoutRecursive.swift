@@ -106,7 +106,7 @@ private func layoutWorkspaceGroups(in rect: Rect, _ context: LayoutContext) asyn
     let workspace = context.workspace
     let scrolling = workspace.arrangement == .scrolling
     if scrolling { workspace.scrollToFocusedColumnIfNeeded() }
-    let frames = workspace.arrangementGroupFrames(in: rect, gaps: context.resolvedGaps)
+    let frames = workspace.arrangementGroupFrames(in: rect, gaps: context.resolvedGaps, snapshotCache: context.minimumSnapshotCache)
     let viewport = scrolling ? workspace.scrollingMetrics.geometry.area : nil
     let pinned = scrolling ? workspace.pinnedScrollingColumn : nil
     for frame in frames {
@@ -194,6 +194,7 @@ private func canReuseLastAppliedWindowFrame(previousPhysicalRect: Rect?, nextPhy
 private struct LayoutContext {
     let workspace: Workspace
     let resolvedGaps: ResolvedGaps
+    let minimumSnapshotCache = MinimumSnapshotCache()
 
     @MainActor
     init(_ workspace: Workspace) {
@@ -261,7 +262,7 @@ extension TilingContainer {
     @MainActor
     fileprivate func layoutTiles(_ point: CGPoint, width: CGFloat, height: CGFloat, virtual: Rect, _ context: LayoutContext) async throws {
         let rect = Rect(topLeftX: point.x, topLeftY: point.y, width: width, height: height)
-        let frames = splitChildFrames(in: rect, gaps: context.resolvedGaps)
+        let frames = splitChildFrames(in: rect, gaps: context.resolvedGaps, snapshotCache: context.minimumSnapshotCache)
         if layout == .master, frames.count == 2, width > 0, height > 0, let weight = frames[0].weight {
             masterRatio = weight / rect.getDimension(orientation)
         }
@@ -283,7 +284,7 @@ extension TilingContainer {
     @MainActor
     fileprivate func layoutDwindle(_ point: CGPoint, width: CGFloat, height: CGFloat, virtual: Rect, _ context: LayoutContext) async throws {
         let rect = Rect(topLeftX: point.x, topLeftY: point.y, width: width, height: height)
-        let frames = splitChildFrames(in: rect, gaps: context.resolvedGaps, asLayout: .dwindle)
+        let frames = splitChildFrames(in: rect, gaps: context.resolvedGaps, asLayout: .dwindle, snapshotCache: context.minimumSnapshotCache)
         for frame in frames {
             let child = frame.node
             guard child.parent === self else { continue } // left while a sibling was laid out
@@ -369,7 +370,7 @@ func fitLayoutSizes(_ requested: [CGFloat], minimums: [CGFloat], total: CGFloat)
 
 @MainActor
 extension TreeNode {
-    func minimumLayoutExtent(along axis: Orientation, gaps: ResolvedGaps? = nil, rect: Rect? = nil) -> CGFloat {
+    func minimumLayoutExtent(along axis: Orientation, gaps: ResolvedGaps? = nil, rect: Rect? = nil, snapshotCache: MinimumSnapshotCache? = nil) -> CGFloat {
         let gaps = gaps ?? ResolvedGaps(gaps: config.gaps, monitor: nodeMonitor ?? mainMonitor)
         switch nodeCases {
             case .window(let window):
@@ -379,11 +380,11 @@ extension TreeNode {
                 let rect = rect ?? container.lastAppliedLayoutPhysicalRect ?? container.nodeMonitor?.visibleRectPaddedByOuterGaps
                 if container.layout == .dwindle {
                     if let rect {
-                        return container.dwindleMinimumExtent(along: axis, rect: rect, gaps: gaps)
+                        return container.dwindleMinimumExtent(along: axis, rect: rect, gaps: gaps, snapshotCache: snapshotCache)
                     }
                     // No area to measure a dwindle split in: fall back to the
                     // generic tile-like reduction over the children's minimums.
-                    let minimums = container.children.map { $0.minimumLayoutExtent(along: axis, gaps: gaps, rect: rect) }
+                    let minimums = container.children.map { $0.minimumLayoutExtent(along: axis, gaps: gaps, rect: rect, snapshotCache: snapshotCache) }
                     guard !minimums.isEmpty else { return 0 }
                     return container.orientation == axis
                         ? minimums.reduce(0, +) + CGFloat(gaps.inner.get(axis).toDouble()) * CGFloat(minimums.count - 1)
@@ -393,7 +394,7 @@ extension TreeNode {
                 // core Dwindle placement measures with: nested dwindle
                 // children are measured in their share's area, as placed.
                 let snapshotRect = rect.map { CGRect(x: $0.minX, y: $0.minY, width: $0.width, height: $0.height) } ?? .zero
-                return makeLayoutMinimumSnapshot(self).extent(horizontal: axis == .h, in: snapshotRect,
+                return makeLayoutMinimumSnapshot(self, cache: snapshotCache).extent(horizontal: axis == .h, in: snapshotRect,
                     gap: CGSize(width: CGFloat(gaps.inner.horizontal.toDouble()), height: CGFloat(gaps.inner.vertical.toDouble())))
             default: return 0
         }
