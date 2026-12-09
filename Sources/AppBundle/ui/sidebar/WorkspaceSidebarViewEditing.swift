@@ -218,6 +218,29 @@ extension WorkspaceSidebarView {
         return workspaceSidebarSearchSelections(workspaces: workspaces, includeWorkspaceHeaders: searchText.isEmpty)
     }
 
+    /// First other project with matches for the current search, for the
+    /// empty-page "Show in …" jump. Nil when not searching or when no other
+    /// project matches.
+    func searchMatchProjectOutside(_ projectId: WorkspaceProjectId) -> WorkspaceSidebarProjectViewModel? {
+        guard !searchText.isEmpty else { return nil }
+        let visibleWorkspacesByProject = workspaceSidebarVisibleWorkspacesByProject(
+            workspaces: snapshot.workspaces,
+            selectedScopeId: snapshot.selectedMonitorScopeId,
+            focusedMonitorScopeId: snapshot.focusedMonitorScopeId,
+            browsedProjectId: browsedProjectId,
+        )
+        let filteredWorkspacesByProject = workspaceSidebarFilteredWorkspacesByProject(
+            visibleWorkspacesByProject,
+            projects: snapshot.projects,
+            query: searchText,
+        )
+        return workspaceSidebarFirstProjectWithSearchMatches(
+            filteredWorkspacesByProject: filteredWorkspacesByProject,
+            projects: snapshot.projects,
+            excluding: projectId,
+        )
+    }
+
     func currentFilteredProjectWorkspaces() -> [WorkspaceSidebarWorkspaceViewModel] {
         let visibleWorkspacesByProject = workspaceSidebarVisibleWorkspacesByProject(
             workspaces: snapshot.workspaces,

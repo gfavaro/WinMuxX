@@ -315,6 +315,13 @@ extension WorkspaceSidebarView {
                         Button("Clear") { finishSidebarSearch(clearText: true) }
                             .buttonStyle(.link)
                             .font(.system(size: 12))
+                        if let otherProject = searchMatchProjectOutside(projectId) {
+                            Button("Show in \(otherProject.displayName)") {
+                                actions.send(.selectProject(otherProject.id))
+                            }
+                            .buttonStyle(.link)
+                            .font(.system(size: 12))
+                        }
                         Spacer()
                     }
                     .padding(.horizontal, workspaceSidebarRowHorizontalPadding)

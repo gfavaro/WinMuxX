@@ -25,6 +25,17 @@ func workspaceSidebarShowsNoSearchMatches(query: String, pageWorkspaces: [Worksp
     pageWorkspaces.isEmpty && !workspaceSidebarSearchTerms(query).isEmpty
 }
 
+/// The first project (in sidebar order) other than `excludedProjectId` that
+/// has search matches, so an empty page can offer to jump to where the
+/// matches actually are instead of dead-ending at "No matches".
+func workspaceSidebarFirstProjectWithSearchMatches(
+    filteredWorkspacesByProject: [WorkspaceProjectId: [WorkspaceSidebarWorkspaceViewModel]],
+    projects: [WorkspaceSidebarProjectViewModel],
+    excluding excludedProjectId: WorkspaceProjectId,
+) -> WorkspaceSidebarProjectViewModel? {
+    projects.first { $0.id != excludedProjectId && !(filteredWorkspacesByProject[$0.id] ?? []).isEmpty }
+}
+
 private func workspaceSidebarFilteredWorkspace(
     _ workspace: WorkspaceSidebarWorkspaceViewModel,
     projectName: String?,
