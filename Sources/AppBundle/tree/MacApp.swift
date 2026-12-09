@@ -669,7 +669,10 @@ final class MacApp: AbstractApp {
             job.cancel()
         }
         setFrameJobs = [:]
-        retiring?.runInLoopAsync { [windows, destroyedWindows, animatedSizes, appAxSubscriptions, axApp, axAppFastTimeout] job in
+        // Final job: closes the run loop to new work first, so a caller that
+        // captured the thread before retirement fails fast instead of being
+        // dropped silently when the loop stops below.
+        retiring?.runFinalRunLoopJob { [windows, destroyedWindows, animatedSizes, appAxSubscriptions, axApp, axAppFastTimeout] job in
             animatedSizes.destroy()
             appAxSubscriptions.destroy() // Destroy AX objects in reverse order of their creation
             windows.destroy()
