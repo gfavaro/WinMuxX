@@ -174,6 +174,14 @@ extension WorkspaceSidebarWorkspaceSection {
         }
     }
 
+    /// Double-click (and the VoiceOver Rename action) on the header: begin
+    /// renaming this workspace, matching the context-menu entry. Available
+    /// in every mode the context menu is; a no-op while already renaming.
+    func handleHeaderDoubleClick() {
+        guard !isRenamingWorkspace else { return }
+        onBeginRenameWorkspace()
+    }
+
     func handlePayloadDrop(_ payload: WorkspaceSidebarDragPayload) {
         guard !workspaceSidebarPayload(payload, comesFromWorkspace: workspace.name) else {
             actions.send(.clearDropPreview)
@@ -372,10 +380,12 @@ extension WorkspaceSidebarWorkspaceSection {
         .buttonStyle(.plain)
         .workspaceAccessibility(name: workspaceTitle(workspace.displayName), isFocused: workspace.isFocused, shownOn: shownOnDisplayName)
         .accessibilityActions {
+            Button("Rename") { handleHeaderDoubleClick() }
             Button("Move Up") { moveWorkspaceByAccessibility(offset: -1) }
             Button("Move Down") { moveWorkspaceByAccessibility(offset: 1) }
         }
-        .help("Click to focus · Drag to reorder")
+        .help("Click to focus · Double-click to rename · Drag to reorder")
+        .simultaneousGesture(TapGesture(count: 2).onEnded { handleHeaderDoubleClick() })
         .onHover { hovering in
             if hovering { NSCursor.openHand.set() } else { NSCursor.arrow.set() }
         }
