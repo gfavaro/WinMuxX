@@ -61,72 +61,6 @@ private var pendingActivation: RefreshActivationContext? {
     set { runtime.refresh.pendingActivation = newValue }
 }
 
-private struct WorkspaceLayoutStateSnapshot: Equatable {
-    let workspaceTreeHashes: [Int]
-    let focusedWorkspace: ObjectIdentifier
-    let focusedWindowId: UInt32?
-    let selectionGeneration: Generation
-
-    @MainActor
-    static func capture() -> Self {
-        // Hash combine instead of building one large String per node: this runs
-        // twice per AX event over every workspace, and equality within this
-        // process is all the comparison at the call site needs.
-        func hashTree(_ node: TreeNode, _ hasher: inout Hasher) {
-            if let window = node as? Window {
-                hasher.combine("w")
-                hasher.combine(window.windowId)
-                hasher.combine(window.isInactiveWindowTab)
-                hasher.combine(window.minimumLayoutSize.width)
-                hasher.combine(window.minimumLayoutSize.height)
-                return
-            }
-            guard let container = node as? TilingContainer else {
-                hasher.combine("n")
-                hasher.combine(node.children.count)
-                for child in node.children { hashTree(child, &hasher) }
-                return
-            }
-            hasher.combine("c")
-            hasher.combine(container.layout.rawValue)
-            hasher.combine(container.orientation.rawValue)
-            hasher.combine(container.isMasterStack)
-            hasher.combine(container.masterRatio ?? -1)
-            hasher.combine(String(describing: container.appliedMasterConfig))
-            hasher.combine(container.dwindleOrientation?.rawValue ?? "nil")
-            for ratio in container.dwindleChildRatios { hasher.combine(ratio) }
-            for child in container.children {
-                hasher.combine(child.getWeight(container.orientation))
-                hasher.combine(child.scrollingColumnWidth ?? -1)
-                hashTree(child, &hasher)
-            }
-        }
-
-        let hashes = Workspace.all.map { workspace in
-            var hasher = Hasher()
-            hasher.combine(ObjectIdentifier(workspace))
-            hasher.combine(workspace.arrangement.rawValue)
-            let monitor = workspace.workspaceMonitor
-            hasher.combine(monitor.displayUUID ?? monitor.name)
-            hasher.combine(monitor.visibleRect.width)
-            hasher.combine(monitor.visibleRect.height)
-            hashTree(workspace.rootTilingContainer, &hasher)
-            for floating in workspace.floatingWindows {
-                hasher.combine(floating.windowId)
-                hasher.combine(floating.lastKnownActualRect?.width ?? -1)
-                hasher.combine(floating.lastKnownActualRect?.height ?? -1)
-                hasher.combine(floating.lastKnownActualRect?.topLeftX ?? -1)
-                hasher.combine(floating.lastKnownActualRect?.topLeftY ?? -1)
-            }
-            return hasher.finalize()
-        }
-        return Self(workspaceTreeHashes: hashes,
-                    focusedWorkspace: ObjectIdentifier(focus.workspace),
-                    focusedWindowId: focus.windowOrNil?.windowId,
-                    selectionGeneration: runtime.refresh.currentSelectionGeneration)
-    }
-}
-
 func shouldRunWorkspaceLayoutAfterRefresh(event: RefreshSessionEvent, layoutStateChanged: Bool) -> Bool {
     switch event {
     case .ax(let notification)
@@ -350,16 +284,18 @@ private func performRefreshSession(
         try await $refreshSessionEvent.withValue(event) { try await layoutWorkspaces() }
         return true
     }
-    let layoutStateBeforeAXRefresh: WorkspaceLayoutStateSnapshot? = {
-        // Moved/resized/destroyed always relayout (shouldRunWorkspaceLayoutAfterRefresh),
-        // so capturing there pays two full-tree hashes for a discarded comparison.
+    // Captured for every event except moved/resized/destroyed, which always
+    // relayout (shouldRunWorkspaceLayoutAfterRefresh) and never consult it.
+    // A light session's follow-up full session uses the comparison to skip
+    // re-laying-out workspaces its barrier pass found unchanged.
+    let layoutStateBeforeRefresh: WorkspaceLayoutStateSnapshot? = {
         if case .ax(let notification) = event,
-           notification != kAXMovedNotification as String,
-           notification != kAXResizedNotification as String,
-           notification != kAXUIElementDestroyedNotification as String {
-            return WorkspaceLayoutStateSnapshot.capture()
+           notification == kAXMovedNotification as String
+            || notification == kAXResizedNotification as String
+            || notification == kAXUIElementDestroyedNotification as String {
+            return nil
         }
-        return nil
+        return WorkspaceLayoutStateSnapshot.capture()
     }()
     let focusSnapshot = captureRefreshSessionFocusSnapshot()
     let activation = pendingActivation
@@ -404,41 +340,44 @@ private func performRefreshSession(
                     try checkCancellation()
                     refreshModel()
                 }
-                let layoutStateChanged = layoutStateBeforeAXRefresh.map { $0 != WorkspaceLayoutStateSnapshot.capture() } ?? true
+                let layoutStateChanged = layoutStateBeforeRefresh.map { $0 != WorkspaceLayoutStateSnapshot.capture() } ?? true
+                let shouldSkipRelayout = layoutStateBeforeRefresh != nil && !layoutStateChanged
                 let shouldLayoutAfterAXRefresh = shouldRunWorkspaceLayoutAfterRefresh(
-					event: event, layoutStateChanged: layoutStateChanged)
+					event: event, layoutStateChanged: layoutStateChanged) && !shouldSkipRelayout
                 updateTrayText()
                 SecureInputPanel.shared.refresh()
                 if shouldLayoutWorkspaces && shouldLayoutAfterAXRefresh {
                     try await layoutWorkspaces()
                     didLayoutWorkspaces = true
                     try checkCancellation()
-                    if observation.known && shouldSyncFocusBackToMacOs(
-                        nativeFocused: nativeFocused,
-                        frontmostActivationPolicy: frontmostActivationPolicy,
-                        frontmostPid: frontmostApplication?.processIdentifier,
-                    ) {
-                        let logicalFocused = focus.windowOrNil
-                        if logicalFocused?.windowId != nativeFocused?.windowId {
-                            debugLog(.focus, "runRefreshSessionBlocking syncFocus event=\(event) nativeFocused=\(nativeFocused?.windowId.description ?? "nil") logicalFocused=\(logicalFocused?.windowId.description ?? "nil")"
-                            )
-                            logicalFocused?.nativeFocus()
-                        } else {
-                            // Cmd+Tab already reports the chosen AX window as focused, but
-                            // switching virtual workspaces can leave another window above it.
-                            if pendingActivation == activation, let window = logicalFocused as? MacWindow, !window.isHiddenInCorner,
-                               activation?.shouldRaise(
-                                   currentWorkspace: focus.workspace.name,
-                                   nativeWindowId: nativeFocused?.windowId, logicalWindowId: logicalFocused?.windowId,
-                                   frontmostPid: NSWorkspace.shared.frontmostApplication?.processIdentifier,
-                                   targetPid: window.macApp.pid,
-                                   currentSelectionGeneration: runtime.refresh.currentSelectionGeneration
-                               ) == true {
-                                window.macApp.nativeFocus(window.windowId, forceRaise: true)
-                            }
-                            debugLog(.focus, "runRefreshSessionBlocking skipSyncFocus event=\(event) nativeFocused=\(nativeFocused?.windowId.description ?? "nil") logicalFocused=\(logicalFocused?.windowId.description ?? "nil")"
-                            )
+                }
+                // Focus reconciliation runs even when the relayout is skipped:
+                // an unchanged snapshot does not imply native/logical focus agree.
+                if shouldLayoutWorkspaces, observation.known, shouldSyncFocusBackToMacOs(
+                    nativeFocused: nativeFocused,
+                    frontmostActivationPolicy: frontmostActivationPolicy,
+                    frontmostPid: frontmostApplication?.processIdentifier,
+                ) {
+                    let logicalFocused = focus.windowOrNil
+                    if logicalFocused?.windowId != nativeFocused?.windowId {
+                        debugLog(.focus, "runRefreshSessionBlocking syncFocus event=\(event) nativeFocused=\(nativeFocused?.windowId.description ?? "nil") logicalFocused=\(logicalFocused?.windowId.description ?? "nil")"
+                        )
+                        logicalFocused?.nativeFocus()
+                    } else {
+                        // Cmd+Tab already reports the chosen AX window as focused, but
+                        // switching virtual workspaces can leave another window above it.
+                        if pendingActivation == activation, let window = logicalFocused as? MacWindow, !window.isHiddenInCorner,
+                           activation?.shouldRaise(
+                               currentWorkspace: focus.workspace.name,
+                               nativeWindowId: nativeFocused?.windowId, logicalWindowId: logicalFocused?.windowId,
+                               frontmostPid: NSWorkspace.shared.frontmostApplication?.processIdentifier,
+                               targetPid: window.macApp.pid,
+                               currentSelectionGeneration: runtime.refresh.currentSelectionGeneration
+                           ) == true {
+                            window.macApp.nativeFocus(window.windowId, forceRaise: true)
                         }
+                        debugLog(.focus, "runRefreshSessionBlocking skipSyncFocus event=\(event) nativeFocused=\(nativeFocused?.windowId.description ?? "nil") logicalFocused=\(logicalFocused?.windowId.description ?? "nil")"
+                        )
                     }
                 }
                 await updateWorkspaceSidebarModel()
