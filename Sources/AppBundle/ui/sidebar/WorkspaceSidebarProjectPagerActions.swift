@@ -12,6 +12,7 @@ extension WorkspaceSidebarProjectPager {
                         projectDot(project, index: index)
                             .id(project.id)
                     }
+                    if projects.count <= 1 { newProjectButton }
                 }
                 .frame(width: sectionWidth, alignment: .center)
             }
