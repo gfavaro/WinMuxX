@@ -356,7 +356,14 @@ private func performRefreshSession(
         return true
     }
     let layoutStateBeforeAXRefresh: WorkspaceLayoutStateSnapshot? = {
-        if case .ax = event { return WorkspaceLayoutStateSnapshot.capture() }
+        // Moved/resized/destroyed always relayout (shouldRunWorkspaceLayoutAfterRefresh),
+        // so capturing there pays two full-tree hashes for a discarded comparison.
+        if case .ax(let notification) = event,
+           notification != kAXMovedNotification as String,
+           notification != kAXResizedNotification as String,
+           notification != kAXUIElementDestroyedNotification as String {
+            return WorkspaceLayoutStateSnapshot.capture()
+        }
         return nil
     }()
     let focusSnapshot = captureRefreshSessionFocusSnapshot()

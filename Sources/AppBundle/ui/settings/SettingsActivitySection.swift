@@ -18,7 +18,7 @@ struct SettingsActivitySection: View {
                         .disabled(!recorder.isRecording)
                 }
                 if recorder.isRecording {
-                    let events = Array(recorder.events.suffix(10).reversed())
+                    let events = recorder.recentEvents(10).reversed()
                     if events.isEmpty {
                         Text("No events recorded yet.").foregroundStyle(.secondary)
                     }

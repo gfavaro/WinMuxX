@@ -46,6 +46,11 @@ final class RuntimeEventRecorder {
         self.byteLimit = max(0, byteLimit)
     }
     var events: [Event] { (0..<count).compactMap { records[(head + $0) % records.count]?.event } }
+    /// The newest `limit` events in chronological order, without materializing the ring.
+    func recentEvents(_ limit: Int) -> [Event] {
+        let take = min(limit, count)
+        return ((count - take)..<count).compactMap { records[(head + $0) % records.count]?.event }
+    }
     func start() { reset(); isRecording = true }
     func stop() { isRecording = false; reset() }
     func reset() { records.removeAll(keepingCapacity: false); head = 0; count = 0; payloadBytes = 0; dropped = 0; eventCounts.removeAll() }

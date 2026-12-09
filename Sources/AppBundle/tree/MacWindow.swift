@@ -64,7 +64,15 @@ final class MacWindow: Window {
     }
 
     @MainActor static var allWindowsMap: [UInt32: MacWindow] = [:]
-    @MainActor static var allWindows: [MacWindow] { Array(allWindowsMap.values) }
+    @MainActor private static var cachedAllWindows: [MacWindow]?
+    @MainActor static var allWindows: [MacWindow] {
+        // Hot loops read this per refresh; the map only mutates at registration
+        // and garbageCollect, which both invalidate the cache.
+        if let cachedAllWindows { return cachedAllWindows }
+        let all = Array(allWindowsMap.values)
+        cachedAllWindows = all
+        return all
+    }
 
     @MainActor
     @discardableResult
@@ -108,6 +116,7 @@ final class MacWindow: Window {
         let window = MacWindow(windowId, macApp, lastFloatingSize: rect?.size, parent: data.parent, adaptiveWeight: data.adaptiveWeight, index: data.index)
         window.recordAuthoritativeActualRect(rect)
         allWindowsMap[windowId] = window
+        cachedAllWindows = nil
         WindowRecoveryController.shared.stageOriginalFrame(window, originalRect: rect)
 
         try await WindowDetectionOperations.shared.run(window) {
@@ -194,6 +203,7 @@ final class MacWindow: Window {
         reportedUnmovableWindows.remove(windowId)
         WindowBorderController.shared.remove(windowId: windowId)
         // macOS reuses window IDs; a later window must not inherit this one's corner radius.
+        MacWindow.cachedAllWindows = nil
         if MacWindow.allWindowsMap.removeValue(forKey: windowId) == nil {
             return
         }
