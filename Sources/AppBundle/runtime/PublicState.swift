@@ -108,13 +108,11 @@ func stateColorHex(_ color: NSColor) -> String {
     let workspaces = userFacingWorkspaces(orderedWorkspacesForPresentation(), focusedWorkspace: f.workspace)
     state["workspaces"] = .array(workspaces.enumerated().map { index, ws in
         var containers: [StateValue] = []
-        func visit(_ node: TreeNode) {
+        ws.rootTilingContainer.visitNodesRecursive { node in
             if let c = node as? TilingContainer {
                 containers.append(.object(["layout": .string(c.layout.rawValue), "orientation": .string(c.orientation.rawValue)]))
-                for child in c.children { visit(child) }
             }
         }
-        visit(ws.rootTilingContainer)
         return .object([
             "id": .string(ws.id.rawValue), "name": .string(ws.name),
             "displayName": .string(workspaceDisplayName(ws.name)), "order": .number(Double(index)),

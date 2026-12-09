@@ -1,7 +1,7 @@
 # ADR-016: Consistency remediation — fix drift now, stage structural unification
 
-- Status: Proposed (scope approved by the Product Manager on 2026-12-09; the
-  structural phases below are not yet accepted for implementation)
+- Status: Accepted by the Product Manager on 2026-12-09 (Phase 2 accepted
+  the same day; implemented in slices, progress below)
 - Date: 2026-12-09
 
 ## Context
@@ -35,7 +35,7 @@ or duplicate WinMuxX process in `doctor`; replace the one production `try!`
 (JSON string quoting in Settings) with a hand-written escaper; fix the
 `MoveWorkpsace…` filename typo.
 
-Phase 2 (proposed, needs explicit acceptance per item before implementation):
+Phase 2 (accepted 2026-12-09; implemented in slices — see progress below):
 
 - Unify the three Dwindle/Tile geometry stacks (`DwindleGeometry`,
   `DwindleLayoutGeometry`, `DwindleChildFrames`, legacy
@@ -91,6 +91,37 @@ Phase 1 is mechanical; the main risks are a missed test asserting an old
 brand string (mitigated by running the full gate) and Periphery's manual
 target being untested in CI by design. Phase 2 risks are recorded per item
 when each is proposed for acceptance.
+
+## Phase 2 progress (2026-12-09)
+
+Done, each verified by focused tests then the full gate:
+
+- `TreeNode.visitNodesRecursive(_:)` is the one preorder walker; the plain
+  traversals (leaf-window collection, Scrolling topology signature, public
+  state containers, window-tab container collection) use it. Pruning and
+  `nodeCases`-keyed walks (agent pane info/relations, tab-group walks) keep
+  their own recursion by design.
+- `TreeNode.minimumLayoutExtent` now reduces over `LayoutMinimumSnapshot`
+  (the same core Dwindle placement measures with) instead of re-implementing
+  tile/tab-group aggregation in `layoutRecursive.swift`; the root-Dwindle
+  delegation and the no-rectangle fallback are preserved exactly.
+
+Assessed and deferred with reasons (each is its own later slice, not done
+silently here):
+
+- The Dwindle/Tile *walkers* (`dwindleGeometry`, `layoutRecursive`,
+  `DwindleExplicitTree`) already converge on the shared pure cores
+  (`DwindleLayoutGeometry.calculate`, `TileLayoutGeometry`,
+  `LayoutMinimumSnapshot`); merging the walkers themselves is a separate
+  proposal, since their outputs and side effects differ.
+- A shared generation-token type: generation values cross into runtime
+  event records and tests as `UInt64`, so a distinct type is an API change
+  rippling through event recording; wrap counters only with that slice.
+- Singleton/`Task {}` convergence onto `WinMuxRuntime`, the
+  abstract-by-`die` `Window` base, fatal-idiom convergence, search-field
+  coordinator sharing (focus logic genuinely differs per surface), and
+  Settings persistence shims (one-line delegations with per-view model
+  sources): each assessed; none is a mechanical dedup, so none was forced.
 
 ## Evidence
 

@@ -40,7 +40,7 @@ extension TilingContainer {
 }
 
 @MainActor
-private func makeLayoutMinimumSnapshot(_ node: TreeNode) -> LayoutMinimumSnapshot {
+func makeLayoutMinimumSnapshot(_ node: TreeNode) -> LayoutMinimumSnapshot {
     switch node.nodeCases {
     case .window(let window): return .window(window.minimumLayoutSize)
     case .tilingContainer(let container):

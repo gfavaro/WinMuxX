@@ -2,17 +2,17 @@ import AppKit
 import Common
 
 extension TreeNode {
-    private func visit(node: TreeNode, result: inout [Window]) {
-        if let node = node as? Window {
-            result.append(node)
-        }
-        for child in node.children {
-            visit(node: child, result: &result)
+    /// Preorder traversal of this node and its descendants. Traversals that
+    /// prune (skip a subtree) or key off `nodeCases` keep their own recursion.
+    func visitNodesRecursive(_ body: (TreeNode) -> Void) {
+        body(self)
+        for child in children {
+            child.visitNodesRecursive(body)
         }
     }
     var allLeafWindowsRecursive: [Window] {
         var result: [Window] = []
-        visit(node: self, result: &result)
+        visitNodesRecursive { if let window = $0 as? Window { result.append(window) } }
         return result
     }
 

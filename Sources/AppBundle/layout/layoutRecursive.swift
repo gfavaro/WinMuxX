@@ -371,21 +371,25 @@ extension TreeNode {
                 let minimum = window.minimumLayoutSize
                 return axis == .h ? minimum.width : minimum.height
             case .tilingContainer(let container):
-                let children = container.children
                 let rect = rect ?? container.lastAppliedLayoutPhysicalRect ?? container.nodeMonitor?.visibleRectPaddedByOuterGaps
-                if container.layout == .dwindle, let rect {
-                    return container.dwindleMinimumExtent(along: axis, rect: rect, gaps: gaps)
+                if container.layout == .dwindle {
+                    if let rect {
+                        return container.dwindleMinimumExtent(along: axis, rect: rect, gaps: gaps)
+                    }
+                    // No area to measure a dwindle split in: fall back to the
+                    // generic tile-like reduction over the children's minimums.
+                    let minimums = container.children.map { $0.minimumLayoutExtent(along: axis, gaps: gaps, rect: rect) }
+                    guard !minimums.isEmpty else { return 0 }
+                    return container.orientation == axis
+                        ? minimums.reduce(0, +) + CGFloat(gaps.inner.get(axis).toDouble()) * CGFloat(minimums.count - 1)
+                        : minimums.max() ?? 0
                 }
-                let minimums = children.map { $0.minimumLayoutExtent(along: axis, gaps: gaps, rect: rect) }
-                guard !minimums.isEmpty else { return 0 }
-                if container.layout == .tabGroup {
-                    let chrome = container.showsWindowTabs
-                        ? windowTabGroupChromeSize(headerHeight: resolvedWindowTabReservedHeight()) : .zero
-                    return (minimums.max() ?? 0) + (axis == .h ? chrome.width : chrome.height)
-                }
-                return container.orientation == axis
-                    ? minimums.reduce(0, +) + CGFloat(gaps.inner.get(axis).toDouble()) * CGFloat(minimums.count - 1)
-                    : minimums.max() ?? 0
+                // One shared snapshot reducing over the subtree, the same
+                // core Dwindle placement measures with: nested dwindle
+                // children are measured in their share's area, as placed.
+                let snapshotRect = rect.map { CGRect(x: $0.minX, y: $0.minY, width: $0.width, height: $0.height) } ?? .zero
+                return makeLayoutMinimumSnapshot(self).extent(horizontal: axis == .h, in: snapshotRect,
+                    gap: CGSize(width: CGFloat(gaps.inner.horizontal.toDouble()), height: CGFloat(gaps.inner.vertical.toDouble())))
             default: return 0
         }
     }
