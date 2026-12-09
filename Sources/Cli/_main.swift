@@ -161,6 +161,7 @@ func runSubscribe(_ connection: NWConnection, _ args: StrArrSlice, windowId: UIn
         exit(1, err: "Failed to write to server socket: \(e)")
     }
 
+    // Subscriptions are open-ended streams: no read timeout, ends on disconnect or Ctrl-C.
     while true {
         switch await connection.readNonAtomic() {
             case .success(let data):
@@ -181,7 +182,7 @@ func run(_ connection: NWConnection, _ args: StrArrSlice, stdin: String, windowI
         exit(1, err: "Failed to write to server socket: \(e)")
     }
 
-    switch await connection.readNonAtomic() {
+    switch await connection.readNonAtomic(timeout: .seconds(120)) {
         case .success(let answer):
             return (try? JSONDecoder().decode(ServerAnswer.self, from: answer)) ?? exitT(1, err: "Failed to parse server response: \(String(data: answer, encoding: .utf8).prettyDescription)")
         case .failure(let error):

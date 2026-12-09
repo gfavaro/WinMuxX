@@ -41,7 +41,13 @@ private func newConnection(_ connection: NWConnection) async { // todo add exit 
     func answerToClient(_ ans: ServerAnswer) async {
         _ = await connection.writeAtomic(ans)
     }
+    var requestCount = 0
     while true {
+        requestCount += 1
+        if requestCount > 1000 {
+            await answerToClient(exitCode: 1, stderr: "Too many requests on one connection")
+            return
+        }
         let rawRequest: Data
         switch await connection.readNonAtomic(timeout: .seconds(30)) {
             case .success(let _rawRequest): rawRequest = _rawRequest

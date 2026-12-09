@@ -69,8 +69,10 @@ extension TerminationHandler {
     }
 }
 
-// Shared by the fatal path and subprocess regression tests.
-func runTerminationCleanupBlocking() {
+// Shared by the fatal path and subprocess regression tests. Bounded like the
+// signal path (appBundleUtil): a wedged cleanup must not turn a crash into a
+// zombie process — after the deadline, exit directly; recovery runs at next launch.
+func runTerminationCleanupBlocking(deadline: DispatchTimeInterval = .seconds(10)) {
     let semaphore = DispatchSemaphore(value: 0)
     Task {
         defer { semaphore.signal() }
@@ -80,13 +82,19 @@ func runTerminationCleanupBlocking() {
             NSLog("WinMuxX fatal-error cleanup: %@", String(describing: error))
         }
     }
+    let limit = DispatchTime.now() + deadline
     if Thread.isMainThread {
         // Cleanup runs on MainActor. Keep servicing it instead of deadlocking it.
         while semaphore.wait(timeout: .now()) != .success {
+            if DispatchTime.now() >= limit {
+                NSLog("WinMuxX: fatal-error cleanup exceeded deadline; recovery will run at next launch")
+                _exit(1)
+            }
             RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.01))
         }
-    } else {
-        semaphore.wait()
+    } else if semaphore.wait(timeout: limit) == .timedOut {
+        NSLog("WinMuxX: fatal-error cleanup exceeded deadline; recovery will run at next launch")
+        _exit(1)
     }
 }
 

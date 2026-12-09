@@ -6,7 +6,7 @@ import OrderedCollections
 func getDefaultConfigUrlFromProject() -> URL {
     var url = URL(filePath: #filePath)
     check(FileManager.default.fileExists(atPath: url.path))
-    while !FileManager.default.fileExists(atPath: url.appending(component: ".git").path) {
+    while !FileManager.default.fileExists(atPath: url.appending(component: ".git").path), url.path != "/" {
         url.deleteLastPathComponent()
     }
     let projectRoot: URL = url
