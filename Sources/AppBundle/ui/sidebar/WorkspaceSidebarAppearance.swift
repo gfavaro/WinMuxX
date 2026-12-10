@@ -57,12 +57,17 @@ struct WorkspaceSidebarLabel: View {
     var customColor: Color = .primary
     /// Search terms whose matches render bold (sidebar search highlighting).
     var highlightTerms: [String] = []
+    /// While carried by a reorder drag, insist on intrinsic width: the
+    /// transformed section can receive a shrunken proposal mid-drag and the
+    /// label would otherwise truncate mid-word ("Workspac...").
+    var isCarried = false
 
     var body: some View {
         if appearance == .system {
             WorkspaceSidebarNativeLabel(text: text, size: size, weight: weight,
                 secondary: secondary && contrast != .increased && !previewAccessibility.increasedContrast,
-                monospacedDigit: monospacedDigit, alignment: alignment, highlightTerms: highlightTerms)
+                monospacedDigit: monospacedDigit, alignment: alignment, highlightTerms: highlightTerms,
+                isCarried: isCarried)
                 .allowsHitTesting(false)
         } else {
             Text(highlightedText)
@@ -71,6 +76,7 @@ struct WorkspaceSidebarLabel: View {
                 .foregroundStyle(customColor)
                 .lineLimit(1)
                 .truncationMode(.tail)
+                .fixedSize(horizontal: isCarried, vertical: false)
         }
     }
 
@@ -95,13 +101,13 @@ struct WorkspaceSidebarNativeLabel: NSViewRepresentable {
     var monospacedDigit = false
     var alignment: NSTextAlignment = .left
     var highlightTerms: [String] = []
+    var isCarried = false
 
     func makeNSView(context: Context) -> NSTextField {
         let label = NSTextField(labelWithString: text)
         label.isSelectable = false
         label.lineBreakMode = .byTruncatingTail
         label.maximumNumberOfLines = 1
-        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         configure(label)
         return label
     }
@@ -109,6 +115,11 @@ struct WorkspaceSidebarNativeLabel: NSViewRepresentable {
     func updateNSView(_ label: NSTextField, context: Context) { configure(label) }
 
     func configure(_ label: NSTextField) {
+        // Default is low (resting long names truncate gracefully); while
+        // carried, require the intrinsic width (see WorkspaceSidebarLabel).
+        let resistance: NSLayoutConstraint.Priority = isCarried ? .required : .defaultLow
+        label.setContentCompressionResistancePriority(resistance, for: .horizontal)
+        label.setContentHuggingPriority(resistance, for: .horizontal)
         let baseFont = monospacedDigit ? NSFont.monospacedDigitSystemFont(ofSize: size, weight: weight) : NSFont.systemFont(ofSize: size, weight: weight)
         let color: NSColor = secondary ? .secondaryLabelColor : .labelColor
         label.font = baseFont

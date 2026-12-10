@@ -487,10 +487,7 @@ extension WorkspaceSidebarWorkspaceSection {
                 WorkspaceSidebarLabel(text: workspaceTitle(workspace.displayName), size: 15,
                     weight: isActiveOnTargetMonitor ? .bold : .semibold,
                     customColor: isActiveOnTargetMonitor ? sidebarColors.foreground : sidebarColors.text(opacity: 0.92),
-                    highlightTerms: searchTerms)
-                    // While carried the label's width proposal shrinks and it
-                    // truncates mid-word ("Workspac..."); report ideal width.
-                    .fixedSize(horizontal: isReorderDragSource, vertical: false)
+                    highlightTerms: searchTerms, isCarried: isReorderDragSource)
             }
             if let projectContextLabel, let projectContextColor {
                 Text(projectContextLabel)
