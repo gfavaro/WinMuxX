@@ -18,6 +18,7 @@ final class SettingsSearchCoverageTest: XCTestCase {
         "after-startup-command", "exec-on-workspace-change", "on-display-changed", "on-focus-changed", // Automation page sections
         "on-focused-monitor-changed", "on-mode-changed",
         "modifiers.alt", "modifiers.cmd", "modifiers.ctrl", "modifiers.shift", // Shortcuts page
+        "workspace-sidebar.show-seconds", "workspace-sidebar.show-date", "workspace-sidebar.show-weekday", // combined in the Clock detail picker
     ]
 
     func testEveryDraftSettingIsSearchable() throws {

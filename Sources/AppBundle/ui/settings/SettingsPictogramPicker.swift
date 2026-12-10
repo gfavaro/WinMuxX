@@ -117,9 +117,10 @@ func layoutPictogramRects(_ kind: LayoutPictogram, in size: CGSize, gap: CGFloat
             return [CGRect(x: 0, y: 0, width: main, height: h)]
                 + (0..<3).map { CGRect(x: main + gap, y: CGFloat($0) * (third + gap), width: side, height: third) }
         case .tiles:
-            let row = (h - gap) / 2
-            return [CGRect(x: 0, y: 0, width: half, height: row), CGRect(x: half + gap, y: 0, width: half, height: row),
-                    CGRect(x: 0, y: row + gap, width: half, height: row), CGRect(x: half + gap, y: row + gap, width: half, height: row)]
+            // Flat single-axis equal splits (the container's defining shape);
+            // nested containers can nest further, but the root is one axis.
+            let third = (w - 2 * gap) / 3
+            return (0..<3).map { CGRect(x: CGFloat($0) * (third + gap), y: 0, width: third, height: h) }
         case .tabbed:
             let tab = (w - 2 * gap) / 3
             let strip: CGFloat = 8

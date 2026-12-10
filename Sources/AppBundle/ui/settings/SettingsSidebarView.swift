@@ -7,14 +7,11 @@ struct ShortcutSidebarSettingsView: View, SettingsPersisting {
     @State private var showsRailOptions = false
     @State private var showsSidebarContent = false
     @SettingsDraft("workspace-sidebar.enabled", load: { config.workspaceSidebar.enabled }) private var sidebarEnabled: Bool
-    @SettingsDraft("workspace-sidebar.enable-focus", load: { config.workspaceSidebar.enableFocus }) private var sidebarFocusEnabled: Bool
     @SettingsDraft("workspace-sidebar.display-mode", load: { SettingsSidebarDisplayMode(config.workspaceSidebar) }) private var sidebarDisplayMode: SettingsSidebarDisplayMode
     @SettingsDraft("workspace-sidebar.show-clock", load: { config.workspaceSidebar.showClock }) private var showClock: Bool
     @SettingsDraft("workspace-sidebar.show-seconds", load: { config.workspaceSidebar.showSeconds }) private var showSeconds: Bool
     @SettingsDraft("workspace-sidebar.show-date", load: { config.workspaceSidebar.showDate }) private var showDate: Bool
     @SettingsDraft("workspace-sidebar.show-weekday", load: { config.workspaceSidebar.showWeekday }) private var showWeekday: Bool
-    @SettingsDraft("workspace-sidebar.chrome-style", load: { config.workspaceSidebar.chromeStyle }) private var chromeStyle: ChromeStyle
-    @SettingsDraft("workspace-sidebar.menu-bar-background", load: { config.workspaceSidebar.menuBarBackground }) private var menuBarBackground: Bool
     @SettingsDraft("workspace-sidebar.width", load: { config.workspaceSidebar.width }) private var sidebarWidth: Int
     @SettingsDraft("workspace-sidebar.collapsed-width", load: { config.workspaceSidebar.collapsedWidth }) private var collapsedWidth: Int
     @SettingsDraft("workspace-sidebar.position", load: { config.workspaceSidebar.position }) private var sidebarPosition: WorkspaceSidebarPosition
@@ -26,15 +23,6 @@ struct ShortcutSidebarSettingsView: View, SettingsPersisting {
             SettingsSection("Sidebar") {
                 SettingsToggle(.sidebarEnabled, isOn: $sidebarEnabled, help: "Show the workspace rail on configured displays.") { sidebarBool("enabled", sidebarEnabled) }
                 DisclosureGroup("Rail appearance and size", isExpanded: $showsRailOptions) {
-                if chromeStyle == .liquidGlass {
-                    SettingsToggle("Show background", id: "workspace-sidebar.menu-bar-background", isOn: $menuBarBackground,
-                                   help: "Show native glass when collapsed. The expanded sidebar always uses a frosted background. Reduce Transparency takes priority.") {
-                        sidebarBool("menu-bar-background", menuBarBackground)
-                    }
-                    .disabled(!sidebarEnabled)
-                }
-                SettingsToggle("Show focused-display filter", id: "workspace-sidebar.enable-focus", isOn: $sidebarFocusEnabled, help: "Add Focused to the sidebar's monitor selector. This filters the listed workspaces; it does not hide sidebars on other displays.") { sidebarBool("enable-focus", sidebarFocusEnabled) }
-                .disabled(!sidebarEnabled)
                 SettingsPicker(.sidebarDisplayMode, selection: $sidebarDisplayMode, help: "Choose a compact rail, reveal at the display edge, or keep the sidebar expanded with reserved window space.") {
                     Text("Compact rail").tag(SettingsSidebarDisplayMode.compact)
                     Text("Auto-hide").tag(SettingsSidebarDisplayMode.autoHide)
@@ -84,11 +72,14 @@ struct ShortcutSidebarSettingsView: View, SettingsPersisting {
                     SettingsToggle(.showClock, isOn: $showClock) { sidebarBool("show-clock", showClock) }
                     .disabled(!sidebarEnabled)
 
-                    VStack(alignment: .leading, spacing: 12) {
-                        SettingsToggle(.showSeconds, isOn: $showSeconds) { sidebarBool("show-seconds", showSeconds) }
-                        SettingsToggle(.showDate, isOn: $showDate, help: "Show the month and day below the clock when the sidebar is expanded.") { sidebarBool("show-date", showDate) }
-                        SettingsToggle(.showWeekday, isOn: $showWeekday, help: "Show the day of the week below the clock when the sidebar is expanded.") { sidebarBool("show-weekday", showWeekday) }
-                    }
+                    SettingsPicker(.clockDetail, selection: clockDetailBinding,
+                                   help: "Extra detail shown under the time in the expanded sidebar.") {
+                        Text("Time only").tag("off")
+                        Text("With seconds").tag("seconds")
+                        Text("With date").tag("date")
+                        Text("With weekday").tag("weekday")
+                        Text("With everything").tag("full")
+                    } onChange: {}
                     .disabled(!sidebarEnabled || !showClock)
                     .opacity(sidebarEnabled && showClock ? 1 : 0.45)
                     .padding(.leading, 18)
@@ -98,12 +89,39 @@ struct ShortcutSidebarSettingsView: View, SettingsPersisting {
         .navigationTitle("Sidebar")
         .onChange(of: searchTarget, initial: true) {
             guard let id = searchTarget?.id else { return }
-            if ["workspace-sidebar.menu-bar-background", "workspace-sidebar.enable-focus", "workspace-sidebar.display-mode",
+            if ["workspace-sidebar.display-mode",
                 "workspace-sidebar.width", "workspace-sidebar.collapsed-width", "workspace-sidebar.position",
                 "workspace-sidebar.height-mode"].contains(id) { showsRailOptions = true }
-            if ["workspace-sidebar.show-clock", "workspace-sidebar.show-seconds", "workspace-sidebar.show-date",
-                "workspace-sidebar.show-weekday"].contains(id) { showsSidebarContent = true }
+            if ["workspace-sidebar.show-clock", "workspace-sidebar.clock-detail"].contains(id) { showsSidebarContent = true }
         }
+    }
+
+    /// One picker for the three clock-detail booleans (keys unchanged in TOML).
+    private var clockDetailBinding: Binding<String> {
+        Binding(
+            get: {
+                switch (showSeconds, showDate, showWeekday) {
+                    case (false, false, false): "off"
+                    case (true, false, false): "seconds"
+                    case (false, true, false): "date"
+                    case (false, false, true): "weekday"
+                    default: "full"
+                }
+            },
+            set: { value in
+                let detail: (Bool, Bool, Bool) = switch value {
+                    case "seconds": (true, false, false)
+                    case "date": (false, true, false)
+                    case "weekday": (false, false, true)
+                    case "full": (true, true, true)
+                    default: (false, false, false)
+                }
+                showSeconds = detail.0; showDate = detail.1; showWeekday = detail.2
+                sidebarBool("show-seconds", detail.0)
+                sidebarBool("show-date", detail.1)
+                sidebarBool("show-weekday", detail.2)
+            },
+        )
     }
 
     private func persistSidebarDisplayMode() {

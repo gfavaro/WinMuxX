@@ -48,9 +48,7 @@ enum SettingsControl: String, CaseIterable, Identifiable {
     case sidebarDisplayMode = "workspace-sidebar.display-mode"
     case sidebarPosition = "workspace-sidebar.position"
     case showClock = "workspace-sidebar.show-clock"
-    case showSeconds = "workspace-sidebar.show-seconds"
-    case showDate = "workspace-sidebar.show-date"
-    case showWeekday = "workspace-sidebar.show-weekday"
+    case clockDetail = "workspace-sidebar.clock-detail"
     case automaticallyTileNewWindows = "automatically-tile-new-windows"
     case autoAddNewWindowsToTabGroup = "auto-add-new-windows-to-tab-group"
     case automaticallyUnhideApps = "automatically-unhide-macos-hidden-apps"
@@ -126,9 +124,7 @@ enum SettingsControl: String, CaseIterable, Identifiable {
             case .sidebarDisplayMode: "Sidebar display"
             case .sidebarPosition: "Sidebar position"
             case .showClock: "Show clock"
-            case .showSeconds: "Show seconds"
-            case .showDate: "Show date"
-            case .showWeekday: "Show weekday"
+            case .clockDetail: "Clock detail"
             case .automaticallyTileNewWindows: "Tile new windows automatically"
             case .autoAddNewWindowsToTabGroup: "Add new windows to the current tab group"
             case .automaticallyUnhideApps: "Unhide macOS-hidden apps"
@@ -190,9 +186,9 @@ enum SettingsControl: String, CaseIterable, Identifiable {
         switch self {
             case .startWorkspacesOnMain, .startAtLogin, .autoReloadConfig, .noopBeep: .general
             case .appearance, .chromeStyle, .menuBarIndicator, .glideEnabled, .glideDuration, .bordersEnabled, .borderOrder, .dimInactive: .appearance
-            case .sidebarEnabled, .sidebarDisplayMode, .sidebarPosition, .showClock, .showSeconds, .showDate, .showWeekday: .sidebar
+            case .sidebarEnabled, .sidebarDisplayMode, .sidebarPosition, .showClock, .clockDetail: .sidebar
             case .automaticallyTileNewWindows, .autoAddNewWindowsToTabGroup, .automaticallyUnhideApps, .defaultLayout, .defaultOrientation, .fullscreenWidth, .fullscreenHeight, .windowActionsHold, .focusFollowsMouse, .followAppActivation, .tabEnabled, .shakeToToggleTiling: .windows
-            case .sidebarMenuBarBackground, .sidebarFocusFilter, .sidebarWidth, .sidebarCollapsedWidth, .sidebarHeightMode: .sidebar
+            case .sidebarWidth, .sidebarCollapsedWidth, .sidebarHeightMode: .sidebar
             case .tabHeight, .doubleSidedWindows, .scrollingColumnWidth, .scrollingEdgePreview, .scrollingCenter, .scrollingMinimap, .masterSize, .masterSide: .windows
             case .menuBarIconAppearance, .inactiveBorderColor, .accentColor: .appearance
             case .workspaceSwipes: .workspaces
@@ -203,7 +199,8 @@ enum SettingsControl: String, CaseIterable, Identifiable {
             case .persistentWorkspaces: .workspaces
             case .shortcutsPreset: .shortcuts
             case .modifierAlt, .modifierCmd, .modifierCtrl, .modifierShift,
-                 .followAppActivationExcluded, .scrollingWidthPresets, .borderExclusions: .configuration
+                 .followAppActivationExcluded, .scrollingWidthPresets, .borderExclusions,
+                 .sidebarMenuBarBackground, .sidebarFocusFilter: .configuration
         }
     }
 
@@ -215,6 +212,7 @@ enum SettingsControl: String, CaseIterable, Identifiable {
             case .modifierAlt, .modifierCmd, .modifierCtrl, .modifierShift: "modifier-sides"
             case .followAppActivationExcluded, .scrollingWidthPresets: "windows"
             case .borderExclusions: "appearance"
+            case .sidebarMenuBarBackground, .sidebarFocusFilter: "sidebar"
             default: nil
         }
     }

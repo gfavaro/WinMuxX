@@ -1,6 +1,8 @@
 # Settings necessity audit
 
-Status: review only. No settings changed by this audit. Tiering
+Status: review complete; follow-ups (a) clock-detail picker and
+(b) `menu-bar-background`/`enable-focus` to TOML-only implemented.
+(c) legacy aliases remain scheduled for the next major.
 (placement) is in [SETTINGS_TIERING.md](SETTINGS_TIERING.md); this audit
 answers the prior question — does each item deserve to exist at all?
 
