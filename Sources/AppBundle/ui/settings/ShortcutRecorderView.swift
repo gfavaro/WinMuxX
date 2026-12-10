@@ -19,9 +19,17 @@ struct ShortcutRecorderView: NSViewRepresentable {
         recorder.shortcutValidator = nil
         recorder.setAccessibilityLabel(title)
         recorder.setAccessibilityHelp("Activate to record a shortcut. Press Escape to cancel recording.")
-        recorder.onRecordingChanged = { isRecording in
+        recorder.onRecordingChanged = { [weak recorder] isRecording in
             Task { @MainActor in
                 setHotkeysSuspended(isRecording)
+                if isRecording, let window = recorder?.window {
+                    // A recorder in a nonactivating panel (sidebar rename)
+                    // can enter recording while another app owns the
+                    // keyboard; chords and Escape would never reach it.
+                    // Activate and take key so recording can actually finish.
+                    NSApp.activate(ignoringOtherApps: true)
+                    window.makeKey()
+                }
             }
         }
         recorder.shortcutValueChange = { sender in
