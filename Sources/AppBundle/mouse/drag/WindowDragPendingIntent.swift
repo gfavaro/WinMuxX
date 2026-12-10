@@ -73,11 +73,19 @@ func setPendingWindowDragIntent(
     let isPointerSettled = WindowDragFrameGate.shared.state(for: sourceWindowId)?.isSettled ?? false
     WindowTabStripPanelController.shared.clearHiddenPassiveTabGroupChrome()
     updateWindowTabReentryPreview(sourceWindowId: sourceWindowId, destination: destination)
-    if let pendingWindowDragIntent,
-       pendingWindowDragIntent.sourceWindowId == sourceWindowId,
-       pendingWindowDragIntent.sourceSubject == sourceSubject,
-       pendingWindowDragIntent.destination.isSameIntent(as: destination)
+    if var pending = pendingWindowDragIntent,
+       pending.sourceWindowId == sourceWindowId,
+       pending.sourceSubject == sourceSubject,
+       pending.destination.isSameIntent(as: destination)
     {
+        if pending.isPointerSettled != isPointerSettled {
+            pending.isPointerSettled = isPointerSettled
+            pendingWindowDragIntent = pending
+            if var overlay = destination.dropIntentOverlay {
+                overlay.isSettled = isPointerSettled
+                WindowDropIntentOverlayPanelController.shared.show(overlay)
+            }
+        }
         return true
     }
 
@@ -94,7 +102,8 @@ func setPendingWindowDragIntent(
         signature: signature,
         "windowDragIntent.update mouse=\(debugDescribe(mouseLocation)) source=\(debugDescribe(Window.get(byId: sourceWindowId))) subject=\(debugDescribe(sourceSubject)) prevKind=\(previousIntent.map { debugDescribe($0.kind) } ?? "nil") prevPreview=\(debugDescribe(previousIntent?.previewRect)) newKind=\(debugDescribe(destination.kind)) newPreview=\(debugDescribe(destination.previewRect)) newInteraction=\(debugDescribe(destination.interactionRect)) style=\(destination.previewStyle) geometry=\(destination.previewGeometry)"
     )
-    if let overlay = destination.dropIntentOverlay {
+    if var overlay = destination.dropIntentOverlay {
+        overlay.isSettled = isPointerSettled
         let activeZone = overlay.activeZone?.rawValue ?? "nil"
         logWindowDragIntentIfNeeded(
             signature: "drag-live:overlay-show:source=\(sourceWindowId):kind=\(debugDescribe(destination.kind)):bucket=\(debugDescribeDragPointBucket(mouseLocation)):zone=\(activeZone)",

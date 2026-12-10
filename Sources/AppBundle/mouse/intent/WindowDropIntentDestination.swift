@@ -32,6 +32,7 @@ func windowDropIntentOverlayDestination(
         cornerRadius: resolution.targetCornerRadius.map(CGFloat.init),
         unavailableZones: destination.dropIntentOverlay?.unavailableZones ?? [],
         unavailableReason: destination.dropIntentOverlay?.unavailableReason,
+        landingFrame: result.previewRect,
     )
     return result
 }

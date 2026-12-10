@@ -294,7 +294,7 @@ private func tabbedGroupDropDestination(
         isGroup: subject == .group,
         dropIntentOverlay: WindowDropIntentOverlayModel(targetFrame: resolution.targetFrame, activeZone: resolution.intent.zone,
                                                         cornerRadius: nil, unavailableZones: Array(blockers.keys),
-                                                        unavailableReason: blockers[resolution.intent.zone]),
+                                                        unavailableReason: blockers[resolution.intent.zone], landingFrame: preview),
     )
 }
 
@@ -341,7 +341,7 @@ private func tabbedBarDropDestination(
         previewStyle: .tabInsert,
         previewGeometry: .tabStrip,
         isGroup: false,
-        dropIntentOverlay: WindowDropIntentOverlayModel(targetFrame: area, activeZone: .tab, cornerRadius: nil),
+        dropIntentOverlay: WindowDropIntentOverlayModel(targetFrame: area, activeZone: .tab, cornerRadius: nil, landingFrame: area),
     )
 }
 

@@ -3,7 +3,7 @@ struct PendingWindowDragIntent {
     let sourceWindowId: UInt32
     let sourceSubject: WindowDragSubject
     let destination: WindowDragIntentDestination
-    let isPointerSettled: Bool
+    var isPointerSettled: Bool
 
     var kind: WindowDragIntentKind { destination.kind }
     var previewRect: Rect { destination.previewRect }

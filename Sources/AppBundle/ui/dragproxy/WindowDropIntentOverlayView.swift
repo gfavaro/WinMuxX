@@ -35,11 +35,11 @@ struct WindowDropIntentOverlayView: View {
     /// from zone to zone, with only that zone's symbol.
     private func landingGhost(_ zone: WindowDropZone, tint: Color) -> some View {
         let unavailable = model.unavailableZones.contains(zone)
-        let frame = landingFrame(for: zone).insetBy(dx: 8, dy: 8)
+        let frame = exactLandingFrame(for: zone)
         let ghost = RoundedRectangle(cornerRadius: max(cornerRadius - 4, RadiusToken.row), style: .continuous)
         let color = unavailable ? Color.secondary : tint
         return ZStack(alignment: .top) {
-            ghost.fill(color.opacity(unavailable ? 0.10 : 0.22))
+            ghost.fill(color.opacity(unavailable ? 0.10 : (model.isSettled ? 0.30 : 0.22)))
             if zone == .tab, !unavailable {
                 // Joining the tabs: the bar the window's tab joins, across the top.
                 UnevenRoundedRectangle(topLeadingRadius: max(cornerRadius - 4, RadiusToken.row),
@@ -48,9 +48,9 @@ struct WindowDropIntentOverlayView: View {
                     .frame(height: min(resolvedWindowTabBarHeight(), frame.height / 4))
             }
             // Only the outline glows: a glow behind the translucent fill would show through it.
-            ghost.strokeBorder(color.opacity(unavailable ? 0.45 : 0.9),
+            ghost.strokeBorder(color.opacity(unavailable ? 0.45 : (model.isSettled ? 1 : 0.9)),
                                style: StrokeStyle(lineWidth: StrokeToken.emphasis, dash: unavailable ? [6, 5] : []))
-                .shadow(color: color.opacity(unavailable ? 0 : 0.45), radius: 10)
+                .shadow(color: color.opacity(unavailable ? 0 : 0.45), radius: model.isSettled ? 16 : 10)
             VStack(spacing: 6) {
                 Image(systemName: unavailable ? "nosign" : symbolName(for: zone))
                     .font(.system(size: iconSize(for: frame), weight: .semibold))
@@ -67,6 +67,22 @@ struct WindowDropIntentOverlayView: View {
         .frame(width: frame.width, height: frame.height)
         .offset(x: frame.minX, y: frame.minY)
         .animation(reduceMotion ? nil : MotionToken.reorderNeighbor, value: zone)
+        .animation(reduceMotion ? nil : MotionToken.reorderNeighbor, value: model.isSettled)
+    }
+
+    /// The destination's true landing rect in target-local coordinates;
+    /// falls back to the zone fraction (inset for the gap) when a model
+    /// carries no landing frame.
+    private func exactLandingFrame(for zone: WindowDropZone) -> CGRect {
+        if let exact = model.landingFrame {
+            return CGRect(
+                x: exact.minX - model.targetFrame.minX,
+                y: exact.topLeftY - model.targetFrame.topLeftY,
+                width: exact.width,
+                height: exact.height,
+            )
+        }
+        return landingFrame(for: zone).insetBy(dx: 8, dy: 8)
     }
 
     /// The part of the target the window takes for each zone: a half for a split, all of it to

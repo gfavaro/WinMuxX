@@ -45,7 +45,7 @@ func ownTabGroupReturnDestination(
                                                 tabCount: sourceParent.children.count, sourceIndex: sourceIndex)
         return ownTabGroupReturn(sourceWindow, targetIndex: targetIndex, previewRect: stripRect,
             interactionRect: stripInteraction,
-            overlay: WindowDropIntentOverlayModel(targetFrame: targetFrame, activeZone: .tab, cornerRadius: nil))
+            overlay: WindowDropIntentOverlayModel(targetFrame: targetFrame, activeZone: .tab, cornerRadius: nil, landingFrame: targetFrame))
     }
     guard let resolution else { return nil }
     return ownTabGroupReturn(sourceWindow, targetIndex: sourceIndex,

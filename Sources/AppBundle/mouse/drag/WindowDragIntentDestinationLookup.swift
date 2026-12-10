@@ -121,6 +121,7 @@ private func workspaceZoneMoveDestination(
             targetFrame: workspaceRect,
             activeZone: zone,
             cornerRadius: nil,
+            landingFrame: previewZone.frame,
         ),
     )
 }
