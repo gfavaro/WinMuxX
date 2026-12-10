@@ -70,6 +70,9 @@ enum MotionToken {
     /// Neighboring cards opening/closing a landing slot: calmer than the drag
     /// itself so the list settles instead of bouncing between slots.
     static let reorderNeighbor = Animation.spring(response: 0.34, dampingFraction: 0.92, blendDuration: 0.05)
+    /// Release settle for the carried card: a touch underdamped so it lands
+    /// with a soft physical settle instead of cutting straight to rest.
+    static let reorderSettle = Animation.spring(response: 0.42, dampingFraction: 0.78, blendDuration: 0.05)
     /// Layout/state changes that are not pointer-driven.
     static let layout = Animation.spring(response: 0.32, dampingFraction: 0.88, blendDuration: 0.04)
 }

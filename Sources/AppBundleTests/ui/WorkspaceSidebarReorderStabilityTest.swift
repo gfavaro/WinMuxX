@@ -74,6 +74,21 @@ final class WorkspaceSidebarReorderStabilityTest: XCTestCase {
         XCTAssertEqual(workspaceSidebarReorderNeighborOffset(cardIndex: 2, sourceIndex: 1, landingIndex: 1, slotHeight: 50), 0)
     }
 
+    func testCarriedCardTiltFollowsVelocityAndCaps() {
+        XCTAssertEqual(workspaceSidebarReorderTiltDegrees(velocityY: 0), 0, accuracy: 0.0001)
+        XCTAssertEqual(workspaceSidebarReorderTiltDegrees(velocityY: 500), 3, accuracy: 0.0001)
+        XCTAssertEqual(workspaceSidebarReorderTiltDegrees(velocityY: -500), -3, accuracy: 0.0001)
+        XCTAssertEqual(workspaceSidebarReorderTiltDegrees(velocityY: 5000), 7, accuracy: 0.0001)
+        XCTAssertEqual(workspaceSidebarReorderTiltDegrees(velocityY: -5000), -7, accuracy: 0.0001)
+    }
+
+    func testNeighborRippleDelayGrowsWithDistance() {
+        XCTAssertEqual(workspaceSidebarReorderNeighborDelay(distance: 0), 0, accuracy: 0.0001)
+        XCTAssertEqual(workspaceSidebarReorderNeighborDelay(distance: 1), 0.018, accuracy: 0.0001)
+        XCTAssertEqual(workspaceSidebarReorderNeighborDelay(distance: 4), 0.072, accuracy: 0.0001)
+        XCTAssertEqual(workspaceSidebarReorderNeighborDelay(distance: -2), 0, accuracy: 0.0001)
+    }
+
     func testFirstHoverUsesGeometricPlacement() {
         XCTAssertTrue(workspaceSidebarReorderPlaceAfter(
             pointerY: 201,

@@ -336,6 +336,7 @@ extension WorkspaceSidebarView {
                         allowsWorkspaceActivation: allowsActivation ?? allowsWorkspaceActivation(projectId: projectId),
                         isPinnedActiveWorkspace: false,
                         reorderNeighborOffset: reorderNeighborOffset(for: workspace, visibleIndex: index, pageWorkspaces: workspaces, pinned: pinned),
+                        reorderNeighborDelay: reorderNeighborDelay(for: workspace, visibleIndex: index, pageWorkspaces: workspaces),
                         projectContextLabel: browsedProjectId != nil && projectId != snapshot.activeProjectId ? projectName(projectId) : nil,
                         projectContextColor: browsedProjectId != nil && projectId != snapshot.activeProjectId ? projectColor(projectId) : nil
                     )
@@ -505,6 +506,21 @@ extension WorkspaceSidebarView {
         )
     }
 
+    /// Ripple delay for this card's slide-aside, by slot distance from the
+    /// landing point (0 for the dragged card and unaffected cards).
+    private func reorderNeighborDelay(
+        for workspace: WorkspaceSidebarWorkspaceViewModel,
+        visibleIndex: Int,
+        pageWorkspaces: [WorkspaceSidebarWorkspaceViewModel],
+    ) -> Double {
+        guard let preview = snapshot.reorderPreview,
+              preview.workspaceName != workspace.name,
+              let targetIndex = pageWorkspaces.firstIndex(where: { $0.name == preview.targetWorkspaceName })
+        else { return 0 }
+        let landingIndex = preview.placeAfter ? targetIndex + 1 : targetIndex
+        return workspaceSidebarReorderNeighborDelay(distance: abs(visibleIndex - landingIndex))
+    }
+
     /// Measured height of the dragged card plus the 6pt list spacing, from
     /// the live drop-target frames. Nil until frames publish (first frame of
     /// a drag), which simply means no slide-aside for that instant.
@@ -523,6 +539,7 @@ extension WorkspaceSidebarView {
         allowsWorkspaceActivation: Bool,
         isPinnedActiveWorkspace: Bool,
         reorderNeighborOffset: CGFloat = 0,
+        reorderNeighborDelay: Double = 0,
         projectContextLabel: String? = nil,
         projectContextColor: Color? = nil
     ) -> some View {
@@ -539,6 +556,7 @@ extension WorkspaceSidebarView {
             reorderPreview: snapshot.reorderPreview,
             reorderDrag: snapshot.reorderDrag,
             reorderNeighborOffset: reorderNeighborOffset,
+            reorderNeighborDelay: reorderNeighborDelay,
             expansionProgress: expansionProgress,
             layout: snapshot.configuration,
             emitsDropTarget: emitsDropTarget,

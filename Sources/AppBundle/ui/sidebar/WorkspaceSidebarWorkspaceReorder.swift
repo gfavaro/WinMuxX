@@ -1,4 +1,8 @@
 import Foundation
+import QuartzCore
+
+@MainActor
+private var workspaceSidebarReorderVelocitySamples: [String: (translation: CGSize, time: CFTimeInterval)] = [:]
 
 /// Where a dragged workspace header would land: just above or below `targetWorkspaceName`.
 struct WorkspaceSidebarReorderPreview: Equatable {
@@ -15,7 +19,23 @@ struct WorkspaceSidebarReorderPreview: Equatable {
 struct WorkspaceSidebarReorderDragState: Equatable {
     let workspaceName: String
     var translation: CGSize = .zero
+    /// Smoothed pointer velocity (pt/s) for tilt; 0 at rest.
+    var velocity: CGVector = .zero
 }
+
+/// Tilt for the carried card: leans into vertical travel, capped so it reads
+/// as weight rather than falling over. `velocityY` is pt/s.
+func workspaceSidebarReorderTiltDegrees(velocityY: CGFloat) -> Double {
+    let degrees = velocityY * 0.006
+    return Double(min(7, max(-7, degrees)))
+}
+
+/// Per-card animation delay for slide-aside: cards nearest the landing slot
+/// move first, the wave ripples outward. `distance` is in card slots.
+func workspaceSidebarReorderNeighborDelay(distance: Int) -> Double {
+    Double(max(0, distance)) * 0.018
+}
+
 
 /// Vertical displacement for the card at `index` while a reorder preview is
 /// active, Spaceman-style: cards between the source and the landing slot
@@ -53,6 +73,19 @@ func workspaceSidebarReorderPlaceAfter(
     return pointerY >= targetCenterY
 }
 
+extension WorkspaceSidebarWorkspaceSection {
+    /// The workspace currently being carried by a reorder drag, if it is this row.
+    var reorderDragTranslation: CGSize? {
+        guard reorderDrag?.workspaceName == workspace.name || reorderPreview?.workspaceName == workspace.name else { return nil }
+        return reorderDrag?.translation ?? reorderPreview?.translation
+    }
+    var isReorderDragSource: Bool { reorderDragTranslation != nil }
+    var reorderDragVelocityY: CGFloat {
+        guard reorderDrag?.workspaceName == workspace.name || reorderPreview?.workspaceName == workspace.name else { return 0 }
+        return reorderDrag?.velocity.dy ?? 0
+    }
+}
+
 /// The landing spot for `workspaceName` dragged to `pointer`, or nil when the pointer isn't
 /// over another workspace of the same project. A spot that leaves the order unchanged is nil too.
 @MainActor
@@ -83,9 +116,29 @@ func workspaceSidebarReorderPreview(
 
 @MainActor
 func updateSidebarWorkspaceReorder(_ workspaceName: String, pointer: CGPoint, translation: CGSize = .zero) {
+    let previous = TrayMenuModel.shared.workspaceSidebarReorderDrag
+    let velocity: CGVector
+    let now = CACurrentMediaTime()
+    if let previous, previous.workspaceName == workspaceName, let last = workspaceSidebarReorderVelocitySamples[workspaceName] {
+        let dt = max(now - last.time, 1.0 / 240)
+        let raw = CGVector(
+            dx: (translation.width - last.translation.width) / CGFloat(dt),
+            dy: (translation.height - last.translation.height) / CGFloat(dt),
+        )
+        // Low-pass: keep tilt smooth, ignore single-frame spikes.
+        let smoothed = CGVector(
+            dx: previous.velocity.dx * 0.7 + raw.dx * 0.3,
+            dy: previous.velocity.dy * 0.7 + raw.dy * 0.3,
+        )
+        velocity = smoothed
+    } else {
+        velocity = .zero
+    }
+    workspaceSidebarReorderVelocitySamples[workspaceName] = (translation: translation, time: now)
     TrayMenuModel.shared.workspaceSidebarReorderDrag = WorkspaceSidebarReorderDragState(
         workspaceName: workspaceName,
         translation: translation,
+        velocity: velocity,
     )
     var preview = workspaceSidebarReorderPreview(
         workspaceName,
@@ -109,6 +162,7 @@ func finishSidebarWorkspaceReorder(_ workspaceName: String, pointer: CGPoint) {
     ) ?? TrayMenuModel.shared.workspaceSidebarReorderPreview
     TrayMenuModel.shared.workspaceSidebarReorderDrag = nil
     TrayMenuModel.shared.workspaceSidebarReorderPreview = nil
+    workspaceSidebarReorderVelocitySamples[workspaceName] = nil
     guard let preview, let source = Workspace.existing(byName: preview.workspaceName),
           let target = Workspace.existing(byName: preview.targetWorkspaceName)
     else {

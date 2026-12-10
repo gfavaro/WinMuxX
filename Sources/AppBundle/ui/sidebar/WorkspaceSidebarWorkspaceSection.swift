@@ -11,6 +11,8 @@ struct WorkspaceSidebarWorkspaceSection: View {
     /// Slide-aside displacement while another workspace is being carried past
     /// this card (0 when unaffected or when this is the dragged card).
     var reorderNeighborOffset: CGFloat = 0
+    /// Ripple delay for this card's slide-aside, by distance from the landing.
+    var reorderNeighborDelay: Double = 0
     let expansionProgress: CGFloat
     let layout: WorkspaceSidebarConfiguration
     let emitsDropTarget: Bool
@@ -61,12 +63,7 @@ struct WorkspaceSidebarWorkspaceSection: View {
     var activeSidebarDragSourceWindowId: UInt32? { dragPreview?.sourceWindowId }
     var isSearchSelectedWorkspace: Bool { selectedSearchTarget == .workspace(workspace.name) }
     var isRenamingWorkspace: Bool { renamingWorkspaceName == workspace.name }
-    /// The workspace currently being carried by a reorder drag, if it is this row.
-    var reorderDragTranslation: CGSize? {
-        guard reorderDrag?.workspaceName == workspace.name || reorderPreview?.workspaceName == workspace.name else { return nil }
-        return reorderDrag?.translation ?? reorderPreview?.translation
-    }
-    var isReorderDragSource: Bool { reorderDragTranslation != nil }
+
     var inUseOnOtherDisplayText: String {
         if let monitorName = workspace.monitorName, !monitorName.isEmpty {
             return "On \(monitorName). Bring here?"
@@ -91,6 +88,10 @@ struct WorkspaceSidebarWorkspaceSection: View {
                 y: (reorderDragTranslation?.height ?? 0) + reorderNeighborOffset,
             )
             .scaleEffect(reduceMotion || !isReorderDragSource ? 1 : 1.035)
+            .rotationEffect(
+                .degrees(reduceMotion || !isReorderDragSource ? 0 : workspaceSidebarReorderTiltDegrees(velocityY: reorderDragVelocityY)),
+                anchor: .center,
+            )
             .contentShape(Rectangle())
             .contextMenu {
                 if let display = workspace.monitorName, !display.isEmpty {
@@ -140,10 +141,14 @@ struct WorkspaceSidebarWorkspaceSection: View {
             ))
             .help(isInUseOnOtherDisplay ? inUseOnOtherDisplayText : workspaceTitle(workspace.displayName))
             .zIndex(isReorderDragSource ? 10 : (isDropTarget ? 1 : 0))
-            .animation(reduceMotion ? nil : MotionToken.reorder, value: dragPreview)
-            .animation(reduceMotion ? nil : MotionToken.reorderNeighbor, value: reorderPreview)
-            .animation(reduceMotion ? nil : MotionToken.reorderNeighbor, value: reorderNeighborOffset)
-            .animation(reduceMotion ? nil : MotionToken.layout, value: expansionProgress)
+            .modifier(WorkspaceSidebarSectionAnimations(
+                dragPreview: dragPreview,
+                reorderPreview: reorderPreview,
+                reorderNeighborOffset: reorderNeighborOffset,
+                reorderNeighborDelay: reorderNeighborDelay,
+                isReorderDragSource: isReorderDragSource,
+                expansionProgress: expansionProgress,
+            ))
             .animation(reduceMotion ? workspaceSidebarReducedMotionHoverAnimation : workspaceSidebarHoverAnimation, value: isHovered)
             .animation(reduceMotion ? workspaceSidebarReducedMotionHoverAnimation : workspaceSidebarHoverAnimation, value: hoveredWindowId)
             .animation(reduceMotion ? workspaceSidebarReducedMotionHoverAnimation : workspaceSidebarHoverAnimation, value: hoveredTabGroupId)
