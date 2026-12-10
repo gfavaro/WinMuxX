@@ -19,6 +19,19 @@ func workspaceSidebarQuickSettingsOpacity(expansionProgress: CGFloat) -> Double 
     expansionProgress >= workspaceSidebarRowsRevealProgress ? 1 : 0
 }
 
+/// Healthy setup stays a single status row in Quick Settings. The detailed
+/// checklist expands only while loading or when a check needs attention.
+func workspaceSidebarQuickSettingsSetupIsExpanded(items: [SetupCheckItem]) -> Bool {
+    items.isEmpty || items.contains { !$0.ok }
+}
+
+func workspaceSidebarQuickSettingsSetupSummary(items: [SetupCheckItem]) -> String {
+    if items.isEmpty { return "Checking setup…" }
+    let attentionCount = items.count { !$0.ok }
+    if attentionCount == 0 { return "All checks passed" }
+    return attentionCount == 1 ? "1 check needs attention" : "\(attentionCount) checks need attention"
+}
+
 struct WorkspaceSidebarQuickSettingsFooterControl: View {
     @SidebarColors var sidebarColors: WorkspaceSidebarPalette
     let isSelected: Bool
@@ -158,50 +171,80 @@ struct WorkspaceSidebarQuickSettingsView: View {
                 }
 
                 section(title: "Setup") {
-                    if setupItems.isEmpty {
-                        HStack(spacing: 7) {
-                            Image(systemName: "arrow.triangle.2.circlepath")
-                                .foregroundStyle(sidebarColors.text(opacity: 0.55))
-                                .accessibilityHidden(true)
-                            Text("Checking setup…")
-                                .font(.system(size: 12))
-                                .foregroundStyle(sidebarColors.text(opacity: 0.65))
-                        }
-                    } else {
-                        ForEach(setupItems) { item in
-                            HStack(alignment: .top, spacing: 7) {
-                                Image(systemName: item.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                                    .foregroundStyle(item.ok ? Color.green : Color.orange)
-                                    .accessibilityLabel(item.ok ? "OK" : "Needs attention")
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(item.title)
-                                        .font(.system(size: 12, weight: .semibold))
-                                        .foregroundStyle(sidebarColors.foreground)
-                                    Text(item.detail)
-                                        .font(.system(size: 11))
-                                        .foregroundStyle(sidebarColors.text(opacity: 0.62))
-                                        .fixedSize(horizontal: false, vertical: true)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                }
+                    if workspaceSidebarQuickSettingsSetupIsExpanded(items: setupItems) {
+                        if setupItems.isEmpty {
+                            HStack(spacing: 7) {
+                                Image(systemName: "arrow.triangle.2.circlepath")
+                                    .foregroundStyle(sidebarColors.text(opacity: 0.55))
+                                    .accessibilityHidden(true)
+                                Text("Checking setup…")
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(sidebarColors.text(opacity: 0.65))
                             }
-                            .accessibilityElement(children: .combine)
+                        } else {
+                            ForEach(setupItems) { item in
+                                HStack(alignment: .top, spacing: 7) {
+                                    Image(systemName: item.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                                        .foregroundStyle(item.ok ? Color.green : Color.orange)
+                                        .accessibilityLabel(item.ok ? "OK" : "Needs attention")
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(item.title)
+                                            .font(.system(size: 12, weight: .semibold))
+                                            .foregroundStyle(sidebarColors.foreground)
+                                        Text(item.detail)
+                                            .font(.system(size: 11))
+                                            .foregroundStyle(sidebarColors.text(opacity: 0.62))
+                                            .fixedSize(horizontal: false, vertical: true)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                    }
+                                }
+                                .accessibilityElement(children: .combine)
+                            }
                         }
-                    }
 
-                    Button("Run Setup Check") {
-                        setupItems = setupCheckItems(.current)
+                        Button("Run Setup Check") {
+                            setupItems = setupCheckItems(.current)
+                        }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(sidebarColors.foreground)
+                        .padding(.horizontal, 9)
+                        .frame(height: 28)
+                        .background {
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .fill(sidebarColors.foreground.opacity(0.09))
+                        }
+                        .accessibilityHint("Recheck Accessibility, conflicting window managers, and the trackpad gesture")
+                    } else {
+                        HStack(spacing: 7) {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundStyle(Color.green)
+                                .accessibilityHidden(true)
+                            Text(workspaceSidebarQuickSettingsSetupSummary(items: setupItems))
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(sidebarColors.foreground)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+
+                            Spacer(minLength: 0)
+
+                            Button("Recheck") {
+                                setupItems = setupCheckItems(.current)
+                            }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(sidebarColors.foreground)
+                            .padding(.horizontal, 8)
+                            .frame(height: 24)
+                            .background {
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .fill(sidebarColors.foreground.opacity(0.08))
+                            }
+                            .accessibilityHint("Recheck Accessibility, conflicting window managers, and the trackpad gesture")
+                        }
+                        .accessibilityElement(children: .contain)
+                        .accessibilityLabel("Setup: \(workspaceSidebarQuickSettingsSetupSummary(items: setupItems))")
                     }
-                    .buttonStyle(.bordered)
-                    .buttonStyle(.plain)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(sidebarColors.foreground)
-                    .padding(.horizontal, 9)
-                    .frame(height: 28)
-                    .background {
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .fill(sidebarColors.foreground.opacity(0.09))
-                    }
-                    .accessibilityHint("Recheck Accessibility, conflicting window managers, and the trackpad gesture")
                 }
 
                 Button {
