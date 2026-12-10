@@ -53,43 +53,6 @@ final class SettingsRefinementRenderingTest: WorkspaceTestCase {
         }
     }
 
-    func testModeOptionsRenderFromConfigWithoutSavingOnLoad() throws {
-        setEnhancedUserInterfaceForTests(true)
-        defer { setEnhancedUserInterfaceForTests(false) }
-        config = parseConfig("""
-        [mode.main.binding]
-        [mode.navigation]
-        timeout-ms = 1500
-        show-indicator = true
-        indicator-color = '#5E9EFF'
-        [mode.navigation.binding]
-        esc = 'mode main'
-        """).config
-        var writes = 0
-        let model = ShortcutSettingsModel(configAccess: .init(edit: { _ in
-            writes += 1
-            return URL(filePath: "/unused-render-fixture")
-        }, reload: { _ in true }), drafts: SettingsDraftStore())
-        for scheme in [ColorScheme.light, .dark] {
-            let root = Form { SettingsModeOptionsView(model: model, initialMode: "navigation") }
-                .formStyle(.grouped).environment(\.colorScheme, scheme)
-            let host = NSHostingView(rootView: root)
-            let window = NSWindow(contentRect: CGRect(x: -20000, y: -20000, width: 550, height: 700), styleMask: [.borderless], backing: .buffered, defer: false)
-            window.isReleasedWhenClosed = false
-            window.contentView = host
-            window.orderFront(nil)
-            host.layoutSubtreeIfNeeded()
-            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
-            let labels = accessibilityLabels(host)
-            XCTAssertTrue(labels.contains { $0.contains("Inactivity timeout") }, labels.joined(separator: ", "))
-            XCTAssertTrue(labels.contains { $0.contains("Show mode indicator") }, labels.joined(separator: ", "))
-            XCTAssertTrue(labels.contains { $0.contains("Use system accent color") }, labels.joined(separator: ", "))
-            window.close()
-        }
-        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
-        XCTAssertEqual(writes, 0, "Loading Settings must not save existing config values")
-    }
-
     func testEverySearchDescriptorExistsOnItsDestinationPage() throws {
         setEnhancedUserInterfaceForTests(true)
         defer { setEnhancedUserInterfaceForTests(false) }
@@ -113,7 +76,7 @@ final class SettingsRefinementRenderingTest: WorkspaceTestCase {
             // One render per disclosure a search target can expand; identifiers union across renders.
             let revealTargets: [SettingsSearchDestination?] = switch page {
                 case .general: [SettingsSearchDestination(id: SettingsControl.autoReloadConfig.id)]
-                case .appearance: [SettingsSearchDestination(id: SettingsControl.borderExclusions.id),
+                case .appearance: [SettingsSearchDestination(id: SettingsControl.borderWidth.id),
                                    SettingsSearchDestination(id: SettingsControl.menuBarIndicator.id),
                                    SettingsSearchDestination(id: SettingsControl.glideEnabled.id),
                                    SettingsSearchDestination(id: SettingsControl.dimInactive.id)]
@@ -152,9 +115,17 @@ final class SettingsRefinementRenderingTest: WorkspaceTestCase {
                 XCTAssertTrue(identifiers.contains(control.id) || identifiers.contains(control.id + ".value")
                     || identifiers.contains(control.id + ".accent"), "Missing \(control.id) on \(page)")
             }
+            // TOML-only controls (Tier C) have no GUI control; their search
+            // destination must resolve to a real reference section.
+            for control in SettingsControl.allCases.filter({ $0.page == .configuration }) {
+                let sectionID = control.referenceSectionID
+                XCTAssertNotNil(sectionID, "\(control.id) is TOML-only without a reference section")
+                XCTAssertTrue(configurationReferenceSections.contains { $0.id == sectionID },
+                              "\(control.id) points at missing reference section \(sectionID ?? "nil")")
+            }
         }
         XCTAssertEqual(writes, 0, "Rendering search destinations must not save config")
-        XCTAssertEqual(Set(SettingsControl.allCases.map(\.page)), Set(pages.map(\.0)))
+        XCTAssertEqual(Set(SettingsControl.allCases.map(\.page)), Set(pages.map(\.0)).union([.configuration]))
     }
 
     private func accessibilityIdentifiers(_ element: AnyObject) -> Set<String> {

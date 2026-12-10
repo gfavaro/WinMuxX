@@ -360,10 +360,6 @@ struct ShortcutCategoryView: View {
         self.model = model; self.category = category; self._query = query
     }
     @SettingsDraft("shortcuts-preset", load: { config.shortcutsPreset.rawValue }) private var shortcutsPreset: String
-    @SettingsDraft("modifiers.alt", load: { config.modifierSides.alt.rawValue }) private var altSide: String
-    @SettingsDraft("modifiers.cmd", load: { config.modifierSides.cmd.rawValue }) private var cmdSide: String
-    @SettingsDraft("modifiers.ctrl", load: { config.modifierSides.ctrl.rawValue }) private var ctrlSide: String
-    @SettingsDraft("modifiers.shift", load: { config.modifierSides.shift.rawValue }) private var shiftSide: String
     @SettingsDraft("persistent-workspaces", load: { config.persistentWorkspaces.joined(separator: ", ") }) private var persistentWorkspaces: String
 
     var body: some View {
@@ -396,14 +392,6 @@ struct ShortcutCategoryView: View {
             }
 
             if category == .managed && !searching {
-                SettingsModeOptionsView(model: model)
-                Section("Modifier keys") {
-                    modifierSidePicker("Option", key: "alt", selection: $altSide)
-                    modifierSidePicker("Command", key: "cmd", selection: $cmdSide)
-                    modifierSidePicker("Control", key: "ctrl", selection: $ctrlSide)
-                    modifierSidePicker("Shift", key: "shift", selection: $shiftSide)
-                    SettingsDescription("Choose which side triggers shortcuts. The other side passes through for typing. Modifier-only taps keep their explicit left/right bindings.")
-                }
                 Section("Shortcut preset") {
                     SettingsPicker("Preset", id: "shortcuts-preset", selection: $shortcutsPreset,
                         help: "Custom preserves your own shortcuts. Rectangle uses the familiar Rectangle bindings.") {
@@ -438,16 +426,6 @@ struct ShortcutCategoryView: View {
         .formStyle(.grouped)
         .onChange(of: searchTarget, initial: true) {
             if searchTarget?.id == "persistent-workspaces" { showsPersistentWorkspaces = true }
-        }
-    }
-    private func modifierSidePicker(_ title: String, key: String, selection: Binding<String>) -> some View {
-        SettingsPicker(title, id: "modifiers.\(key)", selection: selection, help: "") {
-            Text("Both").tag("both")
-            Text("Left").tag("left")
-            Text("Right").tag("right")
-        } onChange: {
-            persistSettingsConfig(section: "modifiers", key: key,
-                renderedValue: "'\(selection.wrappedValue)'", model: model)
         }
     }
 

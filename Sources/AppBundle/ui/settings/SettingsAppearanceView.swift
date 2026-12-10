@@ -2,7 +2,6 @@ import SwiftUI
 
 struct ShortcutAppearanceSettingsView: View, SettingsPersisting {
     @Environment(\.settingsSearchTarget) private var searchTarget
-    @State private var showsBorderExclusions = false
     @State private var showsMenuBar = false
     @State private var showsMotion = false
     @State private var showsBorderOptions = false
@@ -23,7 +22,6 @@ struct ShortcutAppearanceSettingsView: View, SettingsPersisting {
     @SettingsDraft("borders.active-color", load: { config.windowBorders.activeColor }) private var activeBorderColor: String
     @SettingsDraft("borders.inactive-color", load: { config.windowBorders.inactiveColor }) private var inactiveBorderColor: String
     @SettingsDraft("borders.order", load: { config.windowBorders.order }) private var borderOrder: WindowBorderOrder
-    @SettingsDraft("borders.exclude-apps", load: { config.windowBorders.excludeApps.joined(separator: ", ") }) private var excludedBorderApps: String
 
     var body: some View {
         SettingsScrollView {
@@ -114,11 +112,6 @@ struct ShortcutAppearanceSettingsView: View, SettingsPersisting {
                     persist("borders", "order", "'\(borderOrder.rawValue)'")
                 }
                 .disabled(!bordersEnabled)
-                DisclosureGroup("App exclusions", isExpanded: $showsBorderExclusions) {
-                    SettingsTextField("Excluded app bundle IDs", id: "borders.exclude-apps", text: $excludedBorderApps, help: "Comma-separated bundle IDs, for example com.apple.finder.") {
-                        persist("borders", "exclude-apps", tomlCommaSeparatedStringArray(excludedBorderApps))
-                    }
-                }
                 }
             }
             DisclosureGroup("Dimming", isExpanded: $showsDimming) {
@@ -131,10 +124,6 @@ struct ShortcutAppearanceSettingsView: View, SettingsPersisting {
         .navigationTitle("Appearance")
         .onChange(of: searchTarget, initial: true) {
             guard let id = searchTarget?.id else { return }
-            if id == SettingsControl.borderExclusions.id {
-                showsBorderOptions = true
-                showsBorderExclusions = true
-            }
             if id.hasPrefix("menu-bar.") { showsMenuBar = true }
             if id.hasPrefix("animations.") { showsMotion = true }
             if ["borders.width", "borders.active-color", "borders.inactive-color", "borders.order"].contains(id) { showsBorderOptions = true }

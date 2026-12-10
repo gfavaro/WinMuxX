@@ -3,8 +3,10 @@ import SwiftUI
 
 struct ShortcutConfigurationReferenceView: View {
     var onNavigate: (SettingsSidebarItem) -> Void = { _ in }
+    @Environment(\.settingsSearchTarget) private var searchTarget
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 Text("Configuration Reference").font(.title2.bold())
@@ -42,6 +44,7 @@ struct ShortcutConfigurationReferenceView: View {
                         }
                     }
                     .fixedSize(horizontal: false, vertical: true)
+                    .id(section.id)
                     Divider()
                 }
                 Text("The Editor validates the entire file before saving. Changes apply after a successful reload. A TOML key belongs to the most recent table header; put root-level options before the first table.")
@@ -49,6 +52,19 @@ struct ShortcutConfigurationReferenceView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(20)
+        }
+        .onChange(of: searchTarget, initial: true) { scrollToSearchTarget(proxy) }
+        }
+    }
+
+    private func scrollToSearchTarget(_ proxy: ScrollViewProxy) {
+        guard let id = searchTarget?.id,
+              let sectionID = SettingsControl(rawValue: id)?.referenceSectionID
+        else { return }
+        // Layout lands after the reveal; retry once settled.
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(300))
+            withAnimation { proxy.scrollTo(sectionID, anchor: .center) }
         }
     }
 }

@@ -21,13 +21,11 @@ struct ShortcutBehaviorSettingsView: View, SettingsPersisting {
     @SettingsDraft("window-tabs.height", load: { config.windowTabs.height }) private var tabHeight: Int
     @SettingsDraft("master.size", load: { Int((config.master.size * 100).rounded()) }) private var masterSize: Int
     @SettingsDraft("scrolling.column-width", load: { Int((config.scrolling.columnWidth * 100).rounded()) }) private var scrollingColumnWidth: Int
-    @SettingsDraft("scrolling.width-presets", load: { config.scrolling.widthPresets.map { String($0) }.joined(separator: ", ") }) private var scrollingWidthPresets: String
     @SettingsDraft("scrolling.edge-preview", load: { config.scrolling.edgePreview }) private var scrollingEdgePreview: Int
     @SettingsDraft("scrolling.center-focused-column", load: { config.scrolling.centerFocusedColumn }) private var scrollingCenter: ScrollingCenterMode
     @SettingsDraft("scrolling.minimap-enabled", load: { config.scrolling.minimapEnabled }) private var scrollingMinimap: Bool
     @SettingsDraft("master.side", load: { config.master.side }) private var masterSide: MasterSide
     @SettingsDraft("follow-app-activation.enabled", load: { config.followAppActivation.enabled }) private var followAppActivation: Bool
-    @SettingsDraft("follow-app-activation.exclude-apps", load: { config.followAppActivation.excludeApps.joined(separator: ", ") }) private var followAppActivationExcluded: String
     @SettingsDraft("window-tabs.double-sided-windows", load: { config.windowTabs.doubleSidedWindows }) private var doubleSidedWindows: Bool
     @SettingsDraft("automatically-tile-new-windows", load: { config.automaticallyTileNewWindows }) private var automaticallyTileNewWindows: Bool
     @SettingsDraft("auto-add-new-windows-to-tab-group", load: { config.autoAddNewWindowsToTabGroup }) private var autoAddNewWindowsToTabGroup: Bool
@@ -135,11 +133,6 @@ struct ShortcutBehaviorSettingsView: View, SettingsPersisting {
                     help: "When another app comes to the front (Dock, Cmd-Tab, a notification), focus follows it to its workspace. A floating window on a hidden workspace comes to the current one instead.") {
                     persistConfig(section: "follow-app-activation", key: "enabled", value: followAppActivation ? "true" : "false")
                 }
-                SettingsTextField("Apps not followed", id: "follow-app-activation.exclude-apps", text: $followAppActivationExcluded,
-                    help: "Comma-separated bundle IDs whose activation leaves focus where it is, for example com.apple.finder.") {
-                    persistConfig(section: "follow-app-activation", key: "exclude-apps", value: tomlCommaSeparatedStringArray(followAppActivationExcluded))
-                }
-                .disabled(!followAppActivation)
                 }
             }
             SettingsSection("Mouse and trackpad") {
@@ -285,11 +278,6 @@ struct ShortcutBehaviorSettingsView: View, SettingsPersisting {
             SettingsStepper("New column width", id: "scrolling.column-width", value: $scrollingColumnWidth, range: 10...100,
                 help: "Share of the display a new column takes on the strip.", unit: "%") {
                 persistConfig(section: "scrolling", key: "column-width", value: String(Double(scrollingColumnWidth) / 100))
-            }
-            SettingsTextField("Width presets", id: "scrolling.width-presets", text: $scrollingWidthPresets,
-                help: "Ascending shares from 0.1 to 1 that Next and Previous Column Width step through, for example 0.3333333333333333, 0.5, 0.7, 1. Next wraps from the last back to the first.") {
-                persistConfig(section: "scrolling", key: "width-presets", value: "[" + scrollingWidthPresets.split(separator: ",")
-                    .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: ", ") + "]")
             }
             SettingsStepper("Edge preview", id: "scrolling.edge-preview", value: $scrollingEdgePreview, range: 0...40,
                 help: "How much of a column off the display stays visible at its edge.", unit: "pt") {

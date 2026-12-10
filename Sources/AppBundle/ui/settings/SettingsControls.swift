@@ -220,9 +220,7 @@ struct SettingsBorderColor: View {
                         save()
                     }
                 ), supportsOpacity: true)
-                SettingsTextField("Hex value", id: id, text: $text,
-                                  help: "Use #RRGGBB or #RRGGBBAA, including optional opacity.",
-                                  validate: settingsHexColorError, save: save)
+                .accessibilityIdentifier(id)
             }
         }
     }

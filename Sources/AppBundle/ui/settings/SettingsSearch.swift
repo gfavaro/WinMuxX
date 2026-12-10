@@ -193,15 +193,29 @@ enum SettingsControl: String, CaseIterable, Identifiable {
             case .sidebarEnabled, .sidebarDisplayMode, .sidebarPosition, .showClock, .showSeconds, .showDate, .showWeekday: .sidebar
             case .automaticallyTileNewWindows, .autoAddNewWindowsToTabGroup, .automaticallyUnhideApps, .defaultLayout, .defaultOrientation, .fullscreenWidth, .fullscreenHeight, .windowActionsHold, .focusFollowsMouse, .followAppActivation, .tabEnabled, .shakeToToggleTiling: .windows
             case .sidebarMenuBarBackground, .sidebarFocusFilter, .sidebarWidth, .sidebarCollapsedWidth, .sidebarHeightMode: .sidebar
-            case .followAppActivationExcluded, .tabHeight, .doubleSidedWindows, .scrollingColumnWidth, .scrollingWidthPresets, .scrollingEdgePreview, .scrollingCenter, .scrollingMinimap, .masterSize, .masterSide: .windows
+            case .tabHeight, .doubleSidedWindows, .scrollingColumnWidth, .scrollingEdgePreview, .scrollingCenter, .scrollingMinimap, .masterSize, .masterSide: .windows
             case .menuBarIconAppearance, .inactiveBorderColor, .accentColor: .appearance
             case .workspaceSwipes: .workspaces
             case .gapInnerHorizontal, .gapInnerVertical, .gapOuterLeft, .gapOuterRight, .gapOuterTop, .gapOuterBottom: .windows
             case .afterStartupCommand, .execOnWorkspaceChange, .onFocusChanged, .onFocusedMonitorChanged, .onDisplayChanged, .onModeChanged: .automation
-            case .borderWidth, .activeBorderColor, .borderExclusions: .appearance
+            case .borderWidth, .activeBorderColor: .appearance
             case .flattenContainers, .normalizeNestedContainers: .windows
             case .persistentWorkspaces: .workspaces
-            case .shortcutsPreset, .modifierAlt, .modifierCmd, .modifierCtrl, .modifierShift: .shortcuts
+            case .shortcutsPreset: .shortcuts
+            case .modifierAlt, .modifierCmd, .modifierCtrl, .modifierShift,
+                 .followAppActivationExcluded, .scrollingWidthPresets, .borderExclusions: .configuration
+        }
+    }
+
+    /// For TOML-only controls (Tier C in docs/SETTINGS_TIERING.md): the
+    /// Config & Reference section that documents the key. Search for these
+    /// controls lands there instead of on a GUI control.
+    var referenceSectionID: String? {
+        switch self {
+            case .modifierAlt, .modifierCmd, .modifierCtrl, .modifierShift: "modifier-sides"
+            case .followAppActivationExcluded, .scrollingWidthPresets: "windows"
+            case .borderExclusions: "appearance"
+            default: nil
         }
     }
 }

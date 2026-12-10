@@ -1,7 +1,8 @@
 # Settings tiering audit
 
-Status: proposal. No settings were changed by this audit; implementation
-needs explicit approval per tier.
+Status: Steps 1–2 implemented (Tier B collapses, then Tier C removals
+with search repointed to Config & Reference). Step 3 (optional page
+merge) not done.
 
 ## Why
 

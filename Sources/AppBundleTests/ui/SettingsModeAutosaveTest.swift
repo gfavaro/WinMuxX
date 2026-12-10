@@ -3,39 +3,6 @@ import Common
 import XCTest
 
 @MainActor final class SettingsModeAutosaveTest: WorkspaceTestCase {
-    func testModeCreationAndOptionsPreserveQuotedNamesAndBindings() throws {
-        let original = """
-        # keep my custom entry
-        [mode.main.binding]
-        alt-space = 'mode nav.dot'
-        [mode."nav.dot".binding]
-        esc = 'mode main'
-        h = 'focus left'
-        """
-        let created = try addingSettingsMode("Move ✨", to: original)
-        let changed = applyingSettingsConfigEdits([
-            .init(section: "mode.\"nav.dot\"", key: "timeout-ms", renderedValue: "1500"),
-            .init(section: "mode.\"nav.dot\"", key: "show-indicator", renderedValue: "true"),
-            .init(section: "mode.\"nav.dot\"", key: "exit-on-unbound-key", renderedValue: "true"),
-            .init(section: "mode.\"nav.dot\"", key: "indicator-color", renderedValue: "'#5E9EFF'"),
-        ], to: created)
-        let parsed = parseConfig(changed)
-        XCTAssertTrue(parsed.errors.isEmpty, "\(parsed.errors)")
-        XCTAssertEqual(parsed.config.modes["nav.dot"]?.timeoutMs, 1500)
-        XCTAssertEqual(parsed.config.modes["nav.dot"]?.showIndicator, true)
-        XCTAssertEqual(parsed.config.modes["nav.dot"]?.exitOnUnboundKey, true)
-        XCTAssertEqual(parsed.config.modes["nav.dot"]?.bindings.count, 2)
-        XCTAssertEqual(parsed.config.modes["Move ✨"]?.timeoutMs, 0)
-        XCTAssertEqual(parsed.config.modes["Move ✨"]?.bindings.values.first?.commands.prettyDescription, "mode main")
-        XCTAssertTrue(changed.contains("# keep my custom entry"))
-        XCTAssertTrue(parseConfig(try addingSettingsMode("first", to: "")).errors.isEmpty)
-        XCTAssertThrowsError(try updatingSettingsMode("deleted", key: "timeout-ms", value: "1500", in: changed))
-        XCTAssertEqual(parseConfig(try updatingSettingsMode("nav.dot", key: "timeout-ms", value: "2000", in: changed)).config.modes["nav.dot"]?.timeoutMs, 2000)
-        XCTAssertThrowsError(try addingSettingsMode("main", to: changed))
-        XCTAssertThrowsError(try addingSettingsMode("\n", to: changed))
-        let restored = applyingSettingsConfigEdits([.init(section: "mode.\"nav.dot\"", key: "indicator-color", renderedValue: nil)], to: changed)
-        XCTAssertNil(parseConfig(restored).config.modes["nav.dot"]?.indicatorColor)
-    }
 
     func testRuleAutosavePreservesEditsMadeDuringReloadAndRebasesNextWrite() async throws {
         var text = "[[on-window-detected]]\nrun = 'layout tiling'\n[on-window-detected.if]\napp-id = 'old.app'\n"
