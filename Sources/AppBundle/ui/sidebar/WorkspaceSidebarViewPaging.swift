@@ -201,7 +201,7 @@ extension WorkspaceSidebarView {
     }
 
     func finishProjectSwipeSnapBack() {
-        withAnimation(reduceMotion ? nil : .interactiveSpring(response: 0.18, dampingFraction: 0.9)) {
+        withAnimation(reduceMotion ? nil : .interactiveSpring(response: 0.18, dampingFraction: 1.0)) {
             resetProjectSwipe()
         }
     }

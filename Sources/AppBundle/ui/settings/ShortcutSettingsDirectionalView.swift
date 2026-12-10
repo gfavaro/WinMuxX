@@ -125,7 +125,7 @@ struct MoveDemoView: View {
                         y: h / 2
                     )
             }
-            .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.7), value: phase)
+            .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 1.0), value: phase)
         }
         .accessibilityHidden(true)
         .task(id: reduceMotion) {
@@ -180,7 +180,7 @@ struct SplitDemoView: View {
                         )
                 }
             }
-            .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.7), value: phase)
+            .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 1.0), value: phase)
         }
         .accessibilityHidden(true)
         .task(id: reduceMotion) {

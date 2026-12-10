@@ -45,7 +45,7 @@ extension WorkspaceSidebarPanel {
         if state.visibleWidth < cueWidth {
             animateVisibleSidebarWidth(
                 cueWidth,
-                animation: .spring(response: hoverCueAnimationResponse, dampingFraction: 0.72),
+                animation: .spring(response: hoverCueAnimationResponse, dampingFraction: 1.0),
             )
         } else {
             updateMousePassthrough()

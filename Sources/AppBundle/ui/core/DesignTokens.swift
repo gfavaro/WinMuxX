@@ -57,25 +57,27 @@ struct ShadowToken {
 }
 
 enum MotionToken {
-    static let hover = Animation.interactiveSpring(response: 0.34, dampingFraction: 0.86, blendDuration: 0.06)
-    static let pill = Animation.spring(response: 0.28, dampingFraction: 0.72, blendDuration: 0.08)
-    static let appear = Animation.spring(response: 0.30, dampingFraction: 0.85)
+    // All chrome springs are critically damped (damping 1.0): macOS system
+    // motion reaches its target without overshoot; bounce reads as foreign.
+    static let hover = Animation.interactiveSpring(response: 0.34, dampingFraction: 1.0, blendDuration: 0.06)
+    static let pill = Animation.spring(response: 0.28, dampingFraction: 1.0, blendDuration: 0.08)
+    static let appear = Animation.spring(response: 0.30, dampingFraction: 1.0)
     static let quick = Animation.easeOut(duration: 0.12)
 
     /// Panel width follows the pointer, so it should track quickly and settle
     /// without the mechanical symmetry of an ease-in-out curve.
     static let panel = Animation.interactiveSpring(response: 0.24, dampingFraction: 1.0, blendDuration: 0.05)
     /// Direct-manipulation reorder: responsive, with just enough give to feel physical.
-    static let reorder = Animation.interactiveSpring(response: 0.22, dampingFraction: 0.82, blendDuration: 0.04)
+    static let reorder = Animation.interactiveSpring(response: 0.22, dampingFraction: 1.0, blendDuration: 0.04)
     /// Neighboring cards opening/closing a landing slot: tuned close to the
     /// drag spring so the list reacts crisply instead of trailing the pointer;
     /// the slot-change hysteresis, not spring lag, prevents bounce.
-    static let reorderNeighbor = Animation.spring(response: 0.22, dampingFraction: 0.88, blendDuration: 0.04)
+    static let reorderNeighbor = Animation.spring(response: 0.22, dampingFraction: 1.0, blendDuration: 0.04)
     /// Release settle for the carried card: critically damped (damping 1.0)
     /// so it arrives promptly with no overshoot bounce past the slot.
     static let reorderSettle = Animation.spring(response: 0.3, dampingFraction: 1.0, blendDuration: 0.04)
     /// Layout/state changes that are not pointer-driven.
-    static let layout = Animation.spring(response: 0.32, dampingFraction: 0.88, blendDuration: 0.04)
+    static let layout = Animation.spring(response: 0.32, dampingFraction: 1.0, blendDuration: 0.04)
 }
 
 extension View {
