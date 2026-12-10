@@ -294,7 +294,12 @@ extension WorkspaceSidebarWorkspaceSection {
     /// `GlassEffectContainer` (glass only, no text); state tint fills on top.
     @ViewBuilder
     var sectionGlassCard: some View {
-        if layout.appearance == .system {
+        if isReorderDragSource {
+            // No lensing while carried: the near-opaque carried fill covers
+            // the glass anyway, and re-lensing a moving view every frame is
+            // the visible cost of the drag.
+            EmptyView()
+        } else if layout.appearance == .system {
             sectionShape.strokeBorder(sidebarColors.separator, lineWidth: StrokeToken.hairline)
         } else if layout.chromeStyle == .liquidGlass {
             GlassEffectContainer {
@@ -690,11 +695,6 @@ extension WorkspaceSidebarWorkspaceSection {
     }
 }
 extension WorkspaceSidebarWorkspaceSection {
-    private var moveDestinations: [Workspace] {
-        orderedUserFacingWorkspaces(in: workspace.projectId, focusedWorkspace: focus.workspace)
-            .filter { $0.name != workspace.name }
-    }
-
     private func moveWindowByAccessibility(windowId: UInt32, subject: WindowDragSubject, toWorkspace name: String) {
         if subject == .group {
             moveTabGroupFromSidebar(windowId, toWorkspace: name)
@@ -734,9 +734,9 @@ extension WorkspaceSidebarWorkspaceSection {
         .accessibilityLabel(window.title.map { "\(window.appName), \($0)" } ?? window.appName)
         .accessibilityAddTraits(window.isFocused ? .isSelected : [])
         .accessibilityActions {
-            ForEach(moveDestinations, id: \.id) { destination in
-                Button("Move to \(workspaceTitle(workspaceDisplayName(destination.name)))") {
-                    moveWindowByAccessibility(windowId: window.windowId, subject: subject, toWorkspace: destination.name)
+            ForEach(workspace.moveDestinationNames, id: \.self) { destinationName in
+                Button("Move to \(workspaceTitle(workspaceDisplayName(destinationName)))") {
+                    moveWindowByAccessibility(windowId: window.windowId, subject: subject, toWorkspace: destinationName)
                 }
             }
         }

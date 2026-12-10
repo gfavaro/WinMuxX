@@ -9,6 +9,9 @@ struct WorkspaceSidebarWorkspaceViewModel: Hashable, Identifiable {
     let isFocused: Bool
     let isVisible: Bool
     let items: [WorkspaceSidebarItemViewModel]
+    /// Accessibility "Move to…" destinations, precomputed at model-build time
+    /// so row bodies never re-derive workspace ordering per render.
+    var moveDestinationNames: [String] = []
 
     var id: String { name }
 }

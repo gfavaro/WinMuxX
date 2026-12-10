@@ -16,6 +16,8 @@ func buildWorkspaceSidebarWorkspaceViewModels(
             currentFocus: currentFocus,
             workspaceLabels: workspaceLabels,
             availableMonitors: availableMonitors,
+            moveDestinationNames: orderedUserFacingWorkspaces(in: workspace.projectId, focusedWorkspace: currentFocus.workspace)
+                .filter { $0.name != workspace.name }.map(\.name),
         ))
     }
     return workspaces
@@ -27,6 +29,7 @@ private func makeWorkspaceSidebarWorkspaceViewModel(
     currentFocus: LiveFocus,
     workspaceLabels: [String: String],
     availableMonitors: [Monitor],
+    moveDestinationNames: [String] = [],
 ) async -> WorkspaceSidebarWorkspaceViewModel {
     let workspaceMonitor = workspace.workspaceMonitor
     return WorkspaceSidebarWorkspaceViewModel(
@@ -44,6 +47,7 @@ private func makeWorkspaceSidebarWorkspaceViewModel(
         isFocused: currentFocus.workspace == workspace,
         isVisible: workspace.isVisible,
         items: await buildWorkspaceSidebarItems(for: workspace, currentFocus: currentFocus),
+        moveDestinationNames: moveDestinationNames,
     )
 }
 
