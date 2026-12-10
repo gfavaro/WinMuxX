@@ -41,14 +41,15 @@ struct WorkspaceSidebarWorkspaceSection: View {
     /// the section, so a real double-click sometimes only focused.
     @State var lastHeaderClickAt: Date? = nil
 
-    /// The workspace under the pointer. The panel sets it from the pointer position, so it does not
-    /// depend on SwiftUI having been told the pointer entered the tile.
     var hoveredWorkspaceName: String? = nil
     var isHovered: Bool { hoveredWorkspaceName == workspace.name }
     @State var hoveredWindowId: UInt32? = nil
     @State var hoveredTabGroupId: UInt32? = nil
     @State var isDropTargeted = false
     @State var isDropSettling = false
+    @State var reorderReleaseOffset: CGSize = .zero
+    @State var reorderReleaseTask: Task<Void, Never>?
+    @State var lastReorderDragTranslation: CGSize = .zero
     @Environment(\.accessibilityReduceMotion) var reduceMotion
 
     var compactMetrics: WorkspaceSidebarCompactMetrics { WorkspaceSidebarCompactMetrics(width: layout.collapsedWidth) }
@@ -84,14 +85,15 @@ struct WorkspaceSidebarWorkspaceSection: View {
             .clipped()
             .opacity(compactFocusOpacity * (isReorderDragSource ? 0.72 : 1))
             .offset(
-                x: reorderDragTranslation?.width ?? 0,
-                y: (reorderDragTranslation?.height ?? 0) + reorderNeighborOffset,
+                x: (reorderDragTranslation?.width ?? 0) + reorderReleaseOffset.width,
+                y: (reorderDragTranslation?.height ?? 0) + reorderReleaseOffset.height + reorderNeighborOffset,
             )
-            .scaleEffect(reduceMotion || !isReorderDragSource ? 1 : 1.035)
+            .scaleEffect(reduceMotion || !isReorderDragSource ? 1 : 1.03)
             .rotationEffect(
                 .degrees(reduceMotion || !isReorderDragSource ? 0 : workspaceSidebarReorderTiltDegrees(velocityY: reorderDragVelocityY)),
                 anchor: .center,
             )
+            .onChange(of: reorderDragTranslation) { handleReorderDragTranslationChange($0) }
             .contentShape(Rectangle())
             .contextMenu {
                 if let display = workspace.monitorName, !display.isEmpty {
@@ -148,6 +150,8 @@ struct WorkspaceSidebarWorkspaceSection: View {
                 reorderNeighborDelay: reorderNeighborDelay,
                 isReorderDragSource: isReorderDragSource,
                 expansionProgress: expansionProgress,
+                carriedTranslation: reorderDragTranslation ?? .zero,
+                releaseOffset: reorderReleaseOffset,
             ))
             .animation(reduceMotion ? workspaceSidebarReducedMotionHoverAnimation : workspaceSidebarHoverAnimation, value: isHovered)
             .animation(reduceMotion ? workspaceSidebarReducedMotionHoverAnimation : workspaceSidebarHoverAnimation, value: hoveredWindowId)
@@ -212,9 +216,7 @@ extension WorkspaceSidebarWorkspaceSection {
         }
     }
 
-    /// Header click: a second click within the double-click interval begins
-    /// renaming instead of selecting again. Single clicks behave exactly as
-    /// before (focus the workspace).
+    /// Header click: a second click within the interval renames; single clicks focus.
     func handleHeaderClick(now: Date = Date()) {
         if workspaceSidebarIsDoubleClick(lastHeaderClickAt, now: now) {
             lastHeaderClickAt = nil
@@ -225,9 +227,7 @@ extension WorkspaceSidebarWorkspaceSection {
         handleSectionClick()
     }
 
-    /// Double-click (and the VoiceOver Rename action) on the header: begin
-    /// renaming this workspace, matching the context-menu entry. Available
-    /// in every mode the context menu is; a no-op while already renaming.
+    /// Double-click / VoiceOver Rename: begin renaming (no-op while renaming).
     func handleHeaderDoubleClick() {
         guard !isRenamingWorkspace else { return }
         onBeginRenameWorkspace()

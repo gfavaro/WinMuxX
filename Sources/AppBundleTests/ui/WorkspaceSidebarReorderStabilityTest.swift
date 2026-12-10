@@ -76,16 +76,36 @@ final class WorkspaceSidebarReorderStabilityTest: XCTestCase {
 
     func testCarriedCardTiltFollowsVelocityAndCaps() {
         XCTAssertEqual(workspaceSidebarReorderTiltDegrees(velocityY: 0), 0, accuracy: 0.0001)
-        XCTAssertEqual(workspaceSidebarReorderTiltDegrees(velocityY: 500), 3, accuracy: 0.0001)
-        XCTAssertEqual(workspaceSidebarReorderTiltDegrees(velocityY: -500), -3, accuracy: 0.0001)
-        XCTAssertEqual(workspaceSidebarReorderTiltDegrees(velocityY: 5000), 7, accuracy: 0.0001)
-        XCTAssertEqual(workspaceSidebarReorderTiltDegrees(velocityY: -5000), -7, accuracy: 0.0001)
+        XCTAssertEqual(workspaceSidebarReorderTiltDegrees(velocityY: 500), 1.75, accuracy: 0.0001)
+        XCTAssertEqual(workspaceSidebarReorderTiltDegrees(velocityY: -500), -1.75, accuracy: 0.0001)
+        XCTAssertEqual(workspaceSidebarReorderTiltDegrees(velocityY: 5000), 3.5, accuracy: 0.0001)
+        XCTAssertEqual(workspaceSidebarReorderTiltDegrees(velocityY: -5000), -3.5, accuracy: 0.0001)
+    }
+
+    func testTiltVelocityDecaysDuringPause() {
+        let velocity = CGVector(dx: 100, dy: 600)
+        let decayed = workspaceSidebarReorderDecayedVelocity(velocity, elapsed: 0.25)
+        XCTAssertLessThan(abs(decayed.dy), abs(velocity.dy))
+        XCTAssertEqual(workspaceSidebarReorderDecayedVelocity(velocity, elapsed: 0), velocity)
+    }
+
+    func testCarriedTranslationSmoothingConvergesWithoutOvershoot() {
+        var current = CGSize.zero
+        let target = CGSize(width: 120, height: 200)
+        for _ in 0..<240 {
+            current = workspaceSidebarReorderSmoothedTranslation(current: current, target: target, deltaTime: 1.0 / 60)
+        }
+        XCTAssertEqual(current.width, target.width, accuracy: 0.01)
+        XCTAssertEqual(current.height, target.height, accuracy: 0.01)
+        let stepped = workspaceSidebarReorderSmoothedTranslation(current: .zero, target: target, deltaTime: 1.0 / 60)
+        XCTAssertGreaterThan(stepped.height, 0)
+        XCTAssertLessThan(stepped.height, target.height)
     }
 
     func testNeighborRippleDelayGrowsWithDistance() {
         XCTAssertEqual(workspaceSidebarReorderNeighborDelay(distance: 0), 0, accuracy: 0.0001)
-        XCTAssertEqual(workspaceSidebarReorderNeighborDelay(distance: 1), 0.018, accuracy: 0.0001)
-        XCTAssertEqual(workspaceSidebarReorderNeighborDelay(distance: 4), 0.072, accuracy: 0.0001)
+        XCTAssertEqual(workspaceSidebarReorderNeighborDelay(distance: 1), 0.008, accuracy: 0.0001)
+        XCTAssertEqual(workspaceSidebarReorderNeighborDelay(distance: 4), 0.032, accuracy: 0.0001)
         XCTAssertEqual(workspaceSidebarReorderNeighborDelay(distance: -2), 0, accuracy: 0.0001)
     }
 
