@@ -289,25 +289,25 @@ struct WorkspaceSidebarQuickSettingsView: View {
 
     private func toggleRow(title: String, help: String, isOn: Binding<Bool>, onChange: @escaping () -> Void) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Toggle(title, isOn: Binding(
+            Toggle(isOn: Binding(
                 get: { isOn.wrappedValue },
                 set: { newValue in
                     guard newValue != isOn.wrappedValue else { return }
                     isOn.wrappedValue = newValue
                     onChange()
                 },
-            ))
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(sidebarColors.foreground)
+            )) {
+                Text(title)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(sidebarColors.foreground)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .toggleStyle(.switch)
             .accessibilityLabel(title)
             .accessibilityHint(help)
-
-            Text(help)
-                .font(.system(size: 11))
-                .foregroundStyle(sidebarColors.text(opacity: 0.58))
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .help(help)
     }
 
     private func refreshFromConfig() {

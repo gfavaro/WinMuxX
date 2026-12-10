@@ -77,10 +77,13 @@ struct ShortcutSidebarSettingsView: View, SettingsPersisting {
                 .disabled(!sidebarEnabled)
                 SettingsToggle(.showSeconds, isOn: $showSeconds) { sidebarBool("show-seconds", showSeconds) }
                 .disabled(!sidebarEnabled || !showClock)
+                .opacity(showClock ? 1 : 0.45)
                 SettingsToggle(.showDate, isOn: $showDate, help: "Show the month and day below the clock when the sidebar is expanded.") { sidebarBool("show-date", showDate) }
                 .disabled(!sidebarEnabled || !showClock)
+                .opacity(showClock ? 1 : 0.45)
                 SettingsToggle(.showWeekday, isOn: $showWeekday, help: "Show the day of the week below the clock when the sidebar is expanded.") { sidebarBool("show-weekday", showWeekday) }
                 .disabled(!sidebarEnabled || !showClock)
+                .opacity(showClock ? 1 : 0.45)
             }
         }
         .navigationTitle("Sidebar")

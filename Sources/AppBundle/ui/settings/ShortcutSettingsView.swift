@@ -435,8 +435,7 @@ struct ShortcutCategoryView: View {
 
     }
     private func modifierSidePicker(_ title: String, key: String, selection: Binding<String>) -> some View {
-        SettingsPicker(title, id: "modifiers.\(key)", selection: selection,
-            help: "Applies to shortcut combinations using this modifier. Both preserves the default behavior.") {
+        SettingsPicker(title, id: "modifiers.\(key)", selection: selection, help: "") {
             Text("Both").tag("both")
             Text("Left").tag("left")
             Text("Right").tag("right")
