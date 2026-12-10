@@ -51,6 +51,19 @@ func setupCheckItems(_ input: SetupCheckInput) -> [SetupCheckItem] {
     return items
 }
 
+/// Healthy setup can collapse to a one-line summary; loading and failures
+/// need the detailed checklist. Shared by Quick Settings and full Settings.
+func setupCheckIsExpanded(_ items: [SetupCheckItem]) -> Bool {
+    items.isEmpty || items.contains { !$0.ok }
+}
+
+func setupCheckSummary(_ items: [SetupCheckItem]) -> String {
+    if items.isEmpty { return "Checking setup…" }
+    let attentionCount = items.count { !$0.ok }
+    if attentionCount == 0 { return "All checks passed" }
+    return attentionCount == 1 ? "1 check needs attention" : "\(attentionCount) checks need attention"
+}
+
 private let setupCheckDismissedKey = "setupCheck.shown.virtual"
 
 @MainActor func openSettingsPage(_ item: SettingsSidebarItem) {
@@ -81,20 +94,31 @@ struct SetupCheckView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            ForEach(items) { item in
-                HStack(alignment: .top, spacing: 8) {
-                    Image(systemName: item.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                        .foregroundStyle(item.ok ? .green : .orange)
-                        .accessibilityLabel(item.ok ? "OK" : "Needs attention")
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(item.title)
-                        Text(item.detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer()
-                    if let fix = item.fixURL.flatMap(URL.init(string:)) {
-                        Button("Open Settings") { NSWorkspace.shared.open(fix) }
+            if setupCheckIsExpanded(items) {
+                ForEach(items) { item in
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: item.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                            .foregroundStyle(item.ok ? .green : .orange)
+                            .accessibilityLabel(item.ok ? "OK" : "Needs attention")
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.title)
+                            Text(item.detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer()
+                        if let fix = item.fixURL.flatMap(URL.init(string:)) {
+                            Button("Open Settings") { NSWorkspace.shared.open(fix) }
+                        }
                     }
                 }
+            } else {
+                HStack(spacing: 8) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                        .accessibilityHidden(true)
+                    Text(setupCheckSummary(items))
+                    Spacer()
+                }
+                .accessibilityElement(children: .combine)
             }
             HStack {
                 Spacer()

@@ -71,19 +71,24 @@ struct ShortcutSidebarSettingsView: View, SettingsPersisting {
 
             }
             SettingsSection("Sidebar content") {
-                if !showClock { Text("Enable Show clock to display seconds, date, and weekday.").font(.callout).foregroundStyle(.secondary) }
-                if !sidebarEnabled { Text("Enable Show sidebar to change its content.").font(.callout).foregroundStyle(.secondary) }
-                SettingsToggle(.showClock, isOn: $showClock) { sidebarBool("show-clock", showClock) }
-                .disabled(!sidebarEnabled)
-                SettingsToggle(.showSeconds, isOn: $showSeconds) { sidebarBool("show-seconds", showSeconds) }
-                .disabled(!sidebarEnabled || !showClock)
-                .opacity(showClock ? 1 : 0.45)
-                SettingsToggle(.showDate, isOn: $showDate, help: "Show the month and day below the clock when the sidebar is expanded.") { sidebarBool("show-date", showDate) }
-                .disabled(!sidebarEnabled || !showClock)
-                .opacity(showClock ? 1 : 0.45)
-                SettingsToggle(.showWeekday, isOn: $showWeekday, help: "Show the day of the week below the clock when the sidebar is expanded.") { sidebarBool("show-weekday", showWeekday) }
-                .disabled(!sidebarEnabled || !showClock)
-                .opacity(showClock ? 1 : 0.45)
+                if !sidebarEnabled {
+                    SettingsDescription("Enable Show sidebar to change its content.")
+                } else if !showClock {
+                    SettingsDescription("Enable Show clock to choose seconds, date, and weekday.")
+                }
+                VStack(spacing: 12) {
+                    SettingsToggle(.showClock, isOn: $showClock) { sidebarBool("show-clock", showClock) }
+                    .disabled(!sidebarEnabled)
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        SettingsToggle(.showSeconds, isOn: $showSeconds) { sidebarBool("show-seconds", showSeconds) }
+                        SettingsToggle(.showDate, isOn: $showDate, help: "Show the month and day below the clock when the sidebar is expanded.") { sidebarBool("show-date", showDate) }
+                        SettingsToggle(.showWeekday, isOn: $showWeekday, help: "Show the day of the week below the clock when the sidebar is expanded.") { sidebarBool("show-weekday", showWeekday) }
+                    }
+                    .disabled(!sidebarEnabled || !showClock)
+                    .opacity(sidebarEnabled && showClock ? 1 : 0.45)
+                    .padding(.leading, 18)
+                }
             }
         }
         .navigationTitle("Sidebar")

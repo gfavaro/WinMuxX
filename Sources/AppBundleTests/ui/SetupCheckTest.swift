@@ -20,6 +20,20 @@ final class SetupCheckTest: XCTestCase {
         XCTAssertNotNil(setupCheckItems(input).first { $0.id == "accessibility" }?.fixURL)
     }
 
+    func testSharedPresentationCollapsesOnlyHealthySetup() {
+        let healthyItems = setupCheckItems(healthy)
+        XCTAssertFalse(setupCheckIsExpanded(healthyItems))
+        XCTAssertEqual(setupCheckSummary(healthyItems), "All checks passed")
+
+        var input = healthy
+        input.accessibilityGranted = false
+        let attentionItems = setupCheckItems(input)
+        XCTAssertTrue(setupCheckIsExpanded(attentionItems))
+        XCTAssertEqual(setupCheckSummary(attentionItems), "1 check needs attention")
+        XCTAssertTrue(setupCheckIsExpanded([]))
+        XCTAssertEqual(setupCheckSummary([]), "Checking setup…")
+    }
+
     func testTheSwipeNeedsMissionControlOnThreeFingersAndPointsToTheSetting() {
         var input = healthy
         let item = { setupCheckItems(input).first { $0.id == "three-finger-swipe" } }

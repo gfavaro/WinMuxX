@@ -19,17 +19,14 @@ func workspaceSidebarQuickSettingsOpacity(expansionProgress: CGFloat) -> Double 
     expansionProgress >= workspaceSidebarRowsRevealProgress ? 1 : 0
 }
 
-/// Healthy setup stays a single status row in Quick Settings. The detailed
-/// checklist expands only while loading or when a check needs attention.
+/// Compatibility names for the sidebar surface; the logic itself lives with
+/// the shared Setup Check model in SetupCheck.swift.
 func workspaceSidebarQuickSettingsSetupIsExpanded(items: [SetupCheckItem]) -> Bool {
-    items.isEmpty || items.contains { !$0.ok }
+    setupCheckIsExpanded(items)
 }
 
 func workspaceSidebarQuickSettingsSetupSummary(items: [SetupCheckItem]) -> String {
-    if items.isEmpty { return "Checking setup…" }
-    let attentionCount = items.count { !$0.ok }
-    if attentionCount == 0 { return "All checks passed" }
-    return attentionCount == 1 ? "1 check needs attention" : "\(attentionCount) checks need attention"
+    setupCheckSummary(items)
 }
 
 struct WorkspaceSidebarQuickSettingsFooterControl: View {
