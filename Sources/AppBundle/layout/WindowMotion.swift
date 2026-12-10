@@ -175,7 +175,9 @@ final class WindowMotion: NSObject {
             ?? NSScreen.screens.first(where: { $0.frame.intersects(target) })?.displayId
             ?? NSScreen.screens.first?.displayId ?? CGDirectDisplayID(0)
         targets[id] = target
-        let deadline = ProcessInfo.processInfo.systemUptime + duration + 1
+        // Safety net only: playback normally finishes by remaining distance.
+        // Give the distance-aware duration generous room before forcing.
+        let deadline = ProcessInfo.processInfo.systemUptime + duration * 3 + 1
         jobs[id] = Playback(window: window, motion: motion, baselineDuration: baselineDuration,
                             duration: duration, displayID: displayID, deadline: deadline)
         startClockIfNeeded(displayID, target: target)
@@ -210,8 +212,16 @@ final class WindowMotion: NSObject {
                 continue
             }
             playback.elapsed += dt
-            let progress = playback.elapsed / playback.duration
-            if progress >= 1 || !config.animations.enabled || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            let raw = playback.motion.frame(elapsed: playback.elapsed, baselineDuration: playback.baselineDuration)
+            // Finish by remaining distance, not by the nominal duration. The
+            // spring is only partly settled at `duration`; ending there would
+            // teleport the last stretch and read as a snap.
+            if windowMotionFrameIsSettled(
+                rawFrame: raw,
+                target: playback.motion.target,
+                elapsed: playback.elapsed,
+                duration: playback.duration,
+            ) || !config.animations.enabled || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
                 let target = playback.motion.target
                 window.setAxFrame(target.origin, target.size)
                 jobs.removeValue(forKey: id)
@@ -220,7 +230,6 @@ final class WindowMotion: NSObject {
                 continue
             }
             jobs[id] = playback
-            let raw = playback.motion.frame(elapsed: playback.elapsed, baselineDuration: playback.baselineDuration)
             let frame = CGRect(x: raw.minX.rounded(), y: raw.minY.rounded(),
                                width: raw.width.rounded(), height: raw.height.rounded())
             if frames[id] == frame { continue }
@@ -281,14 +290,27 @@ func windowMotionSpringProgress(elapsed: Double, rate: Double) -> Double {
     return 1 - exp(-x) * (1 + x)
 }
 
-/// Baseline configured duration -> spring rate. A 150ms baseline therefore
-/// produces a brisk small move, while `windowMotionDuration` stretches the
-/// budget for long travel instead of forcing every move into 150ms.
+/// Baseline configured duration -> spring rate. The baseline is the time by
+/// which the spring should be well settled (~99%), not a hard finish line:
+/// playback ends by remaining distance (see `windowMotionFrameIsSettled`)
+/// so the last pixels are still traversed by the spring curve itself.
 func windowMotionSpringRate(baselineDuration: Double) -> Double {
     guard baselineDuration > 0 else { return 0 }
-    // At t = baseline, a critically damped spring is ~80% settled. Use the
-    // root of 1 - e^-x(1+x) = 0.8 (x ≈ 2.99) rounded to a stable constant.
-    return 3.0 / baselineDuration
+    // At t = baseline, a critically damped spring is ~99% settled. Use the
+    // root of 1 - e^-x(1+x) = 0.99 (x ≈ 6.64) rounded to a stable constant.
+    return 6.6 / baselineDuration
+}
+
+/// A glide is settled when every edge is within a pixel of the target and
+/// the move has run at least the nominal duration. Ending on distance —
+/// rather than elapsed time — removes the visible snap at landing.
+func windowMotionFrameIsSettled(rawFrame: CGRect, target: CGRect, elapsed: Double, duration: Double) -> Bool {
+    guard elapsed >= duration else { return false }
+    let settled = windowMotionNativeTarget(rawFrame)
+    return abs(settled.minX - target.minX) <= 1
+        && abs(settled.minY - target.minY) <= 1
+        && abs(settled.width - target.width) <= 1
+        && abs(settled.height - target.height) <= 1
 }
 
 /// Distance-aware duration for one glide. Short moves stay near the baseline;

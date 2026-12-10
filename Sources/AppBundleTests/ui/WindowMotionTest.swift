@@ -87,6 +87,36 @@ final class WindowMotionTest: XCTestCase {
         XCTAssertTrue(policy.shouldSnap(3))
     }
 
+    func testGlideFinishesByRemainingDistanceNotNominalDuration() {
+        let start = CGRect(x: 0, y: 0, width: 800, height: 600)
+        let target = CGRect(x: 1200, y: 700, width: 900, height: 900)
+        let motion = WindowMotionFrame(start: start, target: target)
+        let baseline = 0.15
+        let duration = windowMotionDuration(baseline: baseline, from: start, to: target)
+        let atNominalEnd = motion.frame(elapsed: duration, baselineDuration: baseline)
+
+        // The old behavior hard-finished on elapsed time alone. The spring
+        // must instead be judged by remaining distance: at the nominal end
+        // it is within a few pixels, and it truly settles shortly after.
+        let remainingAtNominalEnd = abs(atNominalEnd.minX - target.minX)
+        XCTAssertLessThan(remainingAtNominalEnd, 24)
+        XCTAssertGreaterThan(remainingAtNominalEnd, 0)
+        let settled = motion.frame(elapsed: duration * 2.5, baselineDuration: baseline)
+        XCTAssertTrue(windowMotionFrameIsSettled(
+            rawFrame: settled,
+            target: target,
+            elapsed: duration * 2.5,
+            duration: duration,
+        ))
+        // Before the nominal duration the glide never reports settled.
+        XCTAssertFalse(windowMotionFrameIsSettled(
+            rawFrame: target,
+            target: target,
+            elapsed: duration / 2,
+            duration: duration,
+        ))
+    }
+
     func testLongMovesGainTimeButShortMovesStayNearBaseline() {
         let shortStart = CGRect(x: 0, y: 0, width: 400, height: 300)
         let shortTarget = CGRect(x: 60, y: 40, width: 400, height: 300)
