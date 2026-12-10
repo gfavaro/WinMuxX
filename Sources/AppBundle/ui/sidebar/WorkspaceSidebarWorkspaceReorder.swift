@@ -373,8 +373,17 @@ private func publishSidebarWorkspaceReorder(_ workspaceName: String, pointer: CG
         previousPreview: TrayMenuModel.shared.workspaceSidebarReorderPreview,
     )
     preview?.translation = translation
-    if TrayMenuModel.shared.workspaceSidebarReorderPreview != preview {
-        TrayMenuModel.shared.workspaceSidebarReorderPreview = preview
+    if let preview {
+        if TrayMenuModel.shared.workspaceSidebarReorderPreview != preview {
+            TrayMenuModel.shared.workspaceSidebarReorderPreview = preview
+        }
+    } else if !workspaceSidebarReorderPointerNearList(pointer),
+              TrayMenuModel.shared.workspaceSidebarReorderPreview != nil
+    {
+        // Pointer left the list: clear. In the inter-card gap (still near
+        // the list) keep the last valid preview instead — clearing it made
+        // gap releases after wiggling cancel despite a shown landing slot.
+        TrayMenuModel.shared.workspaceSidebarReorderPreview = nil
     }
 }
 
@@ -391,6 +400,24 @@ func workspaceSidebarReorderReleaseNearList(
         && point.y >= minY - margin && point.y <= maxY + margin
 }
 
+/// Whether the pointer is within margin of the resting workspace cards'
+/// union — the zone where a shown landing slot remains believable.
+@MainActor
+func workspaceSidebarReorderPointerNearList(_ pointer: CGPoint) -> Bool {
+    let workspaceRects = workspaceSidebarDropTargets.compactMap { target -> Rect? in
+        if case .workspace = target.kind { return target.rect }
+        return nil
+    }
+    guard !workspaceRects.isEmpty else { return false }
+    return workspaceSidebarReorderReleaseNearList(
+        pointer,
+        minX: workspaceRects.map(\.minX).min()!,
+        minY: workspaceRects.map(\.minY).min()!,
+        maxX: workspaceRects.map(\.maxX).max()!,
+        maxY: workspaceRects.map(\.maxY).max()!,
+    )
+}
+
 @MainActor
 func finishSidebarWorkspaceReorder(_ workspaceName: String, pointer: CGPoint) {
     reorderPublishPending = nil
@@ -399,17 +426,7 @@ func finishSidebarWorkspaceReorder(_ workspaceName: String, pointer: CGPoint) {
     // but only near the list; far outside, cancel instead of committing a
     // stale slot from mid-transit.
     let settledPreview = TrayMenuModel.shared.workspaceSidebarReorderPreview
-    let workspaceRects = workspaceSidebarDropTargets.compactMap { target -> Rect? in
-        if case .workspace = target.kind { return target.rect }
-        return nil
-    }
-    let nearList = !workspaceRects.isEmpty && workspaceSidebarReorderReleaseNearList(
-        pointer,
-        minX: workspaceRects.map(\.minX).min()!,
-        minY: workspaceRects.map(\.minY).min()!,
-        maxX: workspaceRects.map(\.maxX).max()!,
-        maxY: workspaceRects.map(\.maxY).max()!,
-    )
+    let nearList = workspaceSidebarReorderPointerNearList(pointer)
     let preview = workspaceSidebarReorderPreview(
         workspaceName,
         pointer: pointer,
