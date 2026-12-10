@@ -33,14 +33,14 @@ struct WorkspaceSidebarWindowRow: View {
     var body: some View {
         HStack(spacing: workspaceSidebarAppIconTextSpacing) {
             appIconStack
-            WorkspaceSidebarLabel(text: title, size: isTabGroupHeader ? 13 : 12.5,
+            WorkspaceSidebarLabel(text: title, size: isTabGroupHeader ? 13.5 : 13.5,
                 weight: isActiveRow ? .semibold : .regular, secondary: !isActiveRow, customColor: rowTextColor,
                 highlightTerms: highlightTerms)
             Spacer(minLength: 0)
             if let badge {
                 Text(badge)
-                    .font(.system(size: 10.5, weight: .medium))
-                    .foregroundStyle(isTabGroupHeader ? sidebarColors.text(opacity: 0.50) : sidebarColors.text(opacity: 0.38))
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(isTabGroupHeader ? sidebarColors.text(opacity: 0.62) : sidebarColors.text(opacity: 0.52))
             }
         }
         .padding(.horizontal, workspaceSidebarRowHorizontalPadding)
@@ -93,13 +93,13 @@ struct WorkspaceSidebarWindowRow: View {
             return sidebarColors.text(opacity: isTabGroupHeader ? 0.96 : 1)
         }
         if isTabGroupChild {
-            return sidebarColors.text(opacity: 0.58)
+            return sidebarColors.text(opacity: 0.72)
         }
-        return sidebarColors.text(opacity: 0.78)
+        return sidebarColors.text(opacity: 0.88)
     }
 
     private var rowIconOpacity: Double {
-        isTabGroupChild ? 0.56 : 1
+        isTabGroupChild ? 0.72 : 1
     }
 
     private var rowBackgroundFill: Color {

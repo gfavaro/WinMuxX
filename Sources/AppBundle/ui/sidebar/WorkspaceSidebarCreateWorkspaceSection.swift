@@ -95,8 +95,8 @@ struct WorkspaceSidebarCreateWorkspaceSection: View {
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(sidebarColors.text(opacity: 0.45))
                         Text("New Workspace")
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(sidebarColors.text(opacity: 0.48))
+                            .font(.system(size: 13.5, weight: .medium))
+                            .foregroundStyle(sidebarColors.text(opacity: 0.68))
                             .lineLimit(1)
                         Spacer(minLength: 0)
                     }

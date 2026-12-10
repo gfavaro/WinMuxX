@@ -462,7 +462,7 @@ extension WorkspaceSidebarWorkspaceSection {
             } else {
                 WorkspaceSidebarLabel(text: workspaceTitle(workspace.displayName), size: 15,
                     weight: isActiveOnTargetMonitor ? .bold : .semibold,
-                    customColor: isActiveOnTargetMonitor ? sidebarColors.foreground : sidebarColors.text(opacity: 0.85),
+                    customColor: isActiveOnTargetMonitor ? sidebarColors.foreground : sidebarColors.text(opacity: 0.92),
                     highlightTerms: searchTerms)
             }
             if let projectContextLabel, let projectContextColor {
@@ -516,8 +516,8 @@ extension WorkspaceSidebarWorkspaceSection {
             .padding(.leading, workspaceSidebarWindowRowsLeadingIndent)
         } else if showsWindowRows {
             Text("No windows")
-                .font(.system(size: 11))
-                .foregroundStyle(sidebarColors.text(opacity: 0.45))
+                .font(.system(size: 12))
+                .foregroundStyle(sidebarColors.text(opacity: 0.58))
                 .padding(.leading, workspaceSidebarWindowRowsLeadingIndent + 8)
                 .padding(.vertical, 2)
                 .accessibilityLabel("No windows")
