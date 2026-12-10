@@ -221,7 +221,14 @@ struct ShortcutSettingsView: View {
                         }
                     }
                     if matchingPages.isEmpty && controlResults.isEmpty {
-                        Text("No matching settings pages").foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("No matching settings for \u{201C}\(settingsSearch)\u{201D}")
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Button("Clear search") { settingsSearch = "" }
+                                .buttonStyle(.link)
+                        }
+                        .accessibilityElement(children: .contain)
                     }
                 }
             }
@@ -240,7 +247,12 @@ struct ShortcutSettingsView: View {
             .navigationSplitViewColumnWidth(min: 180, ideal: 200, max: 220)
         } detail: {
             VStack(alignment: .leading, spacing: 0) {
-                SettingsSaveSummary(model: model, additionalUnsaved: rules.isDirty || displays.assignment.isDirty).padding(.horizontal, 20)
+                // Fixed-height slot: reserving the row's height keeps the detail
+                // pane from jumping when unsaved/error state appears. The error
+                // variant is taller; let it grow beyond the reservation.
+                SettingsSaveSummary(model: model, additionalUnsaved: rules.isDirty || displays.assignment.isDirty)
+                    .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+                    .padding(.horizontal, 20)
                 Group {
                 switch selectedItem {
                     case .general:
