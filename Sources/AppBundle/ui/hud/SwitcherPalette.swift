@@ -522,7 +522,18 @@ struct SwitcherPaletteView: View {
                 .accessibilityLabel(model.showsWorkspaceDestinations ? "Workspace destinations" : "Window results")
                 .overlay {
                     if results.isEmpty {
-                        Text(model.showsWorkspaceDestinations ? "No matching workspaces" : "No matching windows").foregroundStyle(.secondary).allowsHitTesting(false)
+                        VStack(spacing: 4) {
+                            Text(model.showsWorkspaceDestinations
+                                ? "No matching workspaces for \u{201C}\(model.query)\u{201D}"
+                                : "No matching windows for \u{201C}\(model.query)\u{201D}")
+                                .foregroundStyle(.secondary)
+                            Text("Clear the search or press esc to close")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        .allowsHitTesting(false)
+                        .accessibilityLabel(model.showsWorkspaceDestinations
+                            ? "No matching workspaces for \(model.query)"
+                            : "No matching windows for \(model.query)")
                     }
                 }
                 .onChange(of: selectedId) { _, id in
