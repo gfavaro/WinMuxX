@@ -64,7 +64,7 @@ enum MotionToken {
 
     /// Panel width follows the pointer, so it should track quickly and settle
     /// without the mechanical symmetry of an ease-in-out curve.
-    static let panel = Animation.interactiveSpring(response: 0.24, dampingFraction: 0.88, blendDuration: 0.05)
+    static let panel = Animation.interactiveSpring(response: 0.24, dampingFraction: 1.0, blendDuration: 0.05)
     /// Direct-manipulation reorder: responsive, with just enough give to feel physical.
     static let reorder = Animation.interactiveSpring(response: 0.22, dampingFraction: 0.82, blendDuration: 0.04)
     /// Neighboring cards opening/closing a landing slot: tuned close to the

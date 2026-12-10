@@ -22,7 +22,6 @@ struct WorkspaceSidebarSectionAnimations: ViewModifier {
     let carriedOffset: CGSize
     let opacityFactor: Double
     let liftScale: CGFloat
-    let tiltDegrees: Double
     let shadowColor: Color
     let shadowRadius: CGFloat
     let shadowY: CGFloat
@@ -35,15 +34,13 @@ struct WorkspaceSidebarSectionAnimations: ViewModifier {
             .shadow(color: shadowColor, radius: shadowRadius, y: shadowY)
             .offset(x: carriedOffset.width, y: carriedOffset.height)
             .scaleEffect(liftScale)
-            .rotationEffect(.degrees(tiltDegrees), anchor: .center)
             .animation(reduceMotion ? nil : MotionToken.reorder, value: dragPreview)
             .animation(reduceMotion ? nil : neighborAnimation, value: reorderPreview)
             .animation(reduceMotion ? nil : neighborAnimation, value: reorderNeighborOffset)
-            // Lift is a quick ease-out, no spring: scale/opacity/shadow settle
-            // without overshoot bounce. The release glide's own explicit
-            // animation governs the landing travel.
-            .animation(reduceMotion ? nil : Animation.easeOut(duration: 0.14), value: isReorderDragSource)
-            .animation(reduceMotion ? nil : MotionToken.reorder, value: isReorderActive)
+            // Lift is instant (no animation on isReorderDragSource): scale and
+            // shadow snap on grab/drop with zero bounce. Bystander dimming
+            // eases out; the release glide's explicit animation governs travel.
+            .animation(reduceMotion ? nil : Animation.easeOut(duration: 0.14), value: isReorderActive)
             // No animation on the carried offset itself: it tracks the
             // pointer 1:1 (direct manipulation). The release glide animates
             // explicitly in handleReorderDragTranslationChange.

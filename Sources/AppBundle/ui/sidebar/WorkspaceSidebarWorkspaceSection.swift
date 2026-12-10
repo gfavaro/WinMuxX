@@ -189,7 +189,6 @@ struct WorkspaceSidebarWorkspaceSection: View {
                 ),
                 opacityFactor: compactFocusOpacity * (isReorderDragSource ? 1 : (isAnyReorderActive ? 0.82 : 1)),
                 liftScale: reduceMotion || !isReorderDragSource ? 1 : 1.03,
-                tiltDegrees: reduceMotion || !isReorderDragSource ? 0 : workspaceSidebarReorderTiltDegrees(velocityY: reorderDragVelocityY),
                 shadowColor: isReorderDragSource
                     ? sidebarColors.foreground.opacity(0.28)
                     : (isDropTarget ? sidebarColors.foreground.opacity(0.16) : .clear),

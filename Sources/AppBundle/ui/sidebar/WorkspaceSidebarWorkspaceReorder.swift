@@ -2,9 +2,6 @@ import Foundation
 import QuartzCore
 import SwiftUI
 
-@MainActor
-private var workspaceSidebarReorderVelocitySamples: [String: (translation: CGSize, time: CFTimeInterval)] = [:]
-
 /// Where a dragged workspace header would land: just above or below `targetWorkspaceName`.
 struct WorkspaceSidebarReorderPreview: Equatable {
     let workspaceName: String
@@ -29,18 +26,6 @@ struct WorkspaceSidebarReorderPreview: Equatable {
 struct WorkspaceSidebarReorderDragState: Equatable {
     let workspaceName: String
     var translation: CGSize = .zero
-    /// Smoothed pointer velocity (pt/s) for tilt; 0 at rest.
-    var velocity: CGVector = .zero
-}
-
-/// Tilt for the carried card: leans into vertical travel, capped so it reads
-/// as weight rather than falling over. `velocityY` is pt/s. Velocities below
-/// the deadband produce no tilt, so slow precise positioning stays level.
-func workspaceSidebarReorderTiltDegrees(velocityY: CGFloat) -> Double {
-    let deadband: CGFloat = 30
-    let magnitude = max(0, abs(velocityY) - deadband) * 0.004
-    let capped = min(3.0, magnitude)
-    return Double(velocityY < 0 ? -capped : capped)
 }
 
 /// Per-card animation delay for slide-aside. Kept intentionally tiny: a
@@ -137,10 +122,6 @@ extension WorkspaceSidebarWorkspaceSection {
     var isReorderDragSource: Bool { reorderDragTranslation != nil }
     /// Any workspace is being carried (this card may be a bystander).
     var isAnyReorderActive: Bool { reorderActive || reorderDrag != nil || reorderPreview != nil }
-    var reorderDragVelocityY: CGFloat {
-        guard reorderDrag?.workspaceName == workspace.name || reorderPreview?.workspaceName == workspace.name else { return 0 }
-        return reorderDrag?.velocity.dy ?? 0
-    }
 }
 
 /// Whether a pointer with no card under it still targets the slot after
@@ -254,63 +235,12 @@ private func workspaceSidebarReorderBelowLastPreview(
     return WorkspaceSidebarReorderPreview(workspaceName: source.name, targetWorkspaceName: last.name, placeAfter: true)
 }
 
-/// Time-correct exponential smoothing for drag velocity (≈50ms time
-/// constant). A fixed per-event blend made tilt depend on event rate; this
-/// converges identically at 60Hz or 120Hz, and a long pause naturally
-/// discards the stale velocity. Pure so the curve is testable.
-func workspaceSidebarReorderSmoothedVelocity(previous: CGVector, raw: CGVector, deltaTime: Double) -> CGVector {
-    guard deltaTime > 0 else { return raw }
-    let alpha = 1 - exp(-deltaTime / 0.05)
-    return CGVector(
-        dx: previous.dx + (raw.dx - previous.dx) * alpha,
-        dy: previous.dy + (raw.dy - previous.dy) * alpha,
-    )
-}
-
 /// Offset still to travel after drop commit: the pointer translation minus
 /// the layout shift the card gains by landing in its new slot. Gliding this
 /// residual (not the full translation) keeps the card visually continuous
 /// across the commit. Pure so the landing math is testable.
 func workspaceSidebarReorderReleaseResidual(translation: CGSize, landingDeltaHeight: CGFloat) -> CGSize {
     CGSize(width: translation.width, height: translation.height - landingDeltaHeight)
-}
-
-/// Velocity decay while the pointer holds still (no drag events arrive to
-/// recompute it): tilt must level out instead of freezing mid-lean.
-func workspaceSidebarReorderDecayedVelocity(_ velocity: CGVector, elapsed: Double) -> CGVector {
-    guard elapsed > 0 else { return velocity }
-    let factor = exp(-elapsed / 0.12)
-    return CGVector(dx: velocity.dx * factor, dy: velocity.dy * factor)
-}
-
-@MainActor
-private var workspaceSidebarReorderTiltDecayTasks: [String: Task<Void, Never>] = [:]
-
-/// Publishes decayed velocity on a 33ms cadence until the lean is gone or
-/// the next drag event (which cancels and reschedules) takes over.
-@MainActor
-private func scheduleWorkspaceSidebarReorderTiltDecay(_ workspaceName: String) {
-    workspaceSidebarReorderTiltDecayTasks[workspaceName]?.cancel()
-    workspaceSidebarReorderTiltDecayTasks[workspaceName] = Task { @MainActor in
-        var last = CACurrentMediaTime()
-        while !Task.isCancelled {
-            try? await Task.sleep(for: .milliseconds(33))
-            guard !Task.isCancelled,
-                  let drag = TrayMenuModel.shared.workspaceSidebarReorderDrag,
-                  drag.workspaceName == workspaceName
-            else { return }
-            let now = CACurrentMediaTime()
-            let decayed = workspaceSidebarReorderDecayedVelocity(drag.velocity, elapsed: now - last)
-            last = now
-            let settled = abs(decayed.dy) < 4 && abs(decayed.dx) < 4
-            TrayMenuModel.shared.workspaceSidebarReorderDrag = WorkspaceSidebarReorderDragState(
-                workspaceName: workspaceName,
-                translation: drag.translation,
-                velocity: settled ? .zero : decayed,
-            )
-            if settled { return }
-        }
-    }
 }
 
 /// Drag-event coalescing: high-rate mice deliver far more moved events than
@@ -373,39 +303,13 @@ private func previewForPublish(workspaceName: String, pointer: CGPoint) -> Works
 @MainActor
 private func publishSidebarWorkspaceReorder(_ workspaceName: String, pointer: CGPoint, translation: CGSize = .zero) {
     reorderPublishLastAt = CACurrentMediaTime()
-    let previous = TrayMenuModel.shared.workspaceSidebarReorderDrag
-    let velocity: CGVector
-    let now = CACurrentMediaTime()
-    if let previous, previous.workspaceName == workspaceName, let last = workspaceSidebarReorderVelocitySamples[workspaceName] {
-        let dt = max(now - last.time, 1.0 / 240)
-        let raw = CGVector(
-            dx: (translation.width - last.translation.width) / CGFloat(dt),
-            dy: (translation.height - last.translation.height) / CGFloat(dt),
-        )
-        velocity = workspaceSidebarReorderSmoothedVelocity(
-            previous: previous.velocity,
-            raw: raw,
-            deltaTime: dt,
-        )
-    } else {
-        velocity = .zero
-    }
-    workspaceSidebarReorderVelocitySamples[workspaceName] = (translation: translation, time: now)
-    // Direct manipulation: the carried card tracks the pointer 1:1 with no
-    // lag layer. Smoothing here (plus a SwiftUI spring on top) made the card
-    // trail and feel detached from the cursor.
-    let displayedTranslation = translation
+    // Direct manipulation: the carried card tracks the pointer 1:1. No tilt,
+    // no velocity layer — every decorative motion was removed from the drag
+    // path; only the monotonic release glide remains.
     TrayMenuModel.shared.workspaceSidebarReorderDrag = WorkspaceSidebarReorderDragState(
         workspaceName: workspaceName,
-        translation: displayedTranslation,
-        velocity: velocity,
+        translation: translation,
     )
-    if abs(velocity.dy) > 30 {
-        scheduleWorkspaceSidebarReorderTiltDecay(workspaceName)
-    } else {
-        workspaceSidebarReorderTiltDecayTasks[workspaceName]?.cancel()
-        workspaceSidebarReorderTiltDecayTasks[workspaceName] = nil
-    }
     var preview = previewForPublish(workspaceName: workspaceName, pointer: pointer)
     preview?.translation = translation
     if let preview {
@@ -470,9 +374,6 @@ func finishSidebarWorkspaceReorder(_ workspaceName: String, pointer: CGPoint) {
     ) ?? (nearList ? settledPreview : nil)
     TrayMenuModel.shared.workspaceSidebarReorderDrag = nil
     TrayMenuModel.shared.workspaceSidebarReorderPreview = nil
-    workspaceSidebarReorderVelocitySamples[workspaceName] = nil
-    workspaceSidebarReorderTiltDecayTasks[workspaceName]?.cancel()
-    workspaceSidebarReorderTiltDecayTasks[workspaceName] = nil
     guard let preview, let source = Workspace.existing(byName: preview.workspaceName),
           let target = Workspace.existing(byName: preview.targetWorkspaceName)
     else {
