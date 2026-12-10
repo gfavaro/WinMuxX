@@ -207,28 +207,63 @@ struct WorkspaceSidebarWorkspaceRenameField: View {
     let workspaceName: String
     let onCommit: @MainActor @Sendable () -> Void
     let onCancel: @MainActor @Sendable () -> Void
+    @State private var shortcutNotation: String?
 
     var body: some View {
-        WorkspaceSidebarProjectRenameTextField(
-            text: $text,
-            onCommit: onCommit,
-            onCancel: onCancel,
-            onPanelReady: { panel in
-                startInlineTextEditing(on: panel)
-            },
-        )
-        .padding(.horizontal, 6)
-        .frame(height: 24)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            RoundedRectangle(cornerRadius: workspaceSidebarRowCornerRadius, style: .continuous)
-                .fill(sidebarColors.foreground.opacity(0.12))
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: workspaceSidebarRowCornerRadius, style: .continuous)
-                .strokeBorder(sidebarColors.foreground.opacity(0.62), lineWidth: 0.8)
+        VStack(alignment: .leading, spacing: 6) {
+            WorkspaceSidebarProjectRenameTextField(
+                text: $text,
+                onCommit: onCommit,
+                onCancel: onCancel,
+                onPanelReady: { panel in
+                    startInlineTextEditing(on: panel)
+                },
+            )
+            .padding(.horizontal, 6)
+            .frame(height: 24)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                RoundedRectangle(cornerRadius: workspaceSidebarRowCornerRadius, style: .continuous)
+                    .fill(sidebarColors.foreground.opacity(0.12))
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: workspaceSidebarRowCornerRadius, style: .continuous)
+                    .strokeBorder(sidebarColors.foreground.opacity(0.62), lineWidth: 0.8)
+            }
+
+            HStack(spacing: 6) {
+                Text("Go shortcut")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(sidebarColors.text(opacity: 0.7))
+                ShortcutRecorderView(
+                    title: "Go shortcut for workspace \(workspaceName)",
+                    shortcut: Binding(
+                        get: { shortcutNotation.flatMap { masShortcut(from: $0) } },
+                        set: { shortcut in
+                            guard let shortcut, let notation = notation(from: shortcut) else { return }
+                            setWorkspaceGoShortcut(workspaceName: workspaceName, notation: notation)
+                            shortcutNotation = notation
+                        }
+                    ),
+                    onChange: { _ in }
+                )
+                .frame(width: 130, height: 24)
+                .help("Choose a shortcut that jumps to this workspace")
+                if shortcutNotation != nil {
+                    Button("Remove") {
+                        setWorkspaceGoShortcut(workspaceName: workspaceName, notation: nil)
+                        shortcutNotation = nil
+                    }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(sidebarColors.foreground)
+                    .accessibilityLabel("Remove Go shortcut for workspace \(workspaceName)")
+                }
+            }
         }
         .onAppear {
+            shortcutNotation = workspaceOwnedGoShortcutNotation(
+                workspaceName: workspaceName, model: ShortcutSettingsModel.shared)
             debugLog(.sidebarRename, "workspaceRenameField onAppear workspace=\(workspaceName) text=\(text)")
         }
         .onDisappear {
@@ -242,5 +277,4 @@ struct WorkspaceSidebarWorkspaceRenameField: View {
         WorkspaceSidebarPanel.activeInlineTextEditingPanel?.endInlineTextEditing()
         panel.beginInlineTextEditing(commitsOnOutsidePointer: true, onCancel: onCancel)
     }
-
 }

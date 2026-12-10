@@ -809,4 +809,66 @@ final class WorkspaceNamingTest: XCTestCase {
         XCTAssertTrue(returnedWorkspace === defaultWorkspace)
     }
 
+    // MARK: - Sidebar Go shortcut
+
+    private func goShortcutFixture(_ text: String) -> (ShortcutSettingsModel, () -> String) {
+        var text = text
+        config = parseConfig(text).config
+        let model = ShortcutSettingsModel(configAccess: SettingsConfigAccess(edit: { transform in
+            let edited = try transform(text)
+            text = edited
+            return URL(filePath: "/unused-go-shortcut-test-config")
+        }, reload: { _ in
+            config = parseConfig(text).config
+            return true
+        }), drafts: SettingsDraftStore())
+        return (model, { text })
+    }
+
+    private func drainGoShortcutSaves(_ model: ShortcutSettingsModel) async {
+        let done = expectation(description: "go shortcut saves drained")
+        model.saveQueue.enqueue { done.fulfill() }
+        await fulfillment(of: [done], timeout: 5)
+    }
+
+    func testSidebarGoShortcutRecordsReplacesAndClears() async throws {
+        let (model, text) = goShortcutFixture("[mode.main.binding]\nalt-2 = \"workspace 2\"\n")
+        let workspace = Workspace.get(byName: "5")
+        workspace.markAsAutomaticallyNamed()
+        _ = TestWindow.new(id: 501, parent: workspace.rootTilingContainer)
+
+        setWorkspaceGoShortcut(workspaceName: "5", notation: "alt-w", model: model)
+        await drainGoShortcutSaves(model)
+        XCTAssertTrue(parseConfig(text()).errors.isEmpty, "\(parseConfig(text()).errors)")
+        XCTAssertTrue(text().contains("alt-w = \"workspace 5\""), text())
+        XCTAssertEqual(workspaceOwnedGoShortcutNotation(workspaceName: "5", model: model), "alt-w")
+        XCTAssertTrue(findDirectWorkspaceTarget(named: "5", from: workspace) === workspace)
+
+        setWorkspaceGoShortcut(workspaceName: "5", notation: "alt-k", model: model)
+        await drainGoShortcutSaves(model)
+        XCTAssertTrue(text().contains("alt-k = \"workspace 5\""), text())
+        XCTAssertFalse(text().contains("alt-w"), text())
+        XCTAssertEqual(workspaceOwnedGoShortcutNotation(workspaceName: "5", model: model), "alt-k")
+
+        setWorkspaceGoShortcut(workspaceName: "5", notation: nil, model: model)
+        await drainGoShortcutSaves(model)
+        XCTAssertFalse(text().contains("workspace 5"), text())
+        XCTAssertNil(workspaceOwnedGoShortcutNotation(workspaceName: "5", model: model))
+        XCTAssertNil(model.errorMessage)
+    }
+
+    func testSidebarGoShortcutRefusesNotationBoundElsewhere() async {
+        let (model, text) = goShortcutFixture("[mode.main.binding]\nalt-2 = \"workspace 2\"\n")
+        let workspace = Workspace.get(byName: "5")
+        workspace.markAsAutomaticallyNamed()
+        _ = TestWindow.new(id: 502, parent: workspace.rootTilingContainer)
+
+        setWorkspaceGoShortcut(workspaceName: "5", notation: "alt-2", model: model)
+        await drainGoShortcutSaves(model)
+
+        XCTAssertTrue(text().contains("alt-2 = \"workspace 2\""), text())
+        XCTAssertFalse(text().contains("workspace 5"), text())
+        XCTAssertNil(workspaceOwnedGoShortcutNotation(workspaceName: "5", model: model))
+    }
+
 }

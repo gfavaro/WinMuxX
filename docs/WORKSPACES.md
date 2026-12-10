@@ -14,6 +14,11 @@ numeric names when persistent slots reserve them. So displayed numbers always
 ascend top-to-bottom, and a numeric command such as `workspace 2` (or an
 `alt-2` binding to it) always reaches the second space. Renaming in the
 sidebar saves the custom label to TOML. Internal workspace IDs remain unchanged.
+The sidebar rename editor (double-click a header, or right-click → Rename
+Workspace / Set Shortcut…) also carries a **Go shortcut** recorder: record a
+chord such as `alt-w` and it is saved as a binding that jumps straight to
+that workspace, whatever its position or label. Remove clears only a
+shortcut owned by that workspace, never a positional `alt-N` binding.
 
 Settings → Workspaces → Persistent workspaces saves the names to keep, in array
 order. Other empty workspaces are collected when no longer needed. Each project

@@ -110,12 +110,12 @@ struct WorkspaceSidebarWorkspaceSection: View {
                     .help("Bring this workspace to this display")
                     Divider()
                 }
-                Button {
+                Button("Rename Workspace") {
                     debugLog(.sidebarRename, "workspaceContextRename workspace=\(workspace.name) displayName=\(workspace.displayName) compact=\(isCompact)")
                     onBeginRenameWorkspace()
-                } label: {
-                    Text("Rename Workspace")
                 }
+                Button("Set Shortcut…") { onBeginRenameWorkspace() }
+                    .help("Opens the rename editor with the Go shortcut recorder")
                 Divider()
                 if let target = Workspace.existing(byName: workspace.name), !target.isConfiguredPersistent,
                    automaticWorkspaceDisplayIndex(target, focusedWorkspace: focus.workspace) != nil {

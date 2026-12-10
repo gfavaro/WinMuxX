@@ -405,6 +405,74 @@ private func workspaceSidebarDropPreviewTabs(
     }
 }
 
+/// The Go command a sidebar shortcut for this workspace runs, by internal
+/// name (labels and positions change; identity does not).
+@MainActor
+private func workspaceGoCommand(_ workspaceName: String) -> String {
+    let script = workspaceCommand(workspaceName, kind: .switchTo)
+    return canonicalConfigCommandScript(script) ?? script
+}
+
+/// The shortcut this workspace owns outright (`workspace <name>`), as opposed
+/// to a positional `workspace N` binding that merely resolves here today.
+/// Read from config, not from the custom-bindings summaries: a numeric-named
+/// workspace's Go binding is classified as a workspace binding there.
+@MainActor
+func workspaceOwnedGoShortcutNotation(workspaceName: String, model: ShortcutSettingsModel) -> String? {
+    let command = workspaceGoCommand(workspaceName)
+    return config.modes[mainModeId]?.bindings.values.first {
+        $0.commands.count == 1 && canonicalConfigCommandScript($0.commands.prettyDescription) == command
+    }?.descriptionWithKeyNotation
+}
+
+/// Records (or clears, when `notation` is nil) the Go shortcut chosen in the
+/// sidebar rename editor. Persists through the same custom-bindings rewrite
+/// as Settings › Shortcuts › Your shortcuts, dropping any previous owned
+/// notation by key. Refuses notations already bound to a different command
+/// instead of stealing them.
+@MainActor
+func setWorkspaceGoShortcut(workspaceName: String, notation: String?, model: ShortcutSettingsModel = .shared) {
+    model.reload()
+    let command = workspaceGoCommand(workspaceName)
+    let ownedNotation = workspaceOwnedGoShortcutNotation(workspaceName: workspaceName, model: model)
+    if let notation {
+        if ownedNotation == notation { return }
+        if let clash = config.modes[mainModeId]?.bindings.values.first(where: { $0.descriptionWithKeyNotation == notation }),
+           canonicalConfigCommandScript(clash.commands.prettyDescription) != command {
+            MessageModel.shared.message = Message(
+                description: "Shortcut already in use",
+                body: "\(displayBindingNotation(notation)) already runs \(clash.commands.prettyDescription).",
+            )
+            return
+        }
+    } else if ownedNotation == nil {
+        return
+    }
+    var rows = model.customBindings(kind: .chord).filter {
+        canonicalConfigCommandScript($0.command) != command
+    }
+    if let notation {
+        rows.append(ShortcutSettingsModel.Summary(id: "binding:\(notation)", notation: notation, command: command))
+        rows.sort { $0.notation < $1.notation }
+    }
+    var removingNotations = Set(model.customBindings(kind: .chord).map(\.notation))
+    if let ownedNotation { removingNotations.insert(ownedNotation) }
+    let assignments = Dictionary(uniqueKeysWithValues: rows.map { ($0.notation, $0.command) })
+    model.enqueueSettingsSave(ids: ["mode.main.binding"], title: "custom shortcuts", retry: { [weak model] in
+        guard let model else { return }
+        setWorkspaceGoShortcut(workspaceName: workspaceName, notation: notation, model: model)
+    }) { [model] in
+        let targetUrl = try model.configAccess.edit { current in
+            updateCustomBindingConfig(in: current, modeName: mainModeId, tableKey: "binding",
+                assignments: assignments, removingNotations: removingNotations)
+        }
+        guard try await model.configAccess.reload(targetUrl) else {
+            throw shortcutSettingsError("Saved Go shortcut, but could not reload the config.")
+        }
+        model.reload()
+    }
+}
+
 @MainActor
 func renameWorkspaceFromSidebar(_ workspaceName: String, displayName: String) {
     debugLog(.sidebarRename, "renameWorkspaceFromSidebar workspace=\(workspaceName) displayName=\(displayName)")

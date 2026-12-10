@@ -125,6 +125,11 @@ end tell
 
 ## Your own shortcuts in Settings
 
+You can also record a workspace's Go shortcut right in the sidebar: open its
+rename editor (double-click the header, or right-click → Set Shortcut…) and
+use the **Go shortcut** recorder. It creates the same personal binding
+described here, aimed at that workspace by internal name.
+
 Settings → Shortcuts ends with **Your shortcuts**: every binding in
 `[mode.main.binding]` and `[mode.main.binding-tap]` that is not a curated
 action, plus an **Add your own** row. Chord rows rebind with a recorder;
