@@ -95,7 +95,7 @@ final class NativeActionMenu: NSObject, NSMenuDelegate {
         lastTrayScrollSwitchAt = Date()
         let script = deltaY > 0 ? "workspace prev" : "workspace next"
         guard let token: RunSessionGuard = .isServerEnabled,
-              case .cmd(let command) = parseCommand([script])
+              case .cmd(let command) = parseCommand(script)
         else { return }
         Task { @MainActor in
             await runUnattendedLightSession(.menuBarButton, token, shouldSchedulePostRefresh: true) {
