@@ -117,9 +117,9 @@ extension WorkspaceSidebarWorkspaceSection {
             reorderReleaseOffset = remaining
         }
         reorderReleaseTask?.cancel()
-        // Long returns (cancelled drops from far away) take the snappier
-        // reorder spring; short residuals settle gently.
-        let settle: Animation = abs(remaining.height) > 140 ? MotionToken.reorder : MotionToken.reorderSettle
+        // Long returns (cancelled drops from far away) take a plain ease-out;
+        // short residuals take the critically damped settle. No bounce either way.
+        let settle: Animation = abs(remaining.height) > 140 ? Animation.easeOut(duration: 0.18) : MotionToken.reorderSettle
         reorderReleaseTask = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(16))
             guard !Task.isCancelled else { return }
