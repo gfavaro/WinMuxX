@@ -118,7 +118,7 @@ enum SettingsSidebarItem: String, Hashable, Identifiable, CaseIterable {
     var summary: String {
         switch self {
             case .general: "Management state, startup, setup checks, and diagnostics."
-            case .shortcuts: "Keyboard bindings, modifier sides, presets, and modes."
+            case .shortcuts: "Keyboard bindings and presets."
             case .workspaces: "Workspace order, persistent slots, layouts, and gestures."
             case .displays: "Display assignments and per-display workspace placement."
             case .windows: "New windows, default layout, spacing, tabs, and pointer behavior."
