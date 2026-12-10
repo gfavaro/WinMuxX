@@ -76,30 +76,59 @@ final class WorkspaceSidebarReorderStabilityTest: XCTestCase {
 
     func testCarriedCardTiltFollowsVelocityAndCaps() {
         XCTAssertEqual(workspaceSidebarReorderTiltDegrees(velocityY: 0), 0, accuracy: 0.0001)
-        XCTAssertEqual(workspaceSidebarReorderTiltDegrees(velocityY: 500), 1.75, accuracy: 0.0001)
-        XCTAssertEqual(workspaceSidebarReorderTiltDegrees(velocityY: -500), -1.75, accuracy: 0.0001)
-        XCTAssertEqual(workspaceSidebarReorderTiltDegrees(velocityY: 5000), 3.5, accuracy: 0.0001)
-        XCTAssertEqual(workspaceSidebarReorderTiltDegrees(velocityY: -5000), -3.5, accuracy: 0.0001)
+        XCTAssertEqual(workspaceSidebarReorderTiltDegrees(velocityY: 500), 1.88, accuracy: 0.0001)
+        XCTAssertEqual(workspaceSidebarReorderTiltDegrees(velocityY: -500), -1.88, accuracy: 0.0001)
+        XCTAssertEqual(workspaceSidebarReorderTiltDegrees(velocityY: 5000), 3.0, accuracy: 0.0001)
+        XCTAssertEqual(workspaceSidebarReorderTiltDegrees(velocityY: -5000), -3.0, accuracy: 0.0001)
     }
 
-    func testTiltVelocityDecaysDuringPause() {
-        let velocity = CGVector(dx: 100, dy: 600)
-        let decayed = workspaceSidebarReorderDecayedVelocity(velocity, elapsed: 0.25)
-        XCTAssertLessThan(abs(decayed.dy), abs(velocity.dy))
-        XCTAssertEqual(workspaceSidebarReorderDecayedVelocity(velocity, elapsed: 0), velocity)
+    func testTiltHasDeadbandForSlowPreciseMovement() {
+        XCTAssertEqual(workspaceSidebarReorderTiltDegrees(velocityY: 20), 0, accuracy: 0.0001)
+        XCTAssertEqual(workspaceSidebarReorderTiltDegrees(velocityY: -29), 0, accuracy: 0.0001)
+        XCTAssertLessThan(workspaceSidebarReorderTiltDegrees(velocityY: 40), 0.1)
     }
 
-    func testCarriedTranslationSmoothingConvergesWithoutOvershoot() {
-        var current = CGSize.zero
-        let target = CGSize(width: 120, height: 200)
-        for _ in 0..<240 {
-            current = workspaceSidebarReorderSmoothedTranslation(current: current, target: target, deltaTime: 1.0 / 60)
+    func testPreviewIdentityIgnoresPointerTranslation() {
+        var a = preview(placeAfter: true)
+        var b = preview(placeAfter: true)
+        a.translation = CGSize(width: 0, height: 120)
+        b.translation = CGSize(width: 4, height: 240)
+        XCTAssertEqual(a, b)
+        XCTAssertNotEqual(a, preview(placeAfter: false))
+    }
+
+    func testReleaseResidualSubtractsLandingDelta() {
+        // Dragging down two slots (200pt of layout shift): only the final
+        // 40pt remains to glide after commit.
+        let down = workspaceSidebarReorderReleaseResidual(
+            translation: CGSize(width: 6, height: 240), landingDeltaHeight: 200)
+        XCTAssertEqual(down.width, 6, accuracy: 0.0001)
+        XCTAssertEqual(down.height, 40, accuracy: 0.0001)
+        let up = workspaceSidebarReorderReleaseResidual(
+            translation: CGSize(width: 0, height: -240), landingDeltaHeight: -200)
+        XCTAssertEqual(up.height, -40, accuracy: 0.0001)
+        // Cancelled drop: no landing delta, glide home from the pointer.
+        let home = workspaceSidebarReorderReleaseResidual(
+            translation: CGSize(width: 0, height: 90), landingDeltaHeight: 0)
+        XCTAssertEqual(home.height, 90, accuracy: 0.0001)
+    }
+
+    func testVelocitySmoothingIsTimeCorrect() {
+        let raw = CGVector(dx: 0, dy: 1000)
+        // One 60Hz step moves partway, never overshoots.
+        let stepped = workspaceSidebarReorderSmoothedVelocity(previous: .zero, raw: raw, deltaTime: 1.0 / 60)
+        XCTAssertGreaterThan(stepped.dy, 0)
+        XCTAssertLessThan(stepped.dy, raw.dy)
+        // Repeated steps converge on the raw velocity...
+        var velocity = CGVector.zero
+        for _ in 0..<120 {
+            velocity = workspaceSidebarReorderSmoothedVelocity(previous: velocity, raw: raw, deltaTime: 1.0 / 60)
         }
-        XCTAssertEqual(current.width, target.width, accuracy: 0.01)
-        XCTAssertEqual(current.height, target.height, accuracy: 0.01)
-        let stepped = workspaceSidebarReorderSmoothedTranslation(current: .zero, target: target, deltaTime: 1.0 / 60)
-        XCTAssertGreaterThan(stepped.height, 0)
-        XCTAssertLessThan(stepped.height, target.height)
+        XCTAssertEqual(velocity.dy, raw.dy, accuracy: 1)
+        // ...and a long pause discards stale velocity in a single step.
+        let afterPause = workspaceSidebarReorderSmoothedVelocity(
+            previous: CGVector(dx: 0, dy: -800), raw: raw, deltaTime: 1.0)
+        XCTAssertGreaterThan(afterPause.dy, 900)
     }
 
     func testNeighborRippleDelayGrowsWithDistance() {

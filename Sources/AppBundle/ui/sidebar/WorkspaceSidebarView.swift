@@ -337,6 +337,7 @@ extension WorkspaceSidebarView {
                         isPinnedActiveWorkspace: false,
                         reorderNeighborOffset: reorderNeighborOffset(for: workspace, visibleIndex: index, pageWorkspaces: workspaces, pinned: pinned),
                         reorderNeighborDelay: reorderNeighborDelay(for: workspace, visibleIndex: index, pageWorkspaces: workspaces),
+                        reorderLandingResidual: reorderLandingResidual(for: workspace, pageWorkspaces: workspaces),
                         projectContextLabel: browsedProjectId != nil && projectId != snapshot.activeProjectId ? projectName(projectId) : nil,
                         projectContextColor: browsedProjectId != nil && projectId != snapshot.activeProjectId ? projectColor(projectId) : nil
                     )
@@ -521,6 +522,27 @@ extension WorkspaceSidebarView {
         return workspaceSidebarReorderNeighborDelay(distance: abs(visibleIndex - landingIndex))
     }
 
+    /// Release-glide residual for the carried card: pointer translation
+    /// minus the layout shift its landing slot will grant, so the card
+    /// glides only the final stretch after commit. No landing slot (cancel)
+    /// means the card glides home from the pointer position.
+    private func reorderLandingResidual(
+        for workspace: WorkspaceSidebarWorkspaceViewModel,
+        pageWorkspaces: [WorkspaceSidebarWorkspaceViewModel],
+    ) -> CGSize {
+        guard let drag = snapshot.reorderDrag, drag.workspaceName == workspace.name else { return .zero }
+        guard let preview = snapshot.reorderPreview,
+              let sourceIndex = pageWorkspaces.firstIndex(where: { $0.name == preview.workspaceName }),
+              let targetIndex = pageWorkspaces.firstIndex(where: { $0.name == preview.targetWorkspaceName }),
+              let slotHeight = workspaceSidebarReorderSlotHeight(sourceName: preview.workspaceName)
+        else { return drag.translation }
+        let landingIndex = preview.placeAfter ? targetIndex + 1 : targetIndex
+        return workspaceSidebarReorderReleaseResidual(
+            translation: drag.translation,
+            landingDeltaHeight: CGFloat(landingIndex - sourceIndex) * slotHeight,
+        )
+    }
+
     /// Measured height of the dragged card plus the 6pt list spacing, from
     /// the live drop-target frames. Nil until frames publish (first frame of
     /// a drag), which simply means no slide-aside for that instant.
@@ -540,6 +562,7 @@ extension WorkspaceSidebarView {
         isPinnedActiveWorkspace: Bool,
         reorderNeighborOffset: CGFloat = 0,
         reorderNeighborDelay: Double = 0,
+        reorderLandingResidual: CGSize = .zero,
         projectContextLabel: String? = nil,
         projectContextColor: Color? = nil
     ) -> some View {
@@ -557,6 +580,7 @@ extension WorkspaceSidebarView {
             reorderDrag: snapshot.reorderDrag,
             reorderNeighborOffset: reorderNeighborOffset,
             reorderNeighborDelay: reorderNeighborDelay,
+            reorderLandingResidual: reorderLandingResidual,
             expansionProgress: expansionProgress,
             layout: snapshot.configuration,
             emitsDropTarget: emitsDropTarget,

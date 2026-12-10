@@ -13,6 +13,9 @@ struct WorkspaceSidebarWorkspaceSection: View {
     var reorderNeighborOffset: CGFloat = 0
     /// Ripple delay for this card's slide-aside, by distance from the landing.
     var reorderNeighborDelay: Double = 0
+    /// For the carried card: pointer translation minus the landing slot
+    /// delta, i.e. the offset still to glide after the drop commits.
+    var reorderLandingResidual: CGSize = .zero
     let expansionProgress: CGFloat
     let layout: WorkspaceSidebarConfiguration
     let emitsDropTarget: Bool
@@ -35,10 +38,7 @@ struct WorkspaceSidebarWorkspaceSection: View {
     let isSearchFiltering: Bool
     var searchTerms: [String] = []
     let actions: WorkspaceSidebarActions
-    /// Last header click, for double-click-to-rename. Timestamp detection in
-    /// the button action (not a tap gesture): the simultaneous gesture was
-    /// intermittently swallowed when the first click's focus change rebuilt
-    /// the section, so a real double-click sometimes only focused.
+    /// Last header click, for double-click-to-rename (timestamp in the button action).
     @State var lastHeaderClickAt: Date? = nil
 
     var hoveredWorkspaceName: String? = nil
@@ -50,6 +50,7 @@ struct WorkspaceSidebarWorkspaceSection: View {
     @State var reorderReleaseOffset: CGSize = .zero
     @State var reorderReleaseTask: Task<Void, Never>?
     @State var lastReorderDragTranslation: CGSize = .zero
+    @State var lastReorderReleaseResidual: CGSize = .zero
     @Environment(\.accessibilityReduceMotion) var reduceMotion
 
     var compactMetrics: WorkspaceSidebarCompactMetrics { WorkspaceSidebarCompactMetrics(width: layout.collapsedWidth) }
@@ -150,8 +151,6 @@ struct WorkspaceSidebarWorkspaceSection: View {
                 reorderNeighborDelay: reorderNeighborDelay,
                 isReorderDragSource: isReorderDragSource,
                 expansionProgress: expansionProgress,
-                carriedTranslation: reorderDragTranslation ?? .zero,
-                releaseOffset: reorderReleaseOffset,
             ))
             .animation(reduceMotion ? workspaceSidebarReducedMotionHoverAnimation : workspaceSidebarHoverAnimation, value: isHovered)
             .animation(reduceMotion ? workspaceSidebarReducedMotionHoverAnimation : workspaceSidebarHoverAnimation, value: hoveredWindowId)
