@@ -1,4 +1,5 @@
 import AppKit
+import MASShortcut
 import SwiftUI
 
 final class WorkspaceSidebarProjectRenameNSTextField: NSTextField {
@@ -208,6 +209,7 @@ struct WorkspaceSidebarWorkspaceRenameField: View {
     let onCommit: @MainActor @Sendable () -> Void
     let onCancel: @MainActor @Sendable () -> Void
     @State private var shortcutNotation: String?
+    @State private var isCapturingShortcut = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -235,28 +237,37 @@ struct WorkspaceSidebarWorkspaceRenameField: View {
                 Text("Shortcut")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(sidebarColors.text(opacity: 0.7))
-                ShortcutRecorderView(
-                    title: "Go shortcut for workspace \(workspaceName)",
-                    shortcut: Binding(
-                        get: { shortcutNotation.flatMap { masShortcut(from: $0) } },
-                        set: { shortcut in
-                            guard let shortcut else {
-                                // The recorder's own clear button.
-                                if setWorkspaceGoShortcut(workspaceName: workspaceName, notation: nil) {
-                                    shortcutNotation = nil
-                                }
-                                return
-                            }
-                            guard let notation = notation(from: shortcut) else { return }
-                            if setWorkspaceGoShortcut(workspaceName: workspaceName, notation: notation) {
-                                shortcutNotation = notation
-                            }
+                Button(action: toggleShortcutCapture) {
+                    Text(isCapturingShortcut
+                        ? "Press keys… (Esc cancels)"
+                        : shortcutNotation.map { displayBindingNotation($0) } ?? "Record…")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(sidebarColors.foreground)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, minHeight: 24)
+                        .background {
+                            RoundedRectangle(cornerRadius: workspaceSidebarRowCornerRadius, style: .continuous)
+                                .fill(sidebarColors.foreground.opacity(isCapturingShortcut ? 0.22 : 0.12))
                         }
-                    ),
-                    onChange: { _ in }
-                )
-                .frame(maxWidth: .infinity, minHeight: 24)
-                .help("Choose a shortcut that jumps to this workspace")
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Record a shortcut that jumps to this workspace")
+                .accessibilityLabel("Go shortcut for workspace \(workspaceName)")
+                .accessibilityHint(isCapturingShortcut ? "Press a shortcut chord, or Escape to cancel" : "Activate, then press a shortcut chord")
+                if let shortcutNotation, !isCapturingShortcut {
+                    Button {
+                        if setWorkspaceGoShortcut(workspaceName: workspaceName, notation: nil) {
+                            self.shortcutNotation = nil
+                        }
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(sidebarColors.text(opacity: 0.7))
+                    }
+                    .buttonStyle(.plain)
+                    .help("Remove the Go shortcut (\(displayBindingNotation(shortcutNotation)))")
+                    .accessibilityLabel("Remove Go shortcut \(displayBindingNotation(shortcutNotation))")
+                }
             }
         }
         .onAppear {
@@ -268,6 +279,44 @@ struct WorkspaceSidebarWorkspaceRenameField: View {
             debugLog(.sidebarRename, "workspaceRenameField onDisappear workspace=\(workspaceName) text=\(text)")
             WorkspaceSidebarPanel.activeInlineTextEditingPanel?.endInlineTextEditing()
         }
+    }
+
+    /// Capture is handled by the panel's keyDown, not a recorder view: in a
+    /// nonactivating panel a recorder can enter its recording state while
+    /// another app owns the keyboard and then never receive chords or
+    /// Escape. Arming activates the app and keys the panel first, so the
+    /// next chord (or Escape) deterministically reaches the handler.
+    @MainActor
+    private func toggleShortcutCapture() {
+        if isCapturingShortcut {
+            disarmShortcutCapture()
+            return
+        }
+        guard let panel = WorkspaceSidebarPanel.activeInlineTextEditingPanel else { return }
+        NSApp.activate(ignoringOtherApps: true)
+        panel.makeKeyAndOrderFront(nil)
+        isCapturingShortcut = true
+        panel.inlineShortcutCapture = { [self] event in
+            if event.keyCode == 53 {
+                disarmShortcutCapture()
+                return true
+            }
+            let modifiers = event.modifierFlags.intersection([.option, .command, .control, .shift])
+            guard !modifiers.isEmpty else { return true }
+            let shortcut = MASShortcut(keyCode: Int(event.keyCode), modifierFlags: modifiers)
+            guard let notation = notation(from: shortcut) else { return true }
+            if setWorkspaceGoShortcut(workspaceName: workspaceName, notation: notation) {
+                shortcutNotation = notation
+            }
+            disarmShortcutCapture()
+            return true
+        }
+    }
+
+    @MainActor
+    private func disarmShortcutCapture() {
+        isCapturingShortcut = false
+        WorkspaceSidebarPanel.activeInlineTextEditingPanel?.inlineShortcutCapture = nil
     }
 
     @MainActor

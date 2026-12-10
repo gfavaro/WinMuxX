@@ -31,6 +31,9 @@ final class WorkspaceSidebarPanel: NSPanelHud {
     var inlineTextEditingCancelsOnPointerExit = true
     var inlineTextEditingCancel: (@MainActor () -> Void)?
     var inlineTextEditingKeyDown: (@MainActor (WorkspaceSidebarInlineTextKey) -> Void)?
+    /// While armed (sidebar rename shortcut capture), the next key down is
+    /// offered here first; returning true consumes it. Cleared with editing.
+    var inlineShortcutCapture: (@MainActor (NSEvent) -> Bool)?
     var inlineTextEditingCommitsOnOutsidePointer = false
     var inlineTextEditingEventMonitors: [Any] = []
     var inlineTextEditingKeyEventTap: CFMachPort?
@@ -211,6 +214,9 @@ final class WorkspaceSidebarPanel: NSPanelHud {
         // Escape no longer reaches the field. Cancel directly instead,
         // except while the recorder itself is recording (it needs Escape to
         // abort the recording) or an IME composition is in flight.
+        if let capture = inlineShortcutCapture, capture(event) {
+            return
+        }
         let recorderRecording = (firstResponder as? MASShortcutView)?.isRecording == true
         let hasMarkedText = (firstResponder as? NSTextView)?.hasMarkedText() == true
         if inlineTextEditingActive, inlineTextEditingKeyDown == nil, event.keyCode == 53,
