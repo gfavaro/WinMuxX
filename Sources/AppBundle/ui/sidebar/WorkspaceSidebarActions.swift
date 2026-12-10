@@ -440,23 +440,23 @@ func workspaceOwnedGoShortcutNotation(workspaceName: String, model: ShortcutSett
 /// notation by key. Refuses notations already bound to a different command
 /// instead of stealing them.
 @MainActor
-func setWorkspaceGoShortcut(workspaceName: String, notation: String?, model: ShortcutSettingsModel = .shared) {
+func setWorkspaceGoShortcut(workspaceName: String, notation: String?, model: ShortcutSettingsModel = .shared) -> Bool {
     model.reload()
     let commands = workspaceGoCommands(workspaceName)
     let command = workspaceGoCommand(workspaceName)
     let ownedNotation = workspaceOwnedGoShortcutNotation(workspaceName: workspaceName, model: model)
     if let notation {
-        if ownedNotation == notation { return }
+        if ownedNotation == notation { return true }
         if let clash = config.modes[mainModeId]?.bindings.values.first(where: { $0.descriptionWithKeyNotation == notation }),
            !commands.contains(canonicalConfigCommandScript(clash.commands.prettyDescription) ?? "") {
             MessageModel.shared.message = Message(
                 description: "Shortcut already in use",
                 body: "\(displayBindingNotation(notation)) already runs \(clash.commands.prettyDescription).",
             )
-            return
+            return false
         }
     } else if ownedNotation == nil {
-        return
+        return true
     }
     var rows = model.customBindings(kind: .chord).filter {
         !commands.contains(canonicalConfigCommandScript($0.command) ?? "")
@@ -481,6 +481,7 @@ func setWorkspaceGoShortcut(workspaceName: String, notation: String?, model: Sho
         }
         model.reload()
     }
+    return true
 }
 
 @MainActor

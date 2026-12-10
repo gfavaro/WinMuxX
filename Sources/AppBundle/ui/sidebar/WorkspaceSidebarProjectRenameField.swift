@@ -241,8 +241,9 @@ struct WorkspaceSidebarWorkspaceRenameField: View {
                         get: { shortcutNotation.flatMap { masShortcut(from: $0) } },
                         set: { shortcut in
                             guard let shortcut, let notation = notation(from: shortcut) else { return }
-                            setWorkspaceGoShortcut(workspaceName: workspaceName, notation: notation)
-                            shortcutNotation = notation
+                            if setWorkspaceGoShortcut(workspaceName: workspaceName, notation: notation) {
+                                shortcutNotation = notation
+                            }
                         }
                     ),
                     onChange: { _ in }
