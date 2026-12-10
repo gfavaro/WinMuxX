@@ -26,8 +26,9 @@ use separate Chrome profiles and scripts for cmux and Finder:
 
 ## Shortcut modifier sides
 
-Settings → Shortcuts → Modifier keys chooses Both, Left or Right independently
-for Option, Command, Control and Shift. The default is Both. For example:
+The `[modifiers]` table chooses Both, Left or Right independently for
+Option, Command, Control and Shift. It is TOML-only (Config & Reference
+documents it); the default is Both. For example:
 
 ```toml
 [modifiers]
@@ -69,7 +70,9 @@ The right Command tap opens the palette when it is closed and closes it when
 it is open. Press `Escape` to close it. A modifier tap does not run when you
 use that modifier as part of another shortcut.
 
-Use `winmuxx palette --group-by-workspace` (or bind
+Inside the palette, ⇧⌘R toggles Recent windows and ⇧⌘G toggles grouping —
+the toolbar toggles are reachable without the pointer. Use
+`winmuxx palette --group-by-workspace` (or bind
 `palette --group-by-workspace`) to group matches under workspace headings.
 The palette's **Group by workspace** button switches between grouped and flat
 results for the current opening. Groups follow the workspace Go keys, with numbers first and letters alphabetically.
@@ -119,6 +122,17 @@ tell application "Finder"
 end tell
 
 ```
+
+## Your own shortcuts in Settings
+
+Settings → Shortcuts ends with **Your shortcuts**: every binding in
+`[mode.main.binding]` and `[mode.main.binding-tap]` that is not a curated
+action, plus an **Add your own** row. Chord rows rebind with a recorder;
+tap rows edit the modifier side as notation (`right-cmd`, `left-alt`, …).
+The command is a text field, so any command line works — app launchers,
+scripts, shell-style chains with `; ` between commands. Press Return in a
+command field to save. Deleting removes the TOML entry. Multi-step
+sequences remain TOML-only.
 
 ## Modes and the leader layer
 

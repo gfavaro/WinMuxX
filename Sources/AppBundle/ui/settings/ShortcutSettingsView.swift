@@ -415,6 +415,9 @@ struct ShortcutCategoryView: View {
                     ShortcutSectionView(model: model, section: section)
                 }
             }
+            if category == .managed {
+                CustomBindingsSection(model: model, query: query)
+            }
             if searching && sections.isEmpty {
                 Section {
                     Text("No matching shortcuts").font(.headline)

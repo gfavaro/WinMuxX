@@ -80,6 +80,46 @@ final class ShortcutSettingsConfigEditsTest: XCTestCase {
         XCTAssertTrue(updated.contains("cmd-shift-x = \"exec-and-forget open -a Xcode\""))
     }
 
+    @MainActor
+    func testUpdateCustomBindingConfigReplacesArrayEntriesWithoutDuplication() {
+        let updated = updateCustomBindingConfig(
+            in: """
+            [mode.main.binding]
+            alt-h = "focus left"
+            cmd-x = ["focus left", "mode main"]
+            """,
+            tableKey: "binding",
+            assignments: ["cmd-x": "focus left; mode main", "cmd-y": "palette"]
+        )
+
+        XCTAssertEqual(updated.components(separatedBy: "cmd-x").count - 1, 1)
+        XCTAssertTrue(updated.contains("cmd-x = [\"focus left\", \"mode main\"]"))
+        XCTAssertTrue(updated.contains("cmd-y = \"palette\""))
+        XCTAssertTrue(updated.contains("alt-h = \"focus left\""))
+        let parsed = parseConfig(updated)
+        XCTAssertTrue(parsed.errors.isEmpty, "\(parsed.errors)")
+    }
+
+    @MainActor
+    func testUpdateCustomBindingConfigCreatesTapTableAndRemovesEmptyCustomRows() {
+        let created = updateCustomBindingConfig(
+            in: "start-at-login = true\n",
+            tableKey: "binding-tap",
+            assignments: ["right-cmd": "palette"]
+        )
+        XCTAssertTrue(created.contains("[mode.main.binding-tap]"))
+        XCTAssertTrue(created.contains("right-cmd = \"palette\""))
+
+        let emptied = updateCustomBindingConfig(
+            in: created,
+            tableKey: "binding-tap",
+            assignments: [:],
+            removingNotations: ["right-cmd"]
+        )
+        XCTAssertFalse(emptied.contains("right-cmd"))
+        XCTAssertTrue(parseConfig(emptied).errors.isEmpty)
+    }
+
     func testInferWorkspaceShortcutStatePrefersPatternAndExtractsOverrides() {
         let state = inferWorkspaceShortcutState(
             from: [

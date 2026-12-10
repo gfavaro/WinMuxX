@@ -281,14 +281,26 @@ final class SwitcherPalettePanel: NSPanelHud {
         }
     }
 
-    // Only quick-select is panel-wide. Editing/navigation belongs to the search
-    // field delegate or the native list; input-method candidates always take priority.
+    // Only quick-select and the Recent/Group toggles are panel-wide.
+    // Editing/navigation belongs to the search field delegate or the native
+    // list; input-method candidates always take priority.
     override func sendEvent(_ event: NSEvent) {
-        if event.type == .keyDown, isPaletteActive,
-           let index = paletteQuickSelectIndex(characters: event.charactersIgnoringModifiers,
-                modifiers: event.modifierFlags, hasMarkedText: overlayHasMarkedText(firstResponder)) {
-            model.select(at: index)
-            return
+        if event.type == .keyDown, isPaletteActive {
+            let marked = overlayHasMarkedText(firstResponder)
+            if let index = paletteQuickSelectIndex(characters: event.charactersIgnoringModifiers,
+                    modifiers: event.modifierFlags, hasMarkedText: marked) {
+                model.select(at: index)
+                return
+            }
+            if !model.showsWorkspaceDestinations,
+               let action = paletteToggleAction(characters: event.charactersIgnoringModifiers,
+                   modifiers: event.modifierFlags, hasMarkedText: marked) {
+                switch action {
+                    case .recent: model.recent.toggle()
+                    case .groupByWorkspace: model.groupByWorkspace.toggle()
+                }
+                return
+            }
         }
         super.sendEvent(event)
     }
@@ -481,15 +493,17 @@ struct SwitcherPaletteView: View {
                     }
                     .labelStyle(.iconOnly)
                     .toggleStyle(.button)
-                    .help("Recent windows")
+                    .help("Recent windows (⇧⌘R)")
                     .accessibilityLabel("Recent windows")
+                    .accessibilityHint("Shift Command R toggles recent windows")
                     Toggle(isOn: $model.groupByWorkspace) {
                         Label("Group by workspace", systemImage: "rectangle.3.group")
                     }
                     .labelStyle(.iconOnly)
                     .toggleStyle(.button)
-                    .help("Group by workspace")
+                    .help("Group by workspace (⇧⌘G)")
                     .accessibilityLabel("Group by workspace")
+                    .accessibilityHint("Shift Command G toggles grouping by workspace")
                 }
             }
             .padding(.horizontal, 14)

@@ -72,4 +72,16 @@ final class PaletteNativeControlsTest: XCTestCase {
             XCTAssertNil(paletteQuickSelectIndex(characters: characters, modifiers: .command, hasMarkedText: false))
         }
     }
+
+    func testPaletteToggleShortcutsFlipRecentAndGroupOnly() {
+        XCTAssertEqual(paletteToggleAction(characters: "R", modifiers: [.command, .shift], hasMarkedText: false), .recent)
+        XCTAssertEqual(paletteToggleAction(characters: "g", modifiers: [.command, .shift, .capsLock], hasMarkedText: false), .groupByWorkspace)
+        XCTAssertNil(paletteToggleAction(characters: "r", modifiers: [.command, .shift], hasMarkedText: true))
+        for modifiers: NSEvent.ModifierFlags in [[], [.command], [.shift], [.command, .option], [.command, .shift, .control]] {
+            XCTAssertNil(paletteToggleAction(characters: "r", modifiers: modifiers, hasMarkedText: false))
+        }
+        for characters in [nil, "x", "rr"] {
+            XCTAssertNil(paletteToggleAction(characters: characters, modifiers: [.command, .shift], hasMarkedText: false))
+        }
+    }
 }

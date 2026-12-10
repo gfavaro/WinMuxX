@@ -56,6 +56,71 @@ func updateModeBindingConfig(
 }
 
 
+/// Rewrites one mode table with exactly `assignments` (notation -> command),
+/// dropping existing lines by key regardless of value shape (strings and
+/// command arrays alike) so a nerd-authored array entry is never duplicated.
+/// `removingNotations` names the keys the caller previously rendered, so
+/// deleting the last row drops its line like any edit. Other lines are
+/// preserved verbatim.
+func updateCustomBindingConfig(
+    in configText: String,
+    modeName: String = mainModeId,
+    tableKey: String,
+    assignments: [String: String],
+    removingNotations: Set<String> = [],
+) -> String {
+    let dropNotations = removingNotations.union(assignments.keys)
+    let sectionHeader = "[mode.\(modeName).\(tableKey)]"
+    let lines = configText.components(separatedBy: "\n")
+    let renderedAssignments = assignments
+        .sorted { $0.key < $1.key }
+        .map { tomlModeBindingLine(notation: $0.key, command: $0.value) }
+
+    guard let sectionIndex = lines.firstIndex(where: { $0.trimmingCharacters(in: .whitespaces) == sectionHeader }) else {
+        guard !renderedAssignments.isEmpty else { return configText }
+        var result = configText
+        if !result.isEmpty, !result.hasSuffix("\n") {
+            result += "\n"
+        }
+        if !result.isEmpty {
+            result += "\n"
+        }
+        result += "\(sectionHeader)\n"
+        result += renderedAssignments.joined(separator: "\n")
+        return result
+    }
+
+    let sectionEnd = lines[(sectionIndex + 1)...]
+        .firstIndex(where: isTomlSectionHeader)
+        ?? lines.endIndex
+
+    var resultLines = Array(lines[..<sectionIndex])
+    var bodyLines: [String] = []
+    for line in lines[(sectionIndex + 1)..<sectionEnd] {
+        if let key = tomlLineKey(line), dropNotations.contains(key) {
+            continue
+        }
+        bodyLines.append(line)
+    }
+    bodyLines.append(contentsOf: renderedAssignments)
+
+    if bodyLines.contains(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty }) {
+        resultLines.append(sectionHeader)
+        resultLines.append(contentsOf: bodyLines)
+    } else if !resultLines.isEmpty, resultLines.last?.isEmpty == false {
+        resultLines.append("")
+    }
+    resultLines.append(contentsOf: lines[sectionEnd...])
+    return resultLines.joined(separator: "\n")
+}
+
+private func tomlLineKey(_ line: String) -> String? {
+    let trimmed = line.trimmingCharacters(in: .whitespaces)
+    guard !trimmed.isEmpty, !trimmed.hasPrefix("#"), let equals = trimmed.firstIndex(of: "=") else { return nil }
+    let rawKey = String(trimmed[..<equals]).trimmingCharacters(in: .whitespaces)
+    return parseTomlKey(rawKey)
+}
+
 func canonicalConfigCommandScript(_ raw: String) -> String? {
     switch parseCommand(raw) {
         case .cmd(let command):
@@ -156,7 +221,14 @@ private func parseTomlStringLiteral(_ rawValue: String) -> String? {
 }
 
 private func tomlModeBindingLine(notation: String, command: String) -> String {
-    "\(renderTomlKey(notation)) = \"\(tomlDoubleQuoteEscape(command))\""
+    // A "; "-joined command list (the pretty rendering of a TOML array)
+    // round-trips back to an array when every segment parses on its own.
+    let segments = command.components(separatedBy: "; ")
+    if segments.count > 1, segments.allSatisfy({ canonicalConfigCommandScript($0) != nil }) {
+        let array = segments.map { "\"\(tomlDoubleQuoteEscape($0))\"" }.joined(separator: ", ")
+        return "\(renderTomlKey(notation)) = [\(array)]"
+    }
+    return "\(renderTomlKey(notation)) = \"\(tomlDoubleQuoteEscape(command))\""
 }
 
 private func renderTomlKey(_ raw: String) -> String {
