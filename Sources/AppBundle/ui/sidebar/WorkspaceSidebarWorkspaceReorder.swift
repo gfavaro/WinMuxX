@@ -254,13 +254,13 @@ private func workspaceSidebarReorderBelowLastPreview(
     return WorkspaceSidebarReorderPreview(workspaceName: source.name, targetWorkspaceName: last.name, placeAfter: true)
 }
 
-/// Time-correct exponential smoothing for drag velocity (≈90ms time
+/// Time-correct exponential smoothing for drag velocity (≈50ms time
 /// constant). A fixed per-event blend made tilt depend on event rate; this
 /// converges identically at 60Hz or 120Hz, and a long pause naturally
 /// discards the stale velocity. Pure so the curve is testable.
 func workspaceSidebarReorderSmoothedVelocity(previous: CGVector, raw: CGVector, deltaTime: Double) -> CGVector {
     guard deltaTime > 0 else { return raw }
-    let alpha = 1 - exp(-deltaTime / 0.09)
+    let alpha = 1 - exp(-deltaTime / 0.05)
     return CGVector(
         dx: previous.dx + (raw.dx - previous.dx) * alpha,
         dy: previous.dy + (raw.dy - previous.dy) * alpha,

@@ -51,8 +51,9 @@ struct WorkspaceSidebarSectionAnimations: ViewModifier {
     }
 
     private var neighborAnimation: Animation {
-        // Same delay opening and closing, so the slot collapses with the
-        // same ripple it opened with instead of snapping shut at once.
-        MotionToken.reorderNeighbor.delay(reorderNeighborDelay)
+        // Near-direct: neighbors track slot changes almost 1:1 (short ease-out,
+        // same delay opening and closing). Spring lag here read as drag
+        // sluggishness even though the carried card itself tracked exactly.
+        Animation.easeOut(duration: 0.14).delay(reorderNeighborDelay)
     }
 }

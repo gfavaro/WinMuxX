@@ -154,9 +154,8 @@ struct WorkspaceSidebarWorkspaceSection: View {
             .overlay(alignment: reorderPreview?.placeAfter == true ? .bottom : .top) {
                 WorkspaceSidebarReorderLandingSlot(preview: reorderPreview, workspaceName: workspace.name, gapHeight: reorderLandingGapHeight)
             }
-            // Fade on the neighbors' spring with a short delay: the bar must
-            // appear as the gap opens, not ahead of the sliding cards.
-            .animation(reduceMotion ? nil : MotionToken.reorderNeighbor.delay(0.12), value: reorderPreview?.targetWorkspaceName)
+            // Quick fade synced with the near-instant neighbor slide.
+            .animation(reduceMotion ? nil : Animation.easeOut(duration: 0.12), value: reorderPreview?.targetWorkspaceName)
             .background {
                 GeometryReader { geometry in
                     // Publish the RESTING frame: visual offsets (carried,

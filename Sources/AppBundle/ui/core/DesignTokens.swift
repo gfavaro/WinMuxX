@@ -71,9 +71,9 @@ enum MotionToken {
     /// drag spring so the list reacts crisply instead of trailing the pointer;
     /// the slot-change hysteresis, not spring lag, prevents bounce.
     static let reorderNeighbor = Animation.spring(response: 0.22, dampingFraction: 0.88, blendDuration: 0.04)
-    /// Release settle for the carried card: a touch underdamped so it lands
-    /// with a soft physical settle instead of cutting straight to rest.
-    static let reorderSettle = Animation.spring(response: 0.42, dampingFraction: 0.78, blendDuration: 0.05)
+    /// Release settle for the carried card: short and mostly damped, so the
+    /// card arrives promptly instead of floating into its slot.
+    static let reorderSettle = Animation.spring(response: 0.3, dampingFraction: 0.9, blendDuration: 0.04)
     /// Layout/state changes that are not pointer-driven.
     static let layout = Animation.spring(response: 0.32, dampingFraction: 0.88, blendDuration: 0.04)
 }
