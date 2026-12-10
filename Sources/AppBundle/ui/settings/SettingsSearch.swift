@@ -197,9 +197,8 @@ enum SettingsControl: String, CaseIterable, Identifiable {
             case .borderWidth, .activeBorderColor: .appearance
             case .flattenContainers, .normalizeNestedContainers: .windows
             case .persistentWorkspaces: .workspaces
-            case .shortcutsPreset: .shortcuts
-            case .modifierAlt, .modifierCmd, .modifierCtrl, .modifierShift,
-                 .followAppActivationExcluded, .scrollingWidthPresets, .borderExclusions,
+            case .shortcutsPreset, .modifierAlt, .modifierCmd, .modifierCtrl, .modifierShift: .shortcuts
+            case .followAppActivationExcluded, .scrollingWidthPresets, .borderExclusions,
                  .sidebarMenuBarBackground, .sidebarFocusFilter: .configuration
         }
     }
@@ -209,7 +208,6 @@ enum SettingsControl: String, CaseIterable, Identifiable {
     /// controls lands there instead of on a GUI control.
     var referenceSectionID: String? {
         switch self {
-            case .modifierAlt, .modifierCmd, .modifierCtrl, .modifierShift: "modifier-sides"
             case .followAppActivationExcluded, .scrollingWidthPresets: "windows"
             case .borderExclusions: "appearance"
             case .sidebarMenuBarBackground, .sidebarFocusFilter: "sidebar"

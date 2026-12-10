@@ -355,11 +355,16 @@ struct ShortcutCategoryView: View {
     @Binding var query: String
     @Environment(\.settingsSearchTarget) private var searchTarget
     @State private var showsPersistentWorkspaces = false
+    @State private var showsModifierKeys = false
 
     init(model: ShortcutSettingsModel, category: ShortcutSettingsModel.Category, query: Binding<String> = .constant("")) {
         self.model = model; self.category = category; self._query = query
     }
     @SettingsDraft("shortcuts-preset", load: { config.shortcutsPreset.rawValue }) private var shortcutsPreset: String
+    @SettingsDraft("modifiers.alt", load: { config.modifierSides.alt.rawValue }) private var modifierAltSide: String
+    @SettingsDraft("modifiers.cmd", load: { config.modifierSides.cmd.rawValue }) private var modifierCmdSide: String
+    @SettingsDraft("modifiers.ctrl", load: { config.modifierSides.ctrl.rawValue }) private var modifierCtrlSide: String
+    @SettingsDraft("modifiers.shift", load: { config.modifierSides.shift.rawValue }) private var modifierShiftSide: String
     @SettingsDraft("persistent-workspaces", load: { config.persistentWorkspaces.joined(separator: ", ") }) private var persistentWorkspaces: String
 
     var body: some View {
@@ -404,6 +409,50 @@ struct ShortcutCategoryView: View {
                 }
             }
 
+            if category == .managed && !searching {
+                Section("Keyboard") {
+                    DisclosureGroup("Modifier keys", isExpanded: $showsModifierKeys) {
+                        SettingsPicker(.modifierAlt, selection: $modifierAltSide,
+                            help: "Which Option keys run Option shortcuts. Restrict to one side to keep the other free for typing symbols.") {
+                            Text("Both").tag("both")
+                            Text("Left").tag("left")
+                            Text("Right").tag("right")
+                        } onChange: {
+                            persistSettingsConfig(section: "modifiers", key: "alt",
+                                renderedValue: "'\(modifierAltSide)'", model: model)
+                        }
+                        SettingsPicker(.modifierCmd, selection: $modifierCmdSide,
+                            help: "Which Command keys run Command shortcuts. Restrict to one side to keep the other free for app shortcuts.") {
+                            Text("Both").tag("both")
+                            Text("Left").tag("left")
+                            Text("Right").tag("right")
+                        } onChange: {
+                            persistSettingsConfig(section: "modifiers", key: "cmd",
+                                renderedValue: "'\(modifierCmdSide)'", model: model)
+                        }
+                        SettingsPicker(.modifierCtrl, selection: $modifierCtrlSide,
+                            help: "Which Control keys run Control shortcuts.") {
+                            Text("Both").tag("both")
+                            Text("Left").tag("left")
+                            Text("Right").tag("right")
+                        } onChange: {
+                            persistSettingsConfig(section: "modifiers", key: "ctrl",
+                                renderedValue: "'\(modifierCtrlSide)'", model: model)
+                        }
+                        SettingsPicker(.modifierShift, selection: $modifierShiftSide,
+                            help: "Which Shift keys run Shift shortcuts.") {
+                            Text("Both").tag("both")
+                            Text("Left").tag("left")
+                            Text("Right").tag("right")
+                        } onChange: {
+                            persistSettingsConfig(section: "modifiers", key: "shift",
+                                renderedValue: "'\(modifierShiftSide)'", model: model)
+                        }
+                        SettingsDescription("Pressing both sides of a restricted modifier passes through. Modifier-tap bindings keep their own sides either way.")
+                    }
+                }
+            }
+
             let candidates = model.sections.filter { $0.category == category && (searching || $0.id != "managed-move") }
             let sections = filteredShortcutSections(candidates, assignments: model.assignments, query: query)
             ForEach(sections) { section in
@@ -429,6 +478,7 @@ struct ShortcutCategoryView: View {
         .formStyle(.grouped)
         .onChange(of: searchTarget, initial: true) {
             if searchTarget?.id == "persistent-workspaces" { showsPersistentWorkspaces = true }
+            if searchTarget?.id.hasPrefix("modifiers.") == true { showsModifierKeys = true }
         }
     }
 

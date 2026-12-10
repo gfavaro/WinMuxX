@@ -26,9 +26,9 @@ use separate Chrome profiles and scripts for cmux and Finder:
 
 ## Shortcut modifier sides
 
-The `[modifiers]` table chooses Both, Left or Right independently for
-Option, Command, Control and Shift. It is TOML-only (Config & Reference
-documents it); the default is Both. For example:
+Settings → Shortcuts → Modifier keys (collapsed by default) chooses Both,
+Left or Right independently for Option, Command, Control and Shift; the
+default is Both. The same choice in TOML:
 
 ```toml
 [modifiers]

@@ -40,11 +40,11 @@ GUI binding, autosave persist call, and reference/defaults text.
 | Sidebar | 12 | 1 | 11 | 0 |
 | Windows & Layout | 27 | 4 | 21 | 2 |
 | Workspaces | 1 (+ editors) | – | 1 | 0 |
-| Shortcuts | 5 (+ recorder, modes) | 1 | 0 | 4 |
+| Shortcuts | 5 (+ recorder, modes) | 1 | 4 | 0 |
 | Automation | 6 (+ rules/map editors) | 0 | 6 | 0 |
 | Displays | 0 (+ grouped editors) | action | 1 group | 1 group |
 | Config & Reference | editor + reference | 2 | – | – |
-| **Total registered** | **73** | **12** | **54** | **7** |
+| **Total registered** | **73** | **12** | **58** | **3** |
 
 Non-registry grouped editors classified with their page: workspace
 availability/order/layouts (A/B), shortcut bindings (A), mode options
@@ -67,7 +67,7 @@ everyday.
 
 | Control | Shape | Why C |
 | --- | --- | --- |
-| `modifiers.alt/cmd/ctrl/shift` (×4) | expert pickers | Set-once, deep; reference example exists. |
+| `modifiers.alt/cmd/ctrl/shift` (×4) | expert pickers | Set-once, deep; reference example exists. **Restored as Tier B (collapsed) at user direction**: nerd customization in the GUI outweighed the set-once argument, and the section now lives under Shortcuts → Keyboard → Modifier keys. |
 | Mode options group (timeout, indicator, indicator hex, exit-on-unbound) | mixed | The mode/leader layer is already documented opt-in TOML-only; GUI options contradict that parking. |
 | `follow-app-activation.exclude-apps` | comma list | Text list fights the GUI; TOML array reads better. |
 | `scrolling.width-presets` | text list | Same list-shape argument. |
@@ -81,7 +81,7 @@ stay Tier B: a multi-line command editor is the right widget there.
 
 ## Tier B — GUI, collapsed by default (highlights)
 
-Clock sub-toggles (`show-seconds/date/weekday`, already dimmed without
+Modifier-key sides (Shortcuts → Keyboard), clock sub-toggles (`show-seconds/date/weekday`, already dimmed without
 clock), border width/colors/order, glide duration, dimming, tab height,
 scrolling-layout and master-layout groups, normalization toggles,
 per-display assignments. Most already live in named sections; the change

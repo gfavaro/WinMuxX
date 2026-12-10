@@ -94,6 +94,7 @@ final class SettingsRefinementRenderingTest: WorkspaceTestCase {
                                 SettingsSearchDestination(id: SettingsControl.tabHeight.id),
                                 SettingsSearchDestination(id: SettingsControl.shakeToToggleTiling.id)]
                 case .workspaces: [SettingsSearchDestination(id: SettingsControl.persistentWorkspaces.id)]
+                case .shortcuts: [SettingsSearchDestination(id: SettingsControl.modifierAlt.id)]
                 case .automation: [SettingsSearchDestination(id: SettingsControl.afterStartupCommand.id)]
                 default: [nil]
             }
