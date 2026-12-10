@@ -43,9 +43,12 @@ final class WindowMotionTest: XCTestCase {
         let motion = WindowMotionFrame(start: start, target: target)
         XCTAssertEqual(motion.frame(progress: 0), native)
         XCTAssertEqual(motion.frame(progress: 1), target)
-        // Ease-out-expo covers most of the distance by halfway, without overshoot.
-        let halfway = motion.frame(progress: 0.5)
-        XCTAssertEqual(windowMotionEasedProgress(0.5), 1 - pow(2.0, -5.0), accuracy: 0.000001)
+        // The time-based spring still covers most of the distance by halfway
+        // through its distance-aware budget, without overshoot.
+        let baseline = 0.15
+        let duration = windowMotionDuration(baseline: baseline, from: native, to: target)
+        let halfway = motion.frame(elapsed: duration / 2, baselineDuration: baseline)
+        XCTAssertGreaterThan(duration, baseline)
         XCTAssertLessThan(abs(halfway.minX - target.minX), abs(native.minX - target.minX) / 2)
         XCTAssertLessThan(abs(halfway.minY - target.minY), abs(native.minY - target.minY) / 2)
     }
@@ -84,6 +87,22 @@ final class WindowMotionTest: XCTestCase {
         XCTAssertTrue(policy.shouldSnap(3))
     }
 
+    func testLongMovesGainTimeButShortMovesStayNearBaseline() {
+        let shortStart = CGRect(x: 0, y: 0, width: 400, height: 300)
+        let shortTarget = CGRect(x: 60, y: 40, width: 400, height: 300)
+        XCTAssertEqual(
+            windowMotionDuration(baseline: 0.15, from: shortStart, to: shortTarget),
+            0.15,
+            accuracy: 0.000001,
+        )
+
+        let longTarget = CGRect(x: 2200, y: 1150, width: 900, height: 900)
+        let longDuration = windowMotionDuration(baseline: 0.15, from: shortStart, to: longTarget)
+        XCTAssertGreaterThan(longDuration, 0.28)
+        XCTAssertLessThan(longDuration, 0.42)
+        XCTAssertEqual(windowMotionDuration(baseline: 0, from: shortStart, to: longTarget), 0)
+    }
+
     func testInterpolationAndExactLanding() {
         let start = CGRect(x: 10, y: 20, width: 100, height: 200)
         let target = CGRect(x: 50, y: 80, width: 300, height: 400)
@@ -96,5 +115,11 @@ final class WindowMotionTest: XCTestCase {
         XCTAssertEqual(motion.frame(progress: 2), target)
         let previous = (0...20).map { windowMotionEasedProgress(Double($0) / 20) }
         XCTAssertTrue(zip(previous, previous.dropFirst()).allSatisfy { $0 <= $1 })
+
+        // The live spring starts at rest, accelerates, and never overshoots.
+        let springValues = (0...40).map { windowMotionSpringProgress(elapsed: Double($0) * 0.025, rate: 20) }
+        XCTAssertEqual(springValues.first, 0)
+        XCTAssertTrue(zip(springValues, springValues.dropFirst()).allSatisfy { $0 <= $1 && $1 <= 1 })
+        XCTAssertGreaterThan(windowMotionSpringProgress(elapsed: 0.15 * 0.5, rate: windowMotionSpringRate(baselineDuration: 0.15)), 0.35)
     }
 }

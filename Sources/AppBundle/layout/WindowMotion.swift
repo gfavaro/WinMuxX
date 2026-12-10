@@ -9,8 +9,20 @@ struct WindowMotionFrame {
     var target: CGRect
 
     func frame(progress: Double) -> CGRect {
-        let t = min(1, max(0, progress))
-        let eased = windowMotionEasedProgress(t)
+        frame(easedProgress: windowMotionEasedProgress(progress))
+    }
+
+    func frame(elapsed: Double, baselineDuration: Double) -> CGRect {
+        frame(
+            easedProgress: windowMotionSpringProgress(
+                elapsed: elapsed,
+                rate: windowMotionSpringRate(baselineDuration: baselineDuration),
+            )
+        )
+    }
+
+    private func frame(easedProgress: Double) -> CGRect {
+        let eased = min(1, max(0, easedProgress))
         func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * eased }
         return CGRect(x: mix(start.minX, target.minX), y: mix(start.minY, target.minY),
                       width: mix(start.width, target.width), height: mix(start.height, target.height))
@@ -23,6 +35,7 @@ final class WindowMotion: NSObject {
         let session = UUID()
         weak var window: MacWindow?
         let motion: WindowMotionFrame
+        let baselineDuration: Double
         let duration: Double
         let displayID: CGDirectDisplayID
         let deadline: Double
@@ -156,14 +169,15 @@ final class WindowMotion: NSObject {
         WindowRecoveryController.shared.recordBeforeMutation(window, originalRect: window.lastKnownActualRect)
         window.suspendMinimumObservationForMotion()
         let motion = WindowMotionFrame(start: start, target: target)
-        let duration = Double(config.animations.durationMs) / 1000
+        let baselineDuration = Double(config.animations.durationMs) / 1000
+        let duration = windowMotionDuration(baseline: baselineDuration, from: start, to: target)
         let displayID = window.nodeMonitor?.displayUUID.flatMap { uuid in NSScreen.screens.first(where: { $0.displayUUID == uuid })?.displayId }
             ?? NSScreen.screens.first(where: { $0.frame.intersects(target) })?.displayId
             ?? NSScreen.screens.first?.displayId ?? CGDirectDisplayID(0)
         targets[id] = target
         let deadline = ProcessInfo.processInfo.systemUptime + duration + 1
-        jobs[id] = Playback(window: window, motion: motion, duration: duration,
-                            displayID: displayID, deadline: deadline)
+        jobs[id] = Playback(window: window, motion: motion, baselineDuration: baselineDuration,
+                            duration: duration, displayID: displayID, deadline: deadline)
         startClockIfNeeded(displayID, target: target)
         scheduleDeadline(for: displayID)
     }
@@ -206,7 +220,7 @@ final class WindowMotion: NSObject {
                 continue
             }
             jobs[id] = playback
-            let raw = playback.motion.frame(progress: progress)
+            let raw = playback.motion.frame(elapsed: playback.elapsed, baselineDuration: playback.baselineDuration)
             let frame = CGRect(x: raw.minX.rounded(), y: raw.minY.rounded(),
                                width: raw.width.rounded(), height: raw.height.rounded())
             if frames[id] == frame { continue }
@@ -257,9 +271,40 @@ final class WindowMotion: NSObject {
     }
 }
 
-/// Window glide curve: decisive departure, calm landing, exact endpoints.
-/// Ease-out-expo reaches most of the distance quickly; the final approach is
-/// deliberately gentle so resizing windows do not snap or overshoot their tile.
+/// A critically damped spring step from rest. Unlike a fixed-duration ease,
+/// the shape is tied to elapsed time, so long moves keep their momentum and
+/// short adjustments still settle quickly. The caller derives the spring
+/// rate from the configured baseline and the actual travel distance.
+func windowMotionSpringProgress(elapsed: Double, rate: Double) -> Double {
+    let t = max(0, elapsed)
+    let x = rate * t
+    return 1 - exp(-x) * (1 + x)
+}
+
+/// Baseline configured duration -> spring rate. A 150ms baseline therefore
+/// produces a brisk small move, while `windowMotionDuration` stretches the
+/// budget for long travel instead of forcing every move into 150ms.
+func windowMotionSpringRate(baselineDuration: Double) -> Double {
+    guard baselineDuration > 0 else { return 0 }
+    // At t = baseline, a critically damped spring is ~80% settled. Use the
+    // root of 1 - e^-x(1+x) = 0.8 (x ≈ 2.99) rounded to a stable constant.
+    return 3.0 / baselineDuration
+}
+
+/// Distance-aware duration for one glide. Short moves stay near the baseline;
+/// long moves gain time sub-linearly, long enough to read as travel without
+/// feeling laggy.
+func windowMotionDuration(baseline: Double, from start: CGRect, to target: CGRect) -> Double {
+    guard baseline > 0 else { return 0 }
+    let centerDistance = hypot(target.midX - start.midX, target.midY - start.midY)
+    let sizeDistance = hypot(target.width - start.width, target.height - start.height)
+    let travel = max(centerDistance, sizeDistance)
+    let extra = max(0, (travel - 240) / 2400)
+    return baseline * (1 + min(extra, 1.35))
+}
+
+/// Compatibility curve used by tests/callers that only have normalized
+/// progress. The live player uses the time-based spring above.
 func windowMotionEasedProgress(_ progress: Double) -> Double {
     let t = min(1, max(0, progress))
     if t == 0 { return 0 }
