@@ -113,6 +113,16 @@ final class WorkspaceSidebarReorderStabilityTest: XCTestCase {
         XCTAssertEqual(home.height, 90, accuracy: 0.0001)
     }
 
+    func testTiltVelocityLevelsOutWhileHoldingStill() {
+        var velocity = CGVector(dx: 0, dy: 600)
+        for _ in 0..<20 {
+            velocity = workspaceSidebarReorderDecayedVelocity(velocity, elapsed: 1.0 / 30)
+        }
+        // ~0.67s of no drag events: the lean is essentially gone.
+        XCTAssertLessThan(abs(velocity.dy), 5)
+        XCTAssertEqual(workspaceSidebarReorderDecayedVelocity(velocity, elapsed: 0), velocity)
+    }
+
     func testVelocitySmoothingIsTimeCorrect() {
         let raw = CGVector(dx: 0, dy: 1000)
         // One 60Hz step moves partway, never overshoots.

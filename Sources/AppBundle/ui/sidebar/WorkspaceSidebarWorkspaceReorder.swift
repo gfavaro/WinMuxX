@@ -75,7 +75,7 @@ func workspaceSidebarReorderNeighborOffset(
 /// How far past a card's center the pointer must travel before the landing
 /// slot switches sides. Without this deadband, hovering near a boundary
 /// flips the preview back and forth and the neighboring cards bounce.
-let workspaceSidebarReorderHysteresis: CGFloat = 6
+let workspaceSidebarReorderHysteresis: CGFloat = 10
 
 func workspaceSidebarReorderPlaceAfter(
     pointerY: CGFloat,
@@ -117,10 +117,13 @@ extension WorkspaceSidebarWorkspaceSection {
             reorderReleaseOffset = remaining
         }
         reorderReleaseTask?.cancel()
+        // Long returns (cancelled drops from far away) take the snappier
+        // reorder spring; short residuals settle gently.
+        let settle: Animation = abs(remaining.height) > 140 ? MotionToken.reorder : MotionToken.reorderSettle
         reorderReleaseTask = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(16))
             guard !Task.isCancelled else { return }
-            withAnimation(MotionToken.reorderSettle) {
+            withAnimation(settle) {
                 reorderReleaseOffset = .zero
             }
         }
@@ -132,6 +135,8 @@ extension WorkspaceSidebarWorkspaceSection {
         return reorderDrag?.translation ?? reorderPreview?.translation
     }
     var isReorderDragSource: Bool { reorderDragTranslation != nil }
+    /// Any workspace is being carried (this card may be a bystander).
+    var isAnyReorderActive: Bool { reorderDrag != nil || reorderPreview != nil }
     var reorderDragVelocityY: CGFloat {
         guard reorderDrag?.workspaceName == workspace.name || reorderPreview?.workspaceName == workspace.name else { return 0 }
         return reorderDrag?.velocity.dy ?? 0
@@ -187,6 +192,44 @@ func workspaceSidebarReorderReleaseResidual(translation: CGSize, landingDeltaHei
     CGSize(width: translation.width, height: translation.height - landingDeltaHeight)
 }
 
+/// Velocity decay while the pointer holds still (no drag events arrive to
+/// recompute it): tilt must level out instead of freezing mid-lean.
+func workspaceSidebarReorderDecayedVelocity(_ velocity: CGVector, elapsed: Double) -> CGVector {
+    guard elapsed > 0 else { return velocity }
+    let factor = exp(-elapsed / 0.12)
+    return CGVector(dx: velocity.dx * factor, dy: velocity.dy * factor)
+}
+
+@MainActor
+private var workspaceSidebarReorderTiltDecayTasks: [String: Task<Void, Never>] = [:]
+
+/// Publishes decayed velocity on a 33ms cadence until the lean is gone or
+/// the next drag event (which cancels and reschedules) takes over.
+@MainActor
+private func scheduleWorkspaceSidebarReorderTiltDecay(_ workspaceName: String) {
+    workspaceSidebarReorderTiltDecayTasks[workspaceName]?.cancel()
+    workspaceSidebarReorderTiltDecayTasks[workspaceName] = Task { @MainActor in
+        var last = CACurrentMediaTime()
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(33))
+            guard !Task.isCancelled,
+                  let drag = TrayMenuModel.shared.workspaceSidebarReorderDrag,
+                  drag.workspaceName == workspaceName
+            else { return }
+            let now = CACurrentMediaTime()
+            let decayed = workspaceSidebarReorderDecayedVelocity(drag.velocity, elapsed: now - last)
+            last = now
+            let settled = abs(decayed.dy) < 4 && abs(decayed.dx) < 4
+            TrayMenuModel.shared.workspaceSidebarReorderDrag = WorkspaceSidebarReorderDragState(
+                workspaceName: workspaceName,
+                translation: drag.translation,
+                velocity: settled ? .zero : decayed,
+            )
+            if settled { return }
+        }
+    }
+}
+
 @MainActor
 func updateSidebarWorkspaceReorder(_ workspaceName: String, pointer: CGPoint, translation: CGSize = .zero) {
     let previous = TrayMenuModel.shared.workspaceSidebarReorderDrag
@@ -216,6 +259,12 @@ func updateSidebarWorkspaceReorder(_ workspaceName: String, pointer: CGPoint, tr
         translation: displayedTranslation,
         velocity: velocity,
     )
+    if abs(velocity.dy) > 30 {
+        scheduleWorkspaceSidebarReorderTiltDecay(workspaceName)
+    } else {
+        workspaceSidebarReorderTiltDecayTasks[workspaceName]?.cancel()
+        workspaceSidebarReorderTiltDecayTasks[workspaceName] = nil
+    }
     var preview = workspaceSidebarReorderPreview(
         workspaceName,
         pointer: pointer,
@@ -239,6 +288,8 @@ func finishSidebarWorkspaceReorder(_ workspaceName: String, pointer: CGPoint) {
     TrayMenuModel.shared.workspaceSidebarReorderDrag = nil
     TrayMenuModel.shared.workspaceSidebarReorderPreview = nil
     workspaceSidebarReorderVelocitySamples[workspaceName] = nil
+    workspaceSidebarReorderTiltDecayTasks[workspaceName]?.cancel()
+    workspaceSidebarReorderTiltDecayTasks[workspaceName] = nil
     guard let preview, let source = Workspace.existing(byName: preview.workspaceName),
           let target = Workspace.existing(byName: preview.targetWorkspaceName)
     else {

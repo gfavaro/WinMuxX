@@ -20,6 +20,7 @@ struct WorkspaceSidebarReorderLandingSlot: View {
                 .frame(height: 30)
                 .padding(.horizontal, 4)
                 .offset(y: preview?.placeAfter == true ? 17 : -17)
+                .transition(.opacity)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }

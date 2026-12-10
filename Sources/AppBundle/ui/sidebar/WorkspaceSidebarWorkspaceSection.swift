@@ -84,7 +84,7 @@ struct WorkspaceSidebarWorkspaceSection: View {
             .frame(width: sectionWidth, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
             .clipped()
-            .opacity(compactFocusOpacity * (isReorderDragSource ? 0.72 : 1))
+            .opacity(compactFocusOpacity * (isReorderDragSource ? 1 : (isAnyReorderActive ? 0.82 : 1)))
             .offset(
                 x: (reorderDragTranslation?.width ?? 0) + reorderReleaseOffset.width,
                 y: (reorderDragTranslation?.height ?? 0) + reorderReleaseOffset.height + reorderNeighborOffset,
@@ -144,12 +144,21 @@ struct WorkspaceSidebarWorkspaceSection: View {
             ))
             .help(isInUseOnOtherDisplay ? inUseOnOtherDisplayText : workspaceTitle(workspace.displayName))
             .zIndex(isReorderDragSource ? 10 : (isDropTarget ? 1 : 0))
+            // Shadow inside the animations modifier so lift/drop animates it.
+            .shadow(
+                color: isReorderDragSource
+                    ? sidebarColors.foreground.opacity(0.28)
+                    : (isDropTarget ? sidebarColors.foreground.opacity(0.16) : .clear),
+                radius: isReorderDragSource ? 16 : (isDropTarget ? 12 : 0),
+                y: isReorderDragSource ? 8 : 0,
+            )
             .modifier(WorkspaceSidebarSectionAnimations(
                 dragPreview: dragPreview,
                 reorderPreview: reorderPreview,
                 reorderNeighborOffset: reorderNeighborOffset,
                 reorderNeighborDelay: reorderNeighborDelay,
                 isReorderDragSource: isReorderDragSource,
+                isReorderActive: isAnyReorderActive,
                 expansionProgress: expansionProgress,
             ))
             .animation(reduceMotion ? workspaceSidebarReducedMotionHoverAnimation : workspaceSidebarHoverAnimation, value: isHovered)
@@ -170,13 +179,7 @@ struct WorkspaceSidebarWorkspaceSection: View {
             .overlay(alignment: reorderPreview?.placeAfter == true ? .bottom : .top) {
                 WorkspaceSidebarReorderLandingSlot(preview: reorderPreview, workspaceName: workspace.name)
             }
-            .shadow(
-                color: isReorderDragSource
-                    ? sidebarColors.foreground.opacity(0.28)
-                    : (isDropTarget ? sidebarColors.foreground.opacity(0.16) : .clear),
-                radius: isReorderDragSource ? 16 : (isDropTarget ? 12 : 0),
-                y: isReorderDragSource ? 8 : 0,
-            )
+            .animation(reduceMotion ? nil : MotionToken.quick, value: reorderPreview?.targetWorkspaceName)
             .background {
                 GeometryReader { geometry in
                     // Publish the RESTING frame: slide-aside offsets are
@@ -196,9 +199,7 @@ struct WorkspaceSidebarWorkspaceSection: View {
             }
     }
 }
-/// Double-click = a previous header click less than 0.4s ago. Pure so the
-/// decision is testable; the timestamp itself lives in @State (retained per
-/// view identity across snapshot rebuilds, unlike a tap gesture).
+/// Double-click = a previous header click less than 0.4s ago (pure/testable).
 func workspaceSidebarIsDoubleClick(_ lastClickAt: Date?, now: Date) -> Bool {
     guard let lastClickAt else { return false }
     return now.timeIntervalSince(lastClickAt) < 0.4
