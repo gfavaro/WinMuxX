@@ -1,5 +1,16 @@
 import AppKit
 
+/// Critically damped exponential follow. The proxy stays glued to the cursor
+/// at rest, but a fast flick trails for a few frames instead of teleporting.
+func windowDragCursorProxySmoothedOrigin(currentOrigin: CGPoint, targetOrigin: CGPoint, deltaTime: Double) -> CGPoint {
+    guard deltaTime > 0 else { return targetOrigin }
+    let rate = 26.0
+    let alpha = 1 - exp(-rate * deltaTime)
+    let x = currentOrigin.x + (targetOrigin.x - currentOrigin.x) * alpha
+    let y = currentOrigin.y + (targetOrigin.y - currentOrigin.y) * alpha
+    return CGPoint(x: x, y: y)
+}
+
 func windowDragCursorProxyFrame(mouseScreenPoint: CGPoint, proxySize: CGSize) -> CGRect {
     let screenFrame = NSScreen.screens
         .first(where: { $0.frame.contains(mouseScreenPoint) })?

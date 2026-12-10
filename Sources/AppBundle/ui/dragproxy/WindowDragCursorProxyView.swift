@@ -46,8 +46,9 @@ struct WindowDragCursorProxyView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .background(WindowDragCursorProxyBackground(isGroup: isGroup))
         .glassShadow(.raised)
-        // Picked up: the chip pops in under the pointer.
-        .scaleEffect(appeared || reduceMotion ? 1 : 0.86)
+        // Picked up: the chip lifts just enough to read as held, without
+        // detaching from the pointer.
+        .scaleEffect(appeared || reduceMotion ? 1 : 0.94)
         .opacity(appeared || reduceMotion ? 1 : 0)
         .onAppear { withAnimation(MotionToken.appear) { appeared = true } }
         .padding(windowDragCursorProxyShadowMargin)

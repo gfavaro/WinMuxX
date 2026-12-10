@@ -26,13 +26,31 @@ extension WindowMouseInteractionDriver {
     }
 
     func updateCompositedMovePreview(sourceWindow: Window, mouseLocation: CGPoint) {
-        guard let state = dragSourcePreviewState,
+        guard var state = dragSourcePreviewState,
               state.windowId == sourceWindow.windowId,
               state.subject == .group
         else { return }
+        let targetTopLeft = CGPoint(
+            x: mouseLocation.x - state.mouseOffset.x,
+            y: mouseLocation.y - state.mouseOffset.y,
+        )
+        let smoothedTopLeft: CGPoint
+        if let current = state.previewTopLeft,
+           !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        {
+            smoothedTopLeft = windowDragCursorProxySmoothedOrigin(
+                currentOrigin: current,
+                targetOrigin: targetTopLeft,
+                deltaTime: 1.0 / 60.0,
+            )
+        } else {
+            smoothedTopLeft = targetTopLeft
+        }
+        state.previewTopLeft = smoothedTopLeft
+        dragSourcePreviewState = state
         let frame = Rect(
-            topLeftX: mouseLocation.x - state.mouseOffset.x,
-            topLeftY: mouseLocation.y - state.mouseOffset.y,
+            topLeftX: smoothedTopLeft.x,
+            topLeftY: smoothedTopLeft.y,
             width: state.anchorRect.width,
             height: state.anchorRect.height,
         )

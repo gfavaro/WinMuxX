@@ -97,7 +97,15 @@ extension WindowDragCursorProxyPanel {
             mouseScreenPoint: mouseScreenPoint,
             proxySize: proxySize,
         )
-        if frame.size == targetFrame.size {
+        if frame.size == targetFrame.size && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            let origin = windowDragCursorProxySmoothedOrigin(
+                currentOrigin: frame.origin,
+                targetOrigin: targetFrame.origin,
+                // DisplayRefreshDriver already supplies a display-cadence tick.
+                deltaTime: 1.0 / 60.0,
+            )
+            setFrameOrigin(origin)
+        } else if frame.size == targetFrame.size {
             setFrameOrigin(targetFrame.origin)
         } else {
             setFrame(targetFrame, display: false, animate: false)

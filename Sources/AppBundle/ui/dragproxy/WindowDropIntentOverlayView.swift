@@ -66,7 +66,7 @@ struct WindowDropIntentOverlayView: View {
         }
         .frame(width: frame.width, height: frame.height)
         .offset(x: frame.minX, y: frame.minY)
-        .animation(reduceMotion ? nil : MotionToken.pill, value: zone)
+        .animation(reduceMotion ? nil : MotionToken.reorderNeighbor, value: zone)
     }
 
     /// The part of the target the window takes for each zone: a half for a split, all of it to

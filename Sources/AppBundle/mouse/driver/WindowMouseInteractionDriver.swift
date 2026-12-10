@@ -32,6 +32,10 @@ final class WindowMouseInteractionDriver {
         let subject: WindowDragSubject
         let anchorRect: Rect
         let mouseOffset: CGPoint
+        /// Smoothed top-left used only for the composited group preview. It
+        /// starts on the real window and trails fast pointer movement by a
+        /// few frames, then catches up while the pointer rests.
+        var previewTopLeft: CGPoint?
     }
 
     /// The gesture the driver samples frames for: a move or a resize, never both. It ends at mouse
