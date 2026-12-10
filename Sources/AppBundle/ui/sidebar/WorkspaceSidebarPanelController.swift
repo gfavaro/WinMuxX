@@ -1,5 +1,6 @@
 import AppKit
 import Common
+import MASShortcut
 import SwiftUI
 
 @MainActor
@@ -205,6 +206,18 @@ final class WorkspaceSidebarPanel: NSPanelHud {
 
     override func keyDown(with event: NSEvent) {
         debugLog(.sidebarRename, "panel keyDown keyCode=\(event.keyCode) chars=\(event.charactersIgnoringModifiers ?? "nil") firstResponder=\(String(describing: firstResponder)) inline=\(inlineTextEditingActive)")
+        // Rename editors (no onKeyDown handler) cancel via the text field's
+        // cancelOperation — but once focus moves to the shortcut recorder,
+        // Escape no longer reaches the field. Cancel directly instead,
+        // except while the recorder itself is recording (it needs Escape to
+        // abort the recording) or an IME composition is in flight.
+        let recorderRecording = (firstResponder as? MASShortcutView)?.isRecording == true
+        let hasMarkedText = (firstResponder as? NSTextView)?.hasMarkedText() == true
+        if inlineTextEditingActive, inlineTextEditingKeyDown == nil, event.keyCode == 53,
+           !recorderRecording, !hasMarkedText {
+            cancelInlineTextEditing()
+            return
+        }
         if handleInlineTextEditingKey(inlineTextKey(from: event)) {
             return
         }

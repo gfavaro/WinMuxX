@@ -56,7 +56,10 @@ struct WorkspaceSidebarWorkspaceSection: View {
     @Environment(\.accessibilityReduceMotion) var reduceMotion
 
     var compactMetrics: WorkspaceSidebarCompactMetrics { WorkspaceSidebarCompactMetrics(width: layout.collapsedWidth) }
-    var headerHeight: CGFloat { isCompact ? compactMetrics.headerHeight : workspaceSidebarWorkspaceSectionHeaderHeight }
+    var headerHeight: CGFloat {
+        if isRenamingWorkspace && !isCompact { return 56 } // two-row rename editor must fit its slot
+        return isCompact ? compactMetrics.headerHeight : workspaceSidebarWorkspaceSectionHeaderHeight
+    }
     let rowHeight: CGFloat = workspaceSidebarWorkspaceRowHeight
 
     var contentWidth: CGFloat { workspaceSidebarContentWidth(expansionProgress, layout: layout) }
@@ -110,12 +113,8 @@ struct WorkspaceSidebarWorkspaceSection: View {
                     .help("Bring this workspace to this display")
                     Divider()
                 }
-                Button("Rename Workspace") {
-                    debugLog(.sidebarRename, "workspaceContextRename workspace=\(workspace.name) displayName=\(workspace.displayName) compact=\(isCompact)")
-                    onBeginRenameWorkspace()
-                }
-                Button("Set Shortcut…") { onBeginRenameWorkspace() }
-                    .help("Opens the rename editor with the Go shortcut recorder")
+                Button("Rename Workspace") { debugLog(.sidebarRename, "workspaceContextRename workspace=\(workspace.name)"); onBeginRenameWorkspace() }
+                Button("Set Shortcut…") { onBeginRenameWorkspace() }.help("Opens the rename editor with the Go shortcut recorder")
                 Divider()
                 if let target = Workspace.existing(byName: workspace.name), !target.isConfiguredPersistent,
                    automaticWorkspaceDisplayIndex(target, focusedWorkspace: focus.workspace) != nil {

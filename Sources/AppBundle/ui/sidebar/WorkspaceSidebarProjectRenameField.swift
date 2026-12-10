@@ -240,7 +240,14 @@ struct WorkspaceSidebarWorkspaceRenameField: View {
                     shortcut: Binding(
                         get: { shortcutNotation.flatMap { masShortcut(from: $0) } },
                         set: { shortcut in
-                            guard let shortcut, let notation = notation(from: shortcut) else { return }
+                            guard let shortcut else {
+                                // The recorder's own clear button.
+                                if setWorkspaceGoShortcut(workspaceName: workspaceName, notation: nil) {
+                                    shortcutNotation = nil
+                                }
+                                return
+                            }
+                            guard let notation = notation(from: shortcut) else { return }
                             if setWorkspaceGoShortcut(workspaceName: workspaceName, notation: notation) {
                                 shortcutNotation = notation
                             }
@@ -248,18 +255,8 @@ struct WorkspaceSidebarWorkspaceRenameField: View {
                     ),
                     onChange: { _ in }
                 )
-                .frame(width: 130, height: 24)
+                .frame(maxWidth: .infinity, minHeight: 24)
                 .help("Choose a shortcut that jumps to this workspace")
-                if shortcutNotation != nil {
-                    Button("Remove") {
-                        setWorkspaceGoShortcut(workspaceName: workspaceName, notation: nil)
-                        shortcutNotation = nil
-                    }
-                    .buttonStyle(.plain)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(sidebarColors.foreground)
-                    .accessibilityLabel("Remove Go shortcut for workspace \(workspaceName)")
-                }
             }
         }
         .onAppear {
