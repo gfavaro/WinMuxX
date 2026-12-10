@@ -52,9 +52,11 @@ final class MenuBarLayoutIconTest: WorkspaceTestCase {
         XCTAssertNotEqual(renderedPixelSignature(tinted), renderedPixelSignature(untinted), "keyboard tint must change the rendered layout icon")
 
         let disabled = try XCTUnwrap(menuBarIconImage(enabled: false, arrangement: .master, appearance: .color, keyboardTint: tint))
-        XCTAssertTrue(disabled.isTemplate, "disabled state retains the pause system symbol")
-        let pauseSymbol = try XCTUnwrap(NSImage(systemSymbolName: "pause.circle.fill", accessibilityDescription: "WinMuxX disabled"))
-        XCTAssertEqual(renderedPixelSignature(disabled), renderedPixelSignature(pauseSymbol))
+        XCTAssertFalse(disabled.isTemplate, "disabled state keeps the arrangement glyph, dimmed")
+        let dimmedMaster = MenuBarLayoutIcon.image(
+            for: .master, monochrome: false, tint: NSColor.labelColor.withAlphaComponent(0.45))
+        XCTAssertEqual(renderedPixelSignature(disabled), renderedPixelSignature(dimmedMaster),
+                       "disabled state is the arrangement glyph dimmed, not a different symbol")
 
         let colorIcon = try XCTUnwrap(menuBarIconImage(enabled: true, arrangement: .master, appearance: .color))
         XCTAssertFalse(colorIcon.isTemplate, "color appearance uses the accent-colored renderer")

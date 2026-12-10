@@ -44,6 +44,8 @@ final class NativeActionMenu: NSObject, NSMenuDelegate {
     private var lastModePresentation: ModePresentation?
     private var lastIconState: (enabled: Bool, appearance: MenuBarIconAppearance, indicator: MenuBarIndicator, text: String, displays: [MenuBarDisplayIndicator], name: String, arrangement: WorkspaceLayoutName)?
     private var capturedRuleTarget: QuickFloatingRuleTarget?
+    private var trayScrollMonitor: Any?
+    private var lastTrayScrollSwitchAt = Date.distantPast
 
     func install() {
         guard statusItem == nil else { return }
@@ -75,6 +77,31 @@ final class NativeActionMenu: NSObject, NSMenuDelegate {
             }
         }
         observeIcon()
+        // Scroll over the tray item cycles workspaces, as in other tray-based
+        // window managers: observe-only (global monitors cannot consume the
+        // event) and throttled so a trackpad flick switches once per notch run.
+        trayScrollMonitor = NSEvent.addGlobalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+            let deltaY = event.deltaY
+            Task { @MainActor in self?.handleTrayScroll(deltaY: deltaY) }
+        }
+    }
+
+    private func handleTrayScroll(deltaY: CGFloat) {
+        guard TrayMenuModel.shared.isEnabled, deltaY != 0,
+              let window = statusItem?.button?.window,
+              window.frame.contains(NSEvent.mouseLocation),
+              Date().timeIntervalSince(lastTrayScrollSwitchAt) > 0.25
+        else { return }
+        lastTrayScrollSwitchAt = Date()
+        let script = deltaY > 0 ? "workspace prev" : "workspace next"
+        guard let token: RunSessionGuard = .isServerEnabled,
+              case .cmd(let command) = parseCommand([script])
+        else { return }
+        Task { @MainActor in
+            await runUnattendedLightSession(.menuBarButton, token, shouldSchedulePostRefresh: true) {
+                _ = try? await [command].runCmdSeq(.defaultEnv, .emptyStdin)
+            }
+        }
     }
 
     /// Redraws the icon from what it shows, and again whenever any of that changes.
@@ -110,6 +137,10 @@ final class NativeActionMenu: NSObject, NSMenuDelegate {
                 statusItem?.button?.image = nil
             }
             let title = NSMutableAttributedString()
+            if state.indicator == .allDisplays {
+                // Breathing room between the glyph and the numbers.
+                title.append(NSAttributedString(string: "\u{2009}", attributes: [.font: NSFont.systemFont(ofSize: 13)]))
+            }
             if state.indicator == .allDisplays, state.displays.count > 1 {
                 // The main display first, then the others as arranged. Compact, to take little of the
                 // menu bar: the focused one larger and bold, the rest smaller, a thin dot between.
@@ -122,13 +153,13 @@ final class NativeActionMenu: NSObject, NSMenuDelegate {
                     }
                     title.append(NSAttributedString(string: display.text, attributes: [
                         .foregroundColor: display.isFocused ? NSColor.labelColor : NSColor.secondaryLabelColor,
-                        .font: NSFont.monospacedDigitSystemFont(ofSize: display.isFocused ? 13 : 11, weight: display.isFocused ? .bold : .regular),
+                        .font: NSFont.monospacedDigitSystemFont(ofSize: 13, weight: display.isFocused ? .bold : .regular),
                     ]))
                 }
             } else {
                 title.append(NSAttributedString(string: state.text, attributes: [.foregroundColor: NSColor.labelColor]))
             }
-            if let mode, let color { title.append(NSAttributedString(string: " | \(mode.initial)", attributes: [.foregroundColor: color])) }
+            if let mode, let color { title.append(NSAttributedString(string: " \u{00B7} \(mode.initial)", attributes: [.foregroundColor: color])) }
             statusItem?.button?.attributedTitle = title
             statusItem?.button?.font = .monospacedDigitSystemFont(ofSize: 14, weight: .medium)
             if state.indicator == .allDisplays, state.displays.count > 1 {
