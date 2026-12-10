@@ -143,8 +143,8 @@ final class WorkspaceSidebarReorderStabilityTest: XCTestCase {
 
     func testNeighborRippleDelayGrowsWithDistance() {
         XCTAssertEqual(workspaceSidebarReorderNeighborDelay(distance: 0), 0, accuracy: 0.0001)
-        XCTAssertEqual(workspaceSidebarReorderNeighborDelay(distance: 1), 0.008, accuracy: 0.0001)
-        XCTAssertEqual(workspaceSidebarReorderNeighborDelay(distance: 4), 0.032, accuracy: 0.0001)
+        XCTAssertEqual(workspaceSidebarReorderNeighborDelay(distance: 1), 0.004, accuracy: 0.0001)
+        XCTAssertEqual(workspaceSidebarReorderNeighborDelay(distance: 4), 0.016, accuracy: 0.0001)
         XCTAssertEqual(workspaceSidebarReorderNeighborDelay(distance: -2), 0, accuracy: 0.0001)
     }
 

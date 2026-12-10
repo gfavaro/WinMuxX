@@ -48,7 +48,7 @@ func workspaceSidebarReorderTiltDegrees(velocityY: CGFloat) -> Double {
 /// neighbor spring itself carries the smoothness; this only separates
 /// adjacent cards by a hair. `distance` is in card slots.
 func workspaceSidebarReorderNeighborDelay(distance: Int) -> Double {
-    Double(max(0, distance)) * 0.008
+    Double(max(0, distance)) * 0.004
 }
 
 
@@ -75,7 +75,7 @@ func workspaceSidebarReorderNeighborOffset(
 /// How far past a card's center the pointer must travel before the landing
 /// slot switches sides. Without this deadband, hovering near a boundary
 /// flips the preview back and forth and the neighboring cards bounce.
-let workspaceSidebarReorderHysteresis: CGFloat = 10
+let workspaceSidebarReorderHysteresis: CGFloat = 5
 
 func workspaceSidebarReorderPlaceAfter(
     pointerY: CGFloat,
@@ -169,7 +169,7 @@ func workspaceSidebarReorderPreview(
     previousPreview: WorkspaceSidebarReorderPreview? = nil
 ) -> WorkspaceSidebarReorderPreview? {
     guard let source = Workspace.existing(byName: workspaceName) else { return nil }
-    let shown = userFacingWorkspaces(orderedWorkspaces(in: source.projectId), focusedWorkspace: focus.workspace)
+    let shown = cachedShownWorkspaces(for: source)
     guard let sourceIndex = shown.firstIndex(of: source) else { return nil }
     if let preview = workspaceSidebarReorderCardPreview(
         workspaceName, pointer: pointer, previousPreview: previousPreview, source: source, shown: shown, sourceIndex: sourceIndex,
@@ -179,6 +179,24 @@ func workspaceSidebarReorderPreview(
     return workspaceSidebarReorderBelowLastPreview(
         pointer: pointer, previousPreview: previousPreview, source: source, shown: shown, sourceIndex: sourceIndex,
     )
+}
+
+/// The drag's workspace list, computed once per signature: preview runs per
+/// pointer event, and re-deriving visibility (tree walks per workspace) at
+/// mouse rate is pure overhead — order and focus cannot change mid-drag.
+@MainActor
+private var reorderShownCache: (signature: String, shown: [Workspace])?
+
+@MainActor
+private func cachedShownWorkspaces(for source: Workspace) -> [Workspace] {
+    let ordered = orderedWorkspaces(in: source.projectId)
+    let signature = source.projectId.rawValue + "|" + ordered.map(\.name).joined(separator: "|") + "|" + focus.workspace.name
+    if let reorderShownCache, reorderShownCache.signature == signature {
+        return reorderShownCache.shown
+    }
+    let shown = userFacingWorkspaces(ordered, focusedWorkspace: focus.workspace)
+    reorderShownCache = (signature: signature, shown: shown)
+    return shown
 }
 
 @MainActor
