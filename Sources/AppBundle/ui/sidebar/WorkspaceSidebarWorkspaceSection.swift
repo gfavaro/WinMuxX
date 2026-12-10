@@ -290,12 +290,8 @@ extension WorkspaceSidebarWorkspaceSection {
             }
     }
 
-    /// The Apple-native container look for a workspace: a dimensional Liquid Glass card.
-    /// A bare `.glassEffect` over the already-glassy panel reads flat, so this adds the three
-    /// things that give real Liquid Glass its depth — a refractive edge, a specular top
-    /// highlight, and a lift shadow — and renders inside a `GlassEffectContainer` (only glass,
-    /// no foreground text, so it's safe) where the native lensing actually engages. The state
-    /// tint fills on top.
+    /// Liquid Glass card: refractive edge + specular sheen in a
+    /// `GlassEffectContainer` (glass only, no text); state tint fills on top.
     @ViewBuilder
     var sectionGlassCard: some View {
         if layout.appearance == .system {
@@ -336,6 +332,10 @@ extension WorkspaceSidebarWorkspaceSection {
     }
 
     var sectionBackgroundFill: Color {
+        if isReorderDragSource {
+            // Near-opaque while carried, so underlying cards don't show through.
+            return Color(nsColor: .windowBackgroundColor).opacity(0.92)
+        }
         if isDropTarget {
             // A neutral lift works against both solid colors and Liquid Glass without
             // introducing the system accent color into themed chrome.
