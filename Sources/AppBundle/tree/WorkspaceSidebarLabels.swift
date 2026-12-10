@@ -79,15 +79,12 @@ func workspaceDefaultDisplayName(_ workspaceName: String) -> String {
 /// which made that workspace display as "Workspace 7").
 @MainActor
 func workspaceSidebarEffectiveLabel(_ workspaceName: String, labels: [String: String]) -> String? {
+    // Labels are raw: what the user configured is what every surface shows.
+    // (Upstream has no numeric-label guard either; numbering is positional,
+    // so a numeric label simply overrides the position like any other text.)
     guard let label = labels[workspaceName]?.trimmingCharacters(in: .whitespacesAndNewlines),
           !label.isEmpty
     else { return nil }
-    if let workspace = Workspace.existing(byName: workspaceName),
-       workspace.usesAutomaticDisplayName,
-       parsePositiveWorkspaceDisplayIndex(label) != nil
-    {
-        return nil
-    }
     return label
 }
 

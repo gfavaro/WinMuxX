@@ -366,7 +366,7 @@ final class RestartWorkspaceTest: XCTestCase {
         if !preserveEdit { XCTAssertEqual(restored.dwindleChildRatios, [0.7, 0.3]) }
     }
 
-    func testRestoredDisplayNumbersOrderSidebarAndWorkspaceNavigation() async throws {
+    func testPresentationUsesRegistryOrderWithPositionalNumbersAfterRestart() async throws {
         let workspaces = ["1", "2", "3", "6", "4"].map { Workspace.get(byName: $0) }
         for (offset, workspace) in workspaces.enumerated() {
             workspace.markAsAutomaticallyNamed()
@@ -374,7 +374,7 @@ final class RestartWorkspaceTest: XCTestCase {
             _ = TestWindow.new(id: UInt32(offset + 1), parent: workspace.rootTilingContainer)
         }
         XCTAssertTrue(workspaces[0].focusWorkspace())
-        let expected = ["1", "2", "3", "4", "6"]
+        let expected = ["1", "2", "3", "6", "4"]
         XCTAssertEqual(orderedUserFacingWorkspaces(in: workspaceProjectDefaultId).map(\.name), expected)
         let rows = await buildWorkspaceSidebarWorkspaceViewModels(currentFocus: focus, workspaceLabels: [:], availableMonitors: sortedMonitors)
         XCTAssertEqual(rows.filter { expected.contains($0.name) }.map(\.name), expected)

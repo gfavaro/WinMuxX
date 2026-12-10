@@ -311,7 +311,7 @@ final class WorkspaceNamingTest: XCTestCase {
         XCTAssertTrue(runtime.workspaces.visibleWorkspace(for: secondary) === two, "The secondary keeps showing 2")
     }
 
-    func testDeletingMiddleAutomaticWorkspaceKeepsSurvivingNumbers() throws {
+    func testDeletingMiddleAutomaticWorkspaceRenumbersSurvivorsPositionally() throws {
         let first = Workspace.get(byName: "10")
         first.markAsAutomaticallyNamed()
         _ = TestWindow.new(id: 203, parent: first.rootTilingContainer)
@@ -333,10 +333,10 @@ final class WorkspaceNamingTest: XCTestCase {
         )
         _ = first.focusWorkspace()
         XCTAssertEqual(workspaceDisplayName(first.name), "Workspace 1")
-        XCTAssertEqual(workspaceDisplayName(third.name), "Workspace 3")
+        XCTAssertEqual(workspaceDisplayName(third.name), "Workspace 2")
     }
 
-    func testDeletingRestoredWorkspaceFiveKeepsSixInSidebar() async throws {
+    func testDeletingRestoredWorkspaceFiveRenumbersSixToFiveInSidebar() async throws {
         config.persistentWorkspaces = []
         let workspaces = (1...6).map { number in
             let workspace = Workspace.get(byName: String(number))
@@ -355,12 +355,12 @@ final class WorkspaceNamingTest: XCTestCase {
         )
         let survivingNames = Set(workspaces.filter { $0 !== workspaces[4] }.map(\.name))
         XCTAssertEqual(rows.filter { survivingNames.contains($0.name) }.map(\.displayName),
-                       ["Workspace 1", "Workspace 2", "Workspace 3", "Workspace 4", "Workspace 6"])
-        XCTAssertEqual(workspaceDisplayName(workspaces[5].name), "Workspace 6")
+                       ["Workspace 1", "Workspace 2", "Workspace 3", "Workspace 4", "Workspace 5"])
+        XCTAssertEqual(workspaceDisplayName(workspaces[5].name), "Workspace 5")
         XCTAssertTrue(Workspace.existing(byName: "6") === workspaces[5])
     }
 
-    func testDeletingWorkspaceKeepsSurvivorsAutomaticNumber() throws {
+    func testDeletingWorkspaceRenumbersSurvivorPositionally() throws {
         let deleted = Workspace.get(byName: "10")
         deleted.markAsAutomaticallyNamed()
         _ = TestWindow.new(id: 206, parent: deleted.rootTilingContainer)
@@ -371,7 +371,7 @@ final class WorkspaceNamingTest: XCTestCase {
 
         XCTAssertEqual(survivor.name, "2")
         _ = survivor.focusWorkspace()
-        XCTAssertEqual(workspaceDisplayName(survivor.name), "Workspace 2")
+        XCTAssertEqual(workspaceDisplayName(survivor.name), "Workspace 1")
         XCTAssertNil(config.workspaceSidebar.workspaceLabels[survivor.name])
     }
 
@@ -510,10 +510,11 @@ final class WorkspaceNamingTest: XCTestCase {
 
     // Regression: an unchanged-number rename commit (outside click with the
     // editor text untouched, or stray digits captured by the editor) stored
-    // a numeric label like "7" on an automatic workspace, making it display
-    // as "Workspace 7" regardless of its slot. Numeric text on an automatic
-    // workspace is a reset, never a label — for every workspace.
-    func testRenamingAutomaticWorkspacesToNumericTextClearsLabels() throws {
+    // a numeric label like "7" on an automatic workspace. The rename writer
+    // treats numeric text as a reset (no label stored), but a numeric label
+    // that does reach the config is displayed raw like any other label
+    // (upstream behavior) — labels are never silently ignored.
+    func testRenamingAutomaticWorkspacesToNumericTextClearsLabelsButStoredNumericLabelDisplaysRaw() throws {
         for name in ["1", "2", "3"] {
             let workspace = Workspace.get(byName: name)
             workspace.markAsAutomaticallyNamed()
@@ -524,10 +525,10 @@ final class WorkspaceNamingTest: XCTestCase {
             XCTAssertNil(config.workspaceSidebar.workspaceLabels[name], "numeric rename must not store a label for \(name)")
             XCTAssertEqual(workspaceDisplayName(name), "Workspace \(name)")
 
-            // A stored numeric label (existing configs) is ignored at display.
+            // A stored numeric label (existing configs) displays raw.
             config.workspaceSidebar.workspaceLabels[name] = "9"
-            XCTAssertEqual(workspaceDisplayName(name), "Workspace \(name)")
-            XCTAssertEqual(sidebarWorkspaceDisplayName(name, labels: config.workspaceSidebar.workspaceLabels), "Workspace \(name)")
+            XCTAssertEqual(workspaceDisplayName(name), "9")
+            XCTAssertEqual(sidebarWorkspaceDisplayName(name, labels: config.workspaceSidebar.workspaceLabels), "9")
             config.workspaceSidebar.workspaceLabels[name] = nil
         }
     }
@@ -554,7 +555,7 @@ final class WorkspaceNamingTest: XCTestCase {
         XCTAssertNil(config.workspaceSidebar.workspaceLabels[workspace.name])
     }
 
-    func testDeletingWorkspaceKeepsStableWorkspaceIdsAndNumbers() throws {
+    func testDeletingWorkspaceKeepsStableWorkspaceIdsAndRenumbersPositionally() throws {
         let first = Workspace.get(byName: "1")
         first.markAsAutomaticallyNamed()
         let firstWindow = TestWindow.new(id: 15, parent: first.rootTilingContainer)
@@ -569,7 +570,7 @@ final class WorkspaceNamingTest: XCTestCase {
         XCTAssertTrue(Workspace.existing(byName: "2") === second)
         XCTAssertTrue(firstWindow.nodeWorkspace === second)
         _ = second.focusWorkspace()
-        XCTAssertEqual(workspaceDisplayName(second.name), "Workspace 2")
+        XCTAssertEqual(workspaceDisplayName(second.name), "Workspace 1")
         XCTAssertNil(config.workspaceSidebar.workspaceLabels[first.name])
     }
 

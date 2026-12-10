@@ -94,7 +94,7 @@ final class WorkspaceReorderTest: WorkspaceTestCase {
         XCTAssertEqual(spaces.map { indices[$0.id] }, [2, 3, 1])
     }
 
-    func testRestartKeepsReorderedNumbers() throws {
+    func testRestartKeepsReorderedOrderWithPositionalNumbers() throws {
         let (projectId, spaces) = makeWorkspaces(3, restored: true)
         XCTAssertTrue(moveWorkspaceInOrder(spaces[0], before: spaces[2]))
         let expected = shown(projectId, spaces)
@@ -106,16 +106,22 @@ final class WorkspaceReorderTest: WorkspaceTestCase {
         preparePersistedFrozenWorldForStartup(envelope)
 
         XCTAssertEqual(shown(projectId, spaces), expected)
-        XCTAssertEqual(spaces.map { automaticWorkspaceDisplayIndex($0, focusedWorkspace: nil) }, [1, 3, 2])
+        // Numbers are positional again: ascending in shown order, and
+        // numeric targets reach the workspace at that position.
+        let byId = Dictionary(uniqueKeysWithValues: spaces.map { ($0.id, $0) })
+        XCTAssertEqual(expected.map { automaticWorkspaceDisplayIndex(byId[$0]!, focusedWorkspace: nil) }, [1, 2, 3])
+        XCTAssertTrue(findDirectWorkspaceTarget(named: "1", from: spaces[0]) === byId[expected[0]])
     }
 
-    // Restored numbers (here the reverse of the live order) are what the user sees; a move
-    // starts from them.
+    // Legacy restored numbers do not reorder the live list: the shown order
+    // is the registry order, numbers are positional, and a move starts from
+    // (and then clears) the restored state.
     func testMoveAfterRestoreStartsFromTheShownOrder() {
         let (projectId, s) = makeWorkspaces(3, restored: true)
-        XCTAssertEqual(shown(projectId, s), [s[2], s[1], s[0]].map(\.id))
-        XCTAssertTrue(moveWorkspaceInOrder(s[0], by: -1))
-        XCTAssertEqual(shown(projectId, s), [s[2], s[0], s[1]].map(\.id))
+        XCTAssertEqual(shown(projectId, s), [s[0], s[1], s[2]].map(\.id))
+        XCTAssertFalse(moveWorkspaceInOrder(s[0], by: -1))
+        XCTAssertTrue(moveWorkspaceInOrder(s[2], by: -1))
+        XCTAssertEqual(shown(projectId, s), [s[0], s[2], s[1]].map(\.id))
         XCTAssertTrue(s.allSatisfy { $0.restoredDisplayIndex == nil })
     }
 
@@ -134,25 +140,26 @@ final class WorkspaceReorderTest: WorkspaceTestCase {
         XCTAssertNotNil(parseCommand("move-workspace-order sideways").errorOrNil)
     }
 
-    // A new workspace takes the gap in restored numbers (1, new = 2, 3). Adopting the shown order
-    // must keep every number where it is.
-    func testAdoptingTheShownOrderKeepsANewWorkspaceInTheGapOfRestoredNumbers() {
+    // Positional numbering ignores restored indices: adopting the shown
+    // order is a registry-order no-op that keeps every number where it is.
+    func testAdoptingTheShownOrderKeepsPositionalNumbers() {
         let (projectId, s) = makeWorkspaces(3)
         s[0].restoredDisplayIndex = 1
         s[1].restoredDisplayIndex = 3
         let before = automaticWorkspaceDisplayIndices(in: projectId)
-        XCTAssertEqual([s[0], s[2], s[1]].map { before[$0.id] }, [1, 2, 3])
+        XCTAssertEqual(s.map { before[$0.id] }, [1, 2, 3])
         adoptPresentedWorkspaceOrder(projectId)
         XCTAssertEqual(automaticWorkspaceDisplayIndices(in: projectId), before)
-        XCTAssertEqual(shown(projectId, s), [s[0], s[2], s[1]].map(\.id))
+        XCTAssertEqual(shown(projectId, s), s.map(\.id))
+        XCTAssertTrue(s.allSatisfy { $0.restoredDisplayIndex == nil })
     }
 
     // A move that changes nothing must leave the project's order and numbers alone.
     func testAMoveThatChangesNothingKeepsRestoredNumbers() {
         let (projectId, s) = makeWorkspaces(3, restored: true)
         let before = automaticWorkspaceDisplayIndices(in: projectId)
-        // s[0] holds the last restored number, so moving it to the end changes nothing.
-        XCTAssertFalse(moveWorkspaceInOrder(s[0], before: nil))
+        // s[2] is already last in the shown (registry) order, so moving it to the end changes nothing.
+        XCTAssertFalse(moveWorkspaceInOrder(s[2], before: nil))
         XCTAssertEqual(automaticWorkspaceDisplayIndices(in: projectId), before)
         XCTAssertTrue(s.allSatisfy { $0.restoredDisplayIndex != nil })
     }

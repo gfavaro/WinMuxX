@@ -153,11 +153,11 @@ func removeWorkspaceFromRegistry(_ workspace: Workspace, forgetLabel: Bool) {
     _ = runtime.workspaces.removeWorkspace(workspace)
 }
 
-/// Makes the live project order match the order shown, then drops the restored numbers,
-/// so no workspace changes number.
+/// Makes the live project order match the order shown, then drops the restored numbers.
+/// Numbering is positional, so adopting the presented order into the registry
+/// is all a reorder needs to renumber.
 @MainActor
 func adoptPresentedWorkspaceOrder(_ projectId: WorkspaceProjectId) {
-    stabilizeWorkspaceNumbers(in: projectId)
     guard projectWorkspaces(projectId: projectId).contains(where: { $0.restoredDisplayIndex != nil }) else { return }
     runtime.workspaces.reorderProjectWorkspaces(projectId,
         leading: orderedWorkspaces(in: projectId).map(\.id))
@@ -183,9 +183,7 @@ func moveWorkspaceInOrder(_ workspace: Workspace, before target: Workspace?) -> 
     // A move that changes nothing must not renumber anything.
     guard order != before else { return false }
     adoptPresentedWorkspaceOrder(projectId)
-    let numbered = automaticWorkspaceDisplayIndices(in: projectId, focusedWorkspace: focus.workspace)
     runtime.workspaces.reorderProjectWorkspaces(projectId, leading: order)
-    renumberReorderedWorkspaces(in: projectId, previouslyNumbered: numbered, order: order)
     schedulePersistedFrozenWorldSave()
     return orderedWorkspaces(in: projectId).map(\.id) != before
 }
@@ -209,14 +207,6 @@ func pruneEmptyWorkspaces() {
     let workspacesToRemove = Workspace.all.filter {
         !workspaceShouldSurviveReconciliation($0, retainedEmptyWorkspaceIds: retainedEmptyWorkspaceIds)
     }
-    let collectedByProject = Dictionary(grouping: workspacesToRemove.filter(\.usesAutomaticDisplayName), by: \.projectId)
-    var numbersBeforeCollection: [WorkspaceProjectId: [WorkspaceId: Int]] = [:]
-    for (projectId, collected) in collectedByProject where !projectHasPersistentWorkspaces(projectId) {
-        let indices = automaticWorkspaceDisplayIndices(in: projectId, focusedWorkspace: focusedWorkspaceBeforePrune)
-        if collected.contains(where: { indices[$0.id] != nil }) {
-            numbersBeforeCollection[projectId] = indices
-        }
-    }
     var focusedReplacement: Workspace?
 
     for workspace in workspacesToRemove {
@@ -234,10 +224,6 @@ func pruneEmptyWorkspaces() {
             focusedReplacement = focusReplacementForPrunedWorkspace(workspace) ?? replacement
         }
         removeWorkspaceFromRegistry(workspace, forgetLabel: false)
-    }
-
-    for (projectId, priorIndices) in numbersBeforeCollection {
-        compactAutomaticWorkspaceNumbers(in: projectId, priorIndices: priorIndices)
     }
 
     if let focusedReplacement, focus.workspace != focusedReplacement {

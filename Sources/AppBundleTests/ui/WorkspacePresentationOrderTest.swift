@@ -28,13 +28,12 @@ final class WorkspacePresentationOrderTest: WorkspaceTestCase {
         XCTAssertEqual(spaces.map(\.name), names) // Ordering must not rename or move window ownership.
         XCTAssertTrue(spaces.allSatisfy { $0.projectId == project.id && $0.allLeafWindowsRecursive.count == 1 })
     }
-    // Stable numbers can drift from registry order (creation fills a freed
-    // slot, compaction renumbers by prior index); with no restored indices
-    // left, presentation must still sort by display index so sidebar labels
-    // ascend 1...N top-to-bottom instead of showing the stale permutation.
-    func testPresentationSortsByStableNumberWhenNoRestoredIndicesRemain() async {
+    // Numbering is positional: stale stable numbers persisted by older
+    // builds are ignored, presentation follows registry order, and sidebar
+    // labels ascend 1...N top-to-bottom by construction.
+    func testPresentationIgnoresStaleStableNumbersAndUsesRegistryOrder() async {
         let project = createWorkspaceProject()
-        // Registry order a,b,c,d,e,f with scrambled stable numbers.
+        // Registry order a,b,c,d,e,f with scrambled stale stable numbers.
         let plan: [(String, Int)] = [("scramble-a", 6), ("scramble-b", 1), ("scramble-c", 3),
                                      ("scramble-d", 4), ("scramble-e", 5), ("scramble-f", 2)]
         let spaces = plan.map { name, number in
@@ -46,9 +45,9 @@ final class WorkspacePresentationOrderTest: WorkspaceTestCase {
             return workspace
         }
         let ids = Set(spaces.map(\.id))
-        let byNumber = [spaces[1], spaces[5], spaces[2], spaces[3], spaces[4], spaces[0]]
-        XCTAssertEqual(orderedWorkspaces(in: project.id).filter { ids.contains($0.id) }.map(\.id), byNumber.map(\.id))
-        XCTAssertEqual(orderedWorkspacesForPresentation().filter { ids.contains($0.id) }.map(\.id), byNumber.map(\.id))
+        let registryOrder = spaces.map(\.id)
+        XCTAssertEqual(orderedWorkspaces(in: project.id).filter { ids.contains($0.id) }.map(\.id), registryOrder)
+        XCTAssertEqual(orderedWorkspacesForPresentation().filter { ids.contains($0.id) }.map(\.id), registryOrder)
         let rows = await buildWorkspaceSidebarWorkspaceViewModels(
             currentFocus: focus, workspaceLabels: [:], availableMonitors: monitors)
         XCTAssertEqual(rows.filter { plan.map(\.0).contains($0.name) }.map(\.displayName),
@@ -64,9 +63,10 @@ final class WorkspacePresentationOrderTest: WorkspaceTestCase {
         await assertLiveOrderAfterRemoval()
     }
 
-    // After a restart the live order can differ from the restored numbers; removing an
-    // empty workspace must not renumber the others.
-    func testRemovingEmptyWorkspaceKeepsRestoredNumbersWhenLiveOrderDiffers() {
+    // After a restart the live (registry) order can differ from the restored
+    // numbers; positional numbering follows the registry order, and removing
+    // an empty workspace adopts that order and clears the restored numbers.
+    func testRemovingEmptyWorkspaceAdoptsRegistryOrderAndClearsRestoredNumbers() {
         let project = createWorkspaceProject()
         let spaces = [("restored-second", 2), ("restored-first", 1)].map { name, index in
             let workspace = Workspace.get(byName: name)
@@ -77,7 +77,7 @@ final class WorkspacePresentationOrderTest: WorkspaceTestCase {
             return workspace
         }
         let ids = Set(spaces.map(\.id))
-        let expected = [spaces[1], spaces[0]].map(\.id)
+        let expected = [spaces[0], spaces[1]].map(\.id)
         XCTAssertEqual(orderedWorkspaces(in: project.id).filter { ids.contains($0.id) }.map(\.id), expected)
         let spare = Workspace.get(byName: "empty-spare")
         spare.assignProject(project.id)

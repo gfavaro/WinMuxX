@@ -76,31 +76,27 @@ func automaticWorkspaceDisplayIndices(in projectId: WorkspaceProjectId, focusedW
 
 @MainActor
 private func computeAutomaticWorkspaceDisplayIndices(in projectId: WorkspaceProjectId, focusedWorkspace: Workspace? = nil) -> [WorkspaceId: Int] {
+    // Positional numbering (upstream model): a workspace's number is its
+    // place in the registry/presentation order, recomputed live. Persistent
+    // workspaces keep their named number and reserve it; explicit-letter
+    // workspaces are unnumbered; everything else fills the lowest free
+    // slots in order. Badge, tray indicator, and `workspace N` targets all
+    // read this one allocation, so `alt-2` always reaches the second space.
+    // Persisted stable/restored numbers are still read for launch ordering
+    // fallbacks but no longer feed this allocation.
     let workspaces = projectWorkspaces(projectId: projectId).filter { !$0.isArchived }
-    let visible = userFacingWorkspaces(workspaces, focusedWorkspace: focusedWorkspace)
-    var indices: [WorkspaceId: Int] = [:]
+    let visibleIds = Set(userFacingWorkspaces(workspaces, focusedWorkspace: focusedWorkspace).map(\.id))
     let hasPersistent = workspaces.contains(where: \.isConfiguredPersistent)
     var reserved = Set(workspaces.filter { $0.isConfiguredPersistent || (!$0.usesAutomaticDisplayName && !hasPersistent) }
         .compactMap { parsePositiveWorkspaceDisplayIndex($0.name) })
+    var indices: [WorkspaceId: Int] = [:]
     for workspace in workspaces where workspace.isConfiguredPersistent {
         indices[workspace.id] = parsePositiveWorkspaceDisplayIndex(workspace.name)
     }
-
-    let numbered = workspaces.filter { !$0.isConfiguredPersistent && $0.explicitWorkspaceLetter == nil && ($0.usesAutomaticDisplayName || hasPersistent) }
-    for workspace in numbered {
-        if let number = workspace.stableWorkspaceNumber, number > 0, reserved.insert(number).inserted {
-            indices[workspace.id] = number
-        }
-    }
-    if !hasPersistent {
-        for workspace in numbered where indices[workspace.id] == nil {
-            if let number = workspace.restoredDisplayIndex, number > 0, reserved.insert(number).inserted {
-                indices[workspace.id] = number
-            }
-        }
-    }
-    let visibleIds = Set(visible.map(\.id))
-    for workspace in numbered where indices[workspace.id] == nil && visibleIds.contains(workspace.id) {
+    for workspace in workspaces where indices[workspace.id] == nil
+        && workspace.explicitWorkspaceLetter == nil
+        && (workspace.usesAutomaticDisplayName || hasPersistent)
+        && visibleIds.contains(workspace.id) {
         let number = lowestUnusedPositiveIndex(reserved)
         indices[workspace.id] = number
         reserved.insert(number)
@@ -163,50 +159,3 @@ func createNextTransientBlankWorkspaceIfAllowed(
 }
 
 
-/// Commit current targets before an operation can change retention or order.
-@MainActor
-func stabilizeWorkspaceNumbers(in projectId: WorkspaceProjectId) {
-    let indices = automaticWorkspaceDisplayIndices(in: projectId, focusedWorkspace: focus.workspace)
-    for workspace in projectWorkspaces(projectId: projectId)
-    where !workspace.isConfiguredPersistent && (!workspace.isOrdinaryEmptySlot ||
-        workspace.restoredDisplayIndex != nil || workspace.stableWorkspaceNumber != nil) {
-        workspace.stableWorkspaceNumber = indices[workspace.id]
-    }
-}
-
-/// After an explicit reorder, assign numbered slots in the new order.
-/// Fixed and explicitly named numeric identities retain their reservations.
-/// The order is the caller's applied registry order, not a re-query:
-/// orderedWorkspaces now sorts by the numbers being replaced, which would
-/// renumber in the old sequence and undo the move.
-@MainActor
-func renumberReorderedWorkspaces(in projectId: WorkspaceProjectId, previouslyNumbered: [WorkspaceId: Int], order: [WorkspaceId]) {
-    let workspaces = order.compactMap { runtime.workspaces.workspaceById[$0] }
-        .filter { $0.projectId == projectId && !$0.isArchived }
-    var reserved = Set(workspaces.filter { $0.isConfiguredPersistent || !$0.usesAutomaticDisplayName }
-        .compactMap { parsePositiveWorkspaceDisplayIndex($0.name) })
-    for workspace in workspaces where !workspace.isConfiguredPersistent &&
-        workspace.explicitWorkspaceLetter == nil && previouslyNumbered[workspace.id] != nil &&
-        (workspace.usesAutomaticDisplayName || projectHasPersistentWorkspaces(projectId)) {
-        let number = lowestUnusedPositiveIndex(reserved)
-        workspace.stableWorkspaceNumber = number
-        reserved.insert(number)
-    }
-}
-
-/// Collection frees a numeric slot in automatic projects. Keep survivors in
-/// their prior numeric order and reserve explicitly named numeric workspaces.
-@MainActor
-func compactAutomaticWorkspaceNumbers(in projectId: WorkspaceProjectId, priorIndices: [WorkspaceId: Int]) {
-    let workspaces = projectWorkspaces(projectId: projectId).filter { !$0.isArchived }
-    var reserved = Set(workspaces.filter { !$0.usesAutomaticDisplayName }
-        .compactMap { parsePositiveWorkspaceDisplayIndex($0.name) })
-    let numbered = workspaces.compactMap { workspace in
-        workspace.usesAutomaticDisplayName ? priorIndices[workspace.id].map { (workspace, $0) } : nil
-    }.sorted { $0.1 < $1.1 }
-    for (workspace, _) in numbered {
-        let number = lowestUnusedPositiveIndex(reserved)
-        workspace.stableWorkspaceNumber = number
-        reserved.insert(number)
-    }
-}

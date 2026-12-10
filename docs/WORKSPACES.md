@@ -5,13 +5,15 @@ Persistent workspaces, projects, navigation, multiple monitors and swipes.
 ## Workspaces to keep
 
 Workspace names use a custom label from `[workspace-sidebar.workspace-labels]`
-when configured. Persistent numeric names display `Workspace N` using the configured
+when configured — labels display exactly as written, including numeric text.
+Persistent numeric names display `Workspace N` using the configured
 number; persistent text names display literally. Other workspaces use a dynamic
-`Workspace N` fallback. With persistent slots, automatic numbers use the lowest
-available number, skipping configured numeric names. Without persistent slots,
-the fallback follows the current position in the project's presented list.
-Renaming in the sidebar saves the custom label to TOML. Internal workspace IDs
-remain unchanged.
+`Workspace N` fallback. Numbering is positional: automatic numbers follow the
+workspace's current place in the project's presented list, skipping configured
+numeric names when persistent slots reserve them. So displayed numbers always
+ascend top-to-bottom, and a numeric command such as `workspace 2` (or an
+`alt-2` binding to it) always reaches the second space. Renaming in the
+sidebar saves the custom label to TOML. Internal workspace IDs remain unchanged.
 
 Settings → Workspaces → Persistent workspaces saves the names to keep, in array
 order. Other empty workspaces are collected when no longer needed. Each project

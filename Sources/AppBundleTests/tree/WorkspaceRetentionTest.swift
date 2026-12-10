@@ -117,10 +117,9 @@ final class WorkspaceRetentionTest: WorkspaceTestCase {
         XCTAssertTrue(window.nodeWorkspace === survivor)
     }
 
-    func testCollectingUnnumberedAutomaticDraftDoesNotRenumberOccupiedWorkspace() {
+    func testCollectingUnnumberedAutomaticDraftLeavesOccupiedAtItsPosition() {
         let occupied = focus.workspace
         occupied.markAsAutomaticallyNamed()
-        occupied.stableWorkspaceNumber = 7
         _ = TestWindow.new(id: 8106, parent: occupied.rootTilingContainer)
         let draft = Workspace.get(byName: "unused-draft")
         draft.markAsAutomaticallyNamed()
@@ -128,10 +127,11 @@ final class WorkspaceRetentionTest: WorkspaceTestCase {
         Workspace.reconcileWorkspaceState()
 
         XCTAssertNil(Workspace.existing(byName: draft.name))
-        XCTAssertEqual(automaticWorkspaceDisplayIndex(occupied, focusedWorkspace: occupied), 7)
+        // Positional: the surviving occupied workspace is first in its project.
+        XCTAssertEqual(automaticWorkspaceDisplayIndex(occupied, focusedWorkspace: occupied), 1)
     }
 
-    func testCollectingNumberedSlotInFixedProjectDoesNotRenumberOccupiedWorkspace() {
+    func testCollectingNumberedSlotInFixedProjectRenumbersOccupiedPositionally() {
         let fixed = focus.workspace
         config.persistentWorkspaces = [fixed.name]
         let occupied = Workspace.get(byName: "numbered-survivor")
@@ -145,7 +145,8 @@ final class WorkspaceRetentionTest: WorkspaceTestCase {
         Workspace.reconcileWorkspaceState()
 
         XCTAssertNil(Workspace.existing(byName: empty.name))
-        XCTAssertEqual(automaticWorkspaceDisplayIndex(occupied, focusedWorkspace: fixed), 7)
+        // Positional: fixed reserves its named number (1); occupied fills 2.
+        XCTAssertEqual(automaticWorkspaceDisplayIndex(occupied, focusedWorkspace: fixed), 2)
     }
 
     func testExtraEmptyWorkspaceIsCollectedAfterLeaving() {
