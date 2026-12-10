@@ -28,6 +28,7 @@ public final class TrayMenuModel {
     var workspaceSidebarShowsMonitorSelector: Bool = false
     var workspaceSidebarDropPreview: WorkspaceSidebarDropPreviewViewModel? = nil
     var workspaceSidebarReorderPreview: WorkspaceSidebarReorderPreview? = nil
+    var workspaceSidebarReorderDrag: WorkspaceSidebarReorderDragState? = nil
     var windowTabStrips: [WindowTabStripViewModel] = []
     var workspaceSidebarTopPadding: CGFloat = 12
     var workspaceSidebarHoveredWorkspaceName: String? = nil

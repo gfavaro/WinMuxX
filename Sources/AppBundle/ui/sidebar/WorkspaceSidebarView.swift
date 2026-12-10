@@ -497,6 +497,7 @@ extension WorkspaceSidebarView {
             workspace: workspace,
             dragPreview: snapshot.dropPreview,
             reorderPreview: snapshot.reorderPreview,
+            reorderDrag: snapshot.reorderDrag,
             expansionProgress: expansionProgress,
             layout: snapshot.configuration,
             emitsDropTarget: emitsDropTarget,

@@ -5,6 +5,16 @@ struct WorkspaceSidebarReorderPreview: Equatable {
     let workspaceName: String
     let targetWorkspaceName: String
     let placeAfter: Bool
+    /// Pointer translation since the drag began, so the source card can be
+    /// carried under the pointer instead of merely highlighting a destination.
+    var translation: CGSize = .zero
+}
+
+/// The active workspace reorder drag, including drags that have not crossed
+/// into a valid landing slot yet.
+struct WorkspaceSidebarReorderDragState: Equatable {
+    let workspaceName: String
+    var translation: CGSize = .zero
 }
 
 /// The landing spot for `workspaceName` dragged to `pointer`, or nil when the pointer isn't
@@ -28,8 +38,13 @@ func workspaceSidebarReorderPreview(_ workspaceName: String, pointer: CGPoint) -
 }
 
 @MainActor
-func updateSidebarWorkspaceReorder(_ workspaceName: String, pointer: CGPoint) {
-    let preview = workspaceSidebarReorderPreview(workspaceName, pointer: pointer)
+func updateSidebarWorkspaceReorder(_ workspaceName: String, pointer: CGPoint, translation: CGSize = .zero) {
+    TrayMenuModel.shared.workspaceSidebarReorderDrag = WorkspaceSidebarReorderDragState(
+        workspaceName: workspaceName,
+        translation: translation,
+    )
+    var preview = workspaceSidebarReorderPreview(workspaceName, pointer: pointer)
+    preview?.translation = translation
     if TrayMenuModel.shared.workspaceSidebarReorderPreview != preview {
         TrayMenuModel.shared.workspaceSidebarReorderPreview = preview
     }
@@ -38,6 +53,7 @@ func updateSidebarWorkspaceReorder(_ workspaceName: String, pointer: CGPoint) {
 @MainActor
 func finishSidebarWorkspaceReorder(_ workspaceName: String, pointer: CGPoint) {
     let preview = workspaceSidebarReorderPreview(workspaceName, pointer: pointer)
+    TrayMenuModel.shared.workspaceSidebarReorderDrag = nil
     TrayMenuModel.shared.workspaceSidebarReorderPreview = nil
     guard let preview, let source = Workspace.existing(byName: preview.workspaceName),
           let target = Workspace.existing(byName: preview.targetWorkspaceName)

@@ -13,6 +13,7 @@ struct WorkspaceSidebarSnapshot: Equatable {
     var dropPreview: WorkspaceSidebarDropPreviewViewModel?
     var configuration: WorkspaceSidebarConfiguration
     var reorderPreview: WorkspaceSidebarReorderPreview? = nil
+    var reorderDrag: WorkspaceSidebarReorderDragState? = nil
 
     static let empty = WorkspaceSidebarSnapshot(
         workspaces: [],
@@ -117,6 +118,7 @@ struct WorkspaceSidebarActions {
     var tabGroupDragChanged: @MainActor (UInt32, CGPoint) -> Void
     var tabGroupDragEnded: @MainActor (UInt32, CGPoint) -> Void
     var workspaceDragChanged: @MainActor (String, CGPoint) -> Void
+    var workspaceDragChangedWithTranslation: @MainActor (String, CGPoint, CGSize) -> Void
     var workspaceDragEnded: @MainActor (String, CGPoint) -> Void
 
     init(
@@ -128,6 +130,7 @@ struct WorkspaceSidebarActions {
         tabGroupDragChanged: @escaping @MainActor (UInt32, CGPoint) -> Void = { _, _ in },
         tabGroupDragEnded: @escaping @MainActor (UInt32, CGPoint) -> Void = { _, _ in },
         workspaceDragChanged: @escaping @MainActor (String, CGPoint) -> Void = { _, _ in },
+        workspaceDragChangedWithTranslation: @escaping @MainActor (String, CGPoint, CGSize) -> Void = { _, _, _ in },
         workspaceDragEnded: @escaping @MainActor (String, CGPoint) -> Void = { _, _ in }
     ) {
         self.send = send
@@ -138,6 +141,7 @@ struct WorkspaceSidebarActions {
         self.tabGroupDragChanged = tabGroupDragChanged
         self.tabGroupDragEnded = tabGroupDragEnded
         self.workspaceDragChanged = workspaceDragChanged
+        self.workspaceDragChangedWithTranslation = workspaceDragChangedWithTranslation
         self.workspaceDragEnded = workspaceDragEnded
     }
 }

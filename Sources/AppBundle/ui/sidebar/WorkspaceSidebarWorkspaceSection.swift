@@ -7,6 +7,7 @@ struct WorkspaceSidebarWorkspaceSection: View {
     let workspace: WorkspaceSidebarWorkspaceViewModel
     let dragPreview: WorkspaceSidebarDropPreviewViewModel?
     var reorderPreview: WorkspaceSidebarReorderPreview? = nil
+    var reorderDrag: WorkspaceSidebarReorderDragState? = nil
     let expansionProgress: CGFloat
     let layout: WorkspaceSidebarConfiguration
     let emitsDropTarget: Bool
@@ -57,6 +58,12 @@ struct WorkspaceSidebarWorkspaceSection: View {
     var activeSidebarDragSourceWindowId: UInt32? { dragPreview?.sourceWindowId }
     var isSearchSelectedWorkspace: Bool { selectedSearchTarget == .workspace(workspace.name) }
     var isRenamingWorkspace: Bool { renamingWorkspaceName == workspace.name }
+    /// The workspace currently being carried by a reorder drag, if it is this row.
+    var reorderDragTranslation: CGSize? {
+        guard reorderDrag?.workspaceName == workspace.name || reorderPreview?.workspaceName == workspace.name else { return nil }
+        return reorderDrag?.translation ?? reorderPreview?.translation
+    }
+    var isReorderDragSource: Bool { reorderDragTranslation != nil }
     var inUseOnOtherDisplayText: String {
         if let monitorName = workspace.monitorName, !monitorName.isEmpty {
             return "On \(monitorName). Bring here?"
@@ -75,7 +82,9 @@ struct WorkspaceSidebarWorkspaceSection: View {
             .frame(width: sectionWidth, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
             .clipped()
-            .opacity(compactFocusOpacity)
+            .opacity(compactFocusOpacity * (isReorderDragSource ? 0.72 : 1))
+            .offset(reorderDragTranslation ?? .zero)
+            .scaleEffect(reduceMotion || !isReorderDragSource ? 1 : 1.035)
             .contentShape(Rectangle())
             .contextMenu {
                 if let display = workspace.monitorName, !display.isEmpty {
@@ -124,7 +133,7 @@ struct WorkspaceSidebarWorkspaceSection: View {
                 isSettling: $isDropSettling,
             ))
             .help(isInUseOnOtherDisplay ? inUseOnOtherDisplayText : workspaceTitle(workspace.displayName))
-            .zIndex(isDropTarget ? 1 : 0)
+            .zIndex(isReorderDragSource ? 10 : (isDropTarget ? 1 : 0))
             .animation(reduceMotion ? nil : MotionToken.reorder, value: dragPreview)
             .animation(reduceMotion ? nil : MotionToken.layout, value: expansionProgress)
             .animation(reduceMotion ? workspaceSidebarReducedMotionHoverAnimation : workspaceSidebarHoverAnimation, value: isHovered)
@@ -144,17 +153,28 @@ struct WorkspaceSidebarWorkspaceSection: View {
             }
             .overlay(alignment: reorderPreview?.placeAfter == true ? .bottom : .top) {
                 if reorderPreview?.targetWorkspaceName == workspace.name {
-                    Capsule()
-                        .fill(Color.accentColor)
-                        .frame(height: 3)
-                        .padding(.horizontal, 6)
-                        .offset(y: reorderPreview?.placeAfter == true ? 4 : -4)
+                    RoundedRectangle(cornerRadius: workspaceSidebarRowCornerRadius, style: .continuous)
+                        .strokeBorder(
+                            Color.accentColor,
+                            style: StrokeStyle(lineWidth: 2, dash: [6, 4]),
+                        )
+                        .background {
+                            RoundedRectangle(cornerRadius: workspaceSidebarRowCornerRadius, style: .continuous)
+                                .fill(Color.accentColor.opacity(0.12))
+                        }
+                        .frame(height: 30)
+                        .padding(.horizontal, 4)
+                        .offset(y: reorderPreview?.placeAfter == true ? 17 : -17)
                         .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 }
             }
             .shadow(
-                color: isDropTarget ? sidebarColors.foreground.opacity(0.16) : .clear,
-                radius: isDropTarget ? 12 : 0
+                color: isReorderDragSource
+                    ? sidebarColors.foreground.opacity(0.28)
+                    : (isDropTarget ? sidebarColors.foreground.opacity(0.16) : .clear),
+                radius: isReorderDragSource ? 16 : (isDropTarget ? 12 : 0),
+                y: isReorderDragSource ? 8 : 0,
             )
             .background {
                 GeometryReader { geometry in
@@ -434,6 +454,9 @@ extension WorkspaceSidebarWorkspaceSection {
         WorkspaceSidebarOptionalDragModifier(
             isEnabled: !isRenamingWorkspace,
             onChanged: { actions.workspaceDragChanged(workspace.name, $0) },
+            onChangedWithTranslation: { pointer, translation in
+                actions.workspaceDragChangedWithTranslation(workspace.name, pointer, translation)
+            },
             onEnded: { actions.workspaceDragEnded(workspace.name, $0) },
         )
     }

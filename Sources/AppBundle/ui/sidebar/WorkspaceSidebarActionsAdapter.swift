@@ -31,6 +31,9 @@ func makeWorkspaceSidebarActionsAdapter(state: WorkspaceSidebarPanelState) -> Wo
         workspaceDragChanged: { name, pointer in
             updateSidebarWorkspaceReorder(name, pointer: pointer)
         },
+        workspaceDragChangedWithTranslation: { name, pointer, translation in
+            updateSidebarWorkspaceReorder(name, pointer: pointer, translation: translation)
+        },
         workspaceDragEnded: { name, pointer in
             finishSidebarWorkspaceReorder(name, pointer: pointer)
         },

@@ -3,6 +3,7 @@ import SwiftUI
 struct WorkspaceSidebarOptionalDragModifier: ViewModifier {
     let isEnabled: Bool
     let onChanged: (CGPoint) -> Void
+    var onChangedWithTranslation: ((CGPoint, CGSize) -> Void)? = nil
     let onEnded: (CGPoint) -> Void
     @State private var isDragging = false
 
@@ -10,13 +11,18 @@ struct WorkspaceSidebarOptionalDragModifier: ViewModifier {
         if isEnabled {
             content.highPriorityGesture(
                 DragGesture(minimumDistance: 4, coordinateSpace: .global)
-                    .onChanged { _ in
+                    .onChanged { value in
                         if !isDragging {
                             isDragging = true
                             beginWorkspaceSidebarItemDrag()
                         }
                         noteCurrentMousePointerSample()
-                        onChanged(MousePointerTracker.shared.currentSample.point)
+                        let point = MousePointerTracker.shared.currentSample.point
+                        if let onChangedWithTranslation {
+                            onChangedWithTranslation(point, value.translation)
+                        } else {
+                            onChanged(point)
+                        }
                     }
                     .onEnded { _ in
                         noteCurrentMousePointerSample()
