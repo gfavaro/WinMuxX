@@ -57,7 +57,7 @@ struct WorkspaceSidebarCreateWorkspaceSection: View {
         .frame(maxWidth: .infinity, alignment: isCompact ? .center : .leading)
         .clipped()
         .zIndex(showsDropTarget ? 1 : 0)
-        .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.82), value: showsDropTarget)
+        .animation(reduceMotion ? nil : MotionToken.pill, value: showsDropTarget)
         .background {
             GeometryReader { geometry in
                 Color.clear.preference(

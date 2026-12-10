@@ -10,7 +10,7 @@ struct WindowMotionFrame {
 
     func frame(progress: Double) -> CGRect {
         let t = min(1, max(0, progress))
-        let eased = t * t * (3 - 2 * t)
+        let eased = windowMotionEasedProgress(t)
         func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * eased }
         return CGRect(x: mix(start.minX, target.minX), y: mix(start.minY, target.minY),
                       width: mix(start.width, target.width), height: mix(start.height, target.height))
@@ -255,6 +255,16 @@ final class WindowMotion: NSObject {
         clock.deadlineTask?.cancel()
         clock.clock.invalidate()
     }
+}
+
+/// Window glide curve: decisive departure, calm landing, exact endpoints.
+/// Ease-out-expo reaches most of the distance quickly; the final approach is
+/// deliberately gentle so resizing windows do not snap or overshoot their tile.
+func windowMotionEasedProgress(_ progress: Double) -> Double {
+    let t = min(1, max(0, progress))
+    if t == 0 { return 0 }
+    if t == 1 { return 1 }
+    return 1 - pow(2.0, -10 * t)
 }
 
 /// AX clients commonly quantize geometry to whole points. Quantize the edges

@@ -43,8 +43,11 @@ final class WindowMotionTest: XCTestCase {
         let motion = WindowMotionFrame(start: start, target: target)
         XCTAssertEqual(motion.frame(progress: 0), native)
         XCTAssertEqual(motion.frame(progress: 1), target)
-        XCTAssertEqual(motion.frame(progress: 0.5).minX, (native.minX + target.minX) / 2)
-        XCTAssertEqual(motion.frame(progress: 0.5).minY, (native.minY + target.minY) / 2)
+        // Ease-out-expo covers most of the distance by halfway, without overshoot.
+        let halfway = motion.frame(progress: 0.5)
+        XCTAssertEqual(windowMotionEasedProgress(0.5), 1 - pow(2.0, -5.0), accuracy: 0.000001)
+        XCTAssertLessThan(abs(halfway.minX - target.minX), abs(native.minX - target.minX) / 2)
+        XCTAssertLessThan(abs(halfway.minY - target.minY), abs(native.minY - target.minY) / 2)
     }
 
     func testRetargetUsesInFlightPositionAndMissingNativeFrameUsesCache() {
@@ -86,7 +89,12 @@ final class WindowMotionTest: XCTestCase {
         let target = CGRect(x: 50, y: 80, width: 300, height: 400)
         let motion = WindowMotionFrame(start: start, target: target)
         XCTAssertEqual(motion.frame(progress: -1), start)
-        XCTAssertEqual(motion.frame(progress: 0.5), CGRect(x: 30, y: 50, width: 200, height: 300))
+        XCTAssertEqual(windowMotionEasedProgress(-0.25), 0)
+        XCTAssertEqual(windowMotionEasedProgress(0), 0)
+        XCTAssertEqual(windowMotionEasedProgress(1), 1)
+        XCTAssertEqual(windowMotionEasedProgress(1.25), 1)
         XCTAssertEqual(motion.frame(progress: 2), target)
+        let previous = (0...20).map { windowMotionEasedProgress(Double($0) / 20) }
+        XCTAssertTrue(zip(previous, previous.dropFirst()).allSatisfy { $0 <= $1 })
     }
 }

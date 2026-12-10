@@ -77,7 +77,7 @@ struct WorkspaceSidebarProjectPager: View {
                 .onHover { hovering in
                     isHovered = hovering
                 }
-                .animation(reduceMotion ? nil : .interactiveSpring(response: 0.24, dampingFraction: 0.86), value: isHovered)
+                .animation(reduceMotion ? nil : MotionToken.layout, value: isHovered)
                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.98, anchor: .bottom)))
         }
     }

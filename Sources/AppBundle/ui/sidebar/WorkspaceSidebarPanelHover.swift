@@ -152,7 +152,7 @@ extension WorkspaceSidebarPanel {
             refresh()
         }
         if state.visibleWidth != collapsedWidth {
-            animateVisibleSidebarWidth(collapsedWidth, animation: .easeInOut(duration: animationDuration))
+            animateVisibleSidebarWidth(collapsedWidth, animation: MotionToken.panel)
         } else {
             updateMousePassthrough()
         }
@@ -208,7 +208,7 @@ extension WorkspaceSidebarPanel {
                 debugLog(.sidebarHover, "collapseFire cancelled panel=\(self.monitorScopeId) inside=\(inside) locked=\(locked)")
                 return
             }
-            self.animateVisibleSidebarWidth(collapsedWidth, animation: .easeInOut(duration: self.animationDuration))
+            self.animateVisibleSidebarWidth(collapsedWidth, animation: MotionToken.panel)
             self.scheduleCollapseFinalize()
         }
         collapseItem = collapse

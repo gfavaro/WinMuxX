@@ -125,8 +125,8 @@ struct WorkspaceSidebarWorkspaceSection: View {
             ))
             .help(isInUseOnOtherDisplay ? inUseOnOtherDisplayText : workspaceTitle(workspace.displayName))
             .zIndex(isDropTarget ? 1 : 0)
-            .animation(reduceMotion ? nil : .spring(response: 0.2, dampingFraction: 0.82), value: dragPreview)
-            .animation(reduceMotion ? nil : .spring(response: 0.2, dampingFraction: 0.82), value: expansionProgress)
+            .animation(reduceMotion ? nil : MotionToken.reorder, value: dragPreview)
+            .animation(reduceMotion ? nil : MotionToken.layout, value: expansionProgress)
             .animation(reduceMotion ? workspaceSidebarReducedMotionHoverAnimation : workspaceSidebarHoverAnimation, value: isHovered)
             .animation(reduceMotion ? workspaceSidebarReducedMotionHoverAnimation : workspaceSidebarHoverAnimation, value: hoveredWindowId)
             .animation(reduceMotion ? workspaceSidebarReducedMotionHoverAnimation : workspaceSidebarHoverAnimation, value: hoveredTabGroupId)
@@ -603,7 +603,7 @@ extension WorkspaceSidebarWorkspaceSection {
             tabGroupTabs(group, isDragging: isDragging)
         }
         .padding(.vertical, 1)
-        .animation(reduceMotion ? nil : .spring(response: 0.2, dampingFraction: 0.78), value: isDragging)
+        .animation(reduceMotion ? nil : MotionToken.reorder, value: isDragging)
     }
 
     func tabGroupTabs(_ group: WorkspaceSidebarTabGroupViewModel, isDragging: Bool) -> some View {
@@ -750,7 +750,7 @@ extension WorkspaceSidebarWorkspaceSection {
                     .strokeBorder(Color.accentColor, lineWidth: 2)
             }
         }
-        .animation(reduceMotion ? nil : .spring(response: 0.2, dampingFraction: 0.78), value: activeSidebarDragSourceWindowId == window.windowId)
+        .animation(reduceMotion ? nil : MotionToken.reorder, value: activeSidebarDragSourceWindowId == window.windowId)
     }
 }
 

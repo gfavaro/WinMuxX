@@ -113,7 +113,7 @@ struct WorkspaceSidebarView: View {
             panel.splitBrowseCollapseSuppressedUntil = mode.isSplit ? Date().addingTimeInterval(0.65) : .distantPast
             isSidebarCollapsing = false
             isSidebarExpanding = false
-            panel.animateVisibleSidebarWidth(targetWidth, animation: .easeInOut(duration: panel.animationDuration))
+            panel.animateVisibleSidebarWidth(targetWidth, animation: MotionToken.panel)
         }
         .onChange(of: snapshot.projects) {
             if let browsedProjectId, !snapshot.projects.contains(where: { $0.id == browsedProjectId }) {

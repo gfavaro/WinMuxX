@@ -454,9 +454,9 @@ extension WindowTabStripView {
             radius: draggingTabId == tab.windowId ? 7 : 0,
             y: draggingTabId == tab.windowId ? 2 : 0,
         )
-        .animation(reduceMotion ? nil : .interactiveSpring(response: 0.2, dampingFraction: 0.8), value: reorderTargetIndex(context: context))
-        .animation(reduceMotion ? nil : .interactiveSpring(response: 0.2, dampingFraction: 0.8), value: reentryPreviewModel.value?.targetIndex)
-        .animation(reduceMotion ? nil : .interactiveSpring(response: 0.2, dampingFraction: 0.8), value: reentryPreviewModel.incoming?.targetIndex)
+        .animation(reduceMotion ? nil : MotionToken.reorder, value: reorderTargetIndex(context: context))
+        .animation(reduceMotion ? nil : MotionToken.reorder, value: reentryPreviewModel.value?.targetIndex)
+        .animation(reduceMotion ? nil : MotionToken.reorder, value: reentryPreviewModel.incoming?.targetIndex)
         .animation(nil, value: reentryPreviewModel.value?.sourceVisualOffset)
         .highPriorityGesture(tabDragGesture(for: tab, context: context))
         .workspaceSidebarDrag(enabled: true) {

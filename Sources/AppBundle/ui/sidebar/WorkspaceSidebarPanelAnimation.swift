@@ -58,7 +58,7 @@ extension WorkspaceSidebarPanel {
             updateMousePassthrough()
             return
         }
-        animateVisibleSidebarWidth(expandedWidth, animation: .easeInOut(duration: animationDuration))
+        animateVisibleSidebarWidth(expandedWidth, animation: MotionToken.panel)
     }
 
     func cancelExpansionWork() {
