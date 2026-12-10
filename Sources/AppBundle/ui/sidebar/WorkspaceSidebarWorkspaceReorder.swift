@@ -276,15 +276,42 @@ func updateSidebarWorkspaceReorder(_ workspaceName: String, pointer: CGPoint, tr
     }
 }
 
+/// Whether a release point is near enough to the resting card list for the
+/// settled-preview fallback to apply. The fallback exists for releases in
+/// the vacated gap (inside the list); far outside it, the last previewed
+/// slot is stale transit history and must not commit.
+func workspaceSidebarReorderReleaseNearList(
+    _ point: CGPoint,
+    minX: CGFloat, minY: CGFloat, maxX: CGFloat, maxY: CGFloat,
+    margin: CGFloat = 12,
+) -> Bool {
+    point.x >= minX - margin && point.x <= maxX + margin
+        && point.y >= minY - margin && point.y <= maxY + margin
+}
+
 @MainActor
 func finishSidebarWorkspaceReorder(_ workspaceName: String, pointer: CGPoint) {
     // Prefer the settled preview: at release the pointer may sit in the
-    // vacated gap (no card under it) even though a landing slot was shown.
+    // vacated gap (no card under it) even though a landing slot was shown —
+    // but only near the list; far outside, cancel instead of committing a
+    // stale slot from mid-transit.
+    let settledPreview = TrayMenuModel.shared.workspaceSidebarReorderPreview
+    let workspaceRects = workspaceSidebarDropTargets.compactMap { target -> Rect? in
+        if case .workspace = target.kind { return target.rect }
+        return nil
+    }
+    let nearList = !workspaceRects.isEmpty && workspaceSidebarReorderReleaseNearList(
+        pointer,
+        minX: workspaceRects.map(\.minX).min()!,
+        minY: workspaceRects.map(\.minY).min()!,
+        maxX: workspaceRects.map(\.maxX).max()!,
+        maxY: workspaceRects.map(\.maxY).max()!,
+    )
     let preview = workspaceSidebarReorderPreview(
         workspaceName,
         pointer: pointer,
-        previousPreview: TrayMenuModel.shared.workspaceSidebarReorderPreview,
-    ) ?? TrayMenuModel.shared.workspaceSidebarReorderPreview
+        previousPreview: settledPreview,
+    ) ?? (nearList ? settledPreview : nil)
     TrayMenuModel.shared.workspaceSidebarReorderDrag = nil
     TrayMenuModel.shared.workspaceSidebarReorderPreview = nil
     workspaceSidebarReorderVelocitySamples[workspaceName] = nil

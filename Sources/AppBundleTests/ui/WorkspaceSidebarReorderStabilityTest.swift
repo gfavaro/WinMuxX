@@ -148,6 +148,22 @@ final class WorkspaceSidebarReorderStabilityTest: XCTestCase {
         XCTAssertEqual(workspaceSidebarReorderNeighborDelay(distance: -2), 0, accuracy: 0.0001)
     }
 
+    func testReleaseNearListBoundsSettledPreviewFallback() {
+        // List spans x 10...210, y 60...660 (with the default 12pt margin).
+        XCTAssertTrue(workspaceSidebarReorderReleaseNearList(
+            CGPoint(x: 80, y: 300), minX: 10, minY: 60, maxX: 210, maxY: 660))
+        // In the vacated gap, just past the last card: still near.
+        XCTAssertTrue(workspaceSidebarReorderReleaseNearList(
+            CGPoint(x: 80, y: 668), minX: 10, minY: 60, maxX: 210, maxY: 660))
+        // Far below the list (empty panel space / outside): stale preview
+        // must not commit.
+        XCTAssertFalse(workspaceSidebarReorderReleaseNearList(
+            CGPoint(x: 80, y: 740), minX: 10, minY: 60, maxX: 210, maxY: 660))
+        // Far right of the panel at list height: also outside.
+        XCTAssertFalse(workspaceSidebarReorderReleaseNearList(
+            CGPoint(x: 500, y: 300), minX: 10, minY: 60, maxX: 210, maxY: 660))
+    }
+
     func testFirstHoverUsesGeometricPlacement() {
         XCTAssertTrue(workspaceSidebarReorderPlaceAfter(
             pointerY: 201,

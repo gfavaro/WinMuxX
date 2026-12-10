@@ -488,6 +488,7 @@ extension WorkspaceSidebarWorkspaceSection {
                     weight: isActiveOnTargetMonitor ? .bold : .semibold,
                     customColor: isActiveOnTargetMonitor ? sidebarColors.foreground : sidebarColors.text(opacity: 0.92),
                     highlightTerms: searchTerms, isCarried: isReorderDragSource)
+                    .layoutPriority(isReorderDragSource ? 1 : 0)
             }
             if let projectContextLabel, let projectContextColor {
                 Text(projectContextLabel)

@@ -117,6 +117,10 @@ struct WorkspaceSidebarNativeLabel: NSViewRepresentable {
     func configure(_ label: NSTextField) {
         // Default is low (resting long names truncate gracefully); while
         // carried, require the intrinsic width (see WorkspaceSidebarLabel).
+        // The cell tail-truncates while carried even with frame headroom
+        // (measured: 97pt frame, 92.6pt text, still ellipsized); clipping
+        // draws the full string since it fits the frame.
+        label.lineBreakMode = isCarried ? .byClipping : .byTruncatingTail
         let resistance: NSLayoutConstraint.Priority = isCarried ? .required : .defaultLow
         label.setContentCompressionResistancePriority(resistance, for: .horizontal)
         label.setContentHuggingPriority(resistance, for: .horizontal)
@@ -145,6 +149,9 @@ struct WorkspaceSidebarNativeLabel: NSViewRepresentable {
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSTextField, context: Context) -> CGSize? {
         let intrinsic = nsView.intrinsicContentSize
+        // While carried, a shrunken mid-drag proposal must not shrink the
+        // field (it truncates mid-word); always report intrinsic width.
+        if isCarried { return intrinsic }
         return CGSize(width: min(proposal.width ?? intrinsic.width, intrinsic.width), height: intrinsic.height)
     }
 }
