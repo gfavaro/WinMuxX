@@ -66,14 +66,26 @@ extension WorkspaceSidebarView {
         isCompact: Bool,
         leadingInset: CGFloat,
         trailingInset: CGFloat,
+        showsClock: Bool? = nil,
     ) -> some View {
-        WorkspaceSidebarStatusView(
-            sectionWidth: workspaceSidebarSectionWidth(expansionProgress, layout: snapshot.configuration),
-            isCompact: isCompact,
-            showsSeconds: snapshot.configuration.showsSeconds,
-            showsDate: snapshot.configuration.showsDate,
-            showsWeekday: snapshot.configuration.showsWeekday,
-        )
+        VStack(alignment: .leading, spacing: 8) {
+            if showsClock ?? snapshot.configuration.showsClock {
+                WorkspaceSidebarStatusView(
+                    sectionWidth: workspaceSidebarSectionWidth(expansionProgress, layout: snapshot.configuration),
+                    isCompact: isCompact,
+                    showsSeconds: snapshot.configuration.showsSeconds,
+                    showsDate: snapshot.configuration.showsDate,
+                    showsWeekday: snapshot.configuration.showsWeekday,
+                )
+            }
+
+            if !isCompact {
+                WorkspaceSidebarQuickSettingsFooterControl(
+                    isSelected: showsQuickSettings,
+                    onToggle: { showsQuickSettings.toggle() },
+                )
+            }
+        }
         .padding(.leading, leadingInset)
         .padding(.trailing, trailingInset)
         .padding(.top, 4)

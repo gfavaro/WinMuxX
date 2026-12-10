@@ -154,7 +154,9 @@ extension WorkspaceSidebarView {
             case .commit:
                 activateSelectedSearchTarget()
             case .cancel:
-                if !searchText.isEmpty {
+                if showsQuickSettings {
+                    showsQuickSettings = false
+                } else if !searchText.isEmpty {
                     // First Escape clears the query; a second one closes.
                     searchText = ""
                     selectFirstSearchTarget()

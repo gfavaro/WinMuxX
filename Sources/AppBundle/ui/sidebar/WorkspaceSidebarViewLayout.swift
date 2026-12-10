@@ -45,7 +45,7 @@ extension WorkspaceSidebarView {
                 )
             }
 
-            if !isCompact, isSearchEditing || !searchText.isEmpty {
+            if !isCompact, !showsQuickSettings, isSearchEditing || !searchText.isEmpty {
                 sidebarSearchSection(
                     expansionProgress: expansionProgress,
                     leadingInset: leadingInset,
@@ -53,19 +53,27 @@ extension WorkspaceSidebarView {
                 )
             }
 
-            projectPagerContent(
-                expansionProgress: expansionProgress,
-                leadingInset: leadingInset,
-                trailingInset: trailingInset,
-                topPadding: showsMonitorSelector ? 0 : snapshot.configuration.topPadding,
-                visibleWorkspacesByProject: filteredWorkspacesByProject,
-                swipeDirection: projectSwipeDirection,
-            )
-            .frame(
-                width: workspaceSidebarContentFrameWidth(expansionProgress: expansionProgress),
-                alignment: .topLeading
-            )
-            .frame(maxHeight: .infinity, alignment: .topLeading)
+            if !isCompact, showsQuickSettings {
+                WorkspaceSidebarQuickSettingsView(
+                    sectionWidth: workspaceSidebarSectionWidth(expansionProgress, layout: snapshot.configuration),
+                    onClose: { showsQuickSettings = false },
+                )
+                .frame(maxHeight: .infinity, alignment: .topLeading)
+            } else {
+                projectPagerContent(
+                    expansionProgress: expansionProgress,
+                    leadingInset: leadingInset,
+                    trailingInset: trailingInset,
+                    topPadding: showsMonitorSelector ? 0 : snapshot.configuration.topPadding,
+                    visibleWorkspacesByProject: filteredWorkspacesByProject,
+                    swipeDirection: projectSwipeDirection,
+                )
+                .frame(
+                    width: workspaceSidebarContentFrameWidth(expansionProgress: expansionProgress),
+                    alignment: .topLeading
+                )
+                .frame(maxHeight: .infinity, alignment: .topLeading)
+            }
 
             if (isSidebarCollapsing && !isCompact) || (isSidebarExpanding && isCompact) {
                 let compactProjectReserveHeight = min(
@@ -84,19 +92,17 @@ extension WorkspaceSidebarView {
                 )
             }
 
-            if snapshot.configuration.showsClock {
-                statusSection(
-                    expansionProgress: expansionProgress,
-                    isCompact: isCompact,
-                    leadingInset: leadingInset,
-                    trailingInset: trailingInset,
-                )
-            }
+            statusSection(
+                expansionProgress: expansionProgress,
+                isCompact: isCompact,
+                leadingInset: leadingInset,
+                trailingInset: trailingInset,
+            )
 
-            Color.clear
-                .frame(height: workspaceSidebarFooterBottomPadding(
-                    showsClock: snapshot.configuration.showsClock,
-                ))
+            if !snapshot.configuration.showsClock {
+                Color.clear
+                    .frame(height: workspaceSidebarFooterBottomPadding(showsClock: false))
+            }
         }
         .coordinateSpace(name: "workspaceSidebarContent")
         .onPreferenceChange(WorkspaceSidebarDropTargetPreferenceKey.self) { frames in

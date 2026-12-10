@@ -33,10 +33,10 @@ extension WorkspaceSidebarView {
                         )
                         projectPagerSection(expansionProgress: progress, leadingInset: inset, trailingInset: inset,
                                             swipeDirection: nil, switchProgress: 0, measuring: true)
-                        if snapshot.configuration.showsClock {
-                            statusSection(expansionProgress: progress, isCompact: compact, leadingInset: inset, trailingInset: inset)
+                        statusSection(expansionProgress: progress, isCompact: compact, leadingInset: inset, trailingInset: inset)
+                        if !snapshot.configuration.showsClock {
+                            Color.clear.frame(height: workspaceSidebarFooterBottomPadding(showsClock: false))
                         }
-                        Color.clear.frame(height: workspaceSidebarFooterBottomPadding(showsClock: snapshot.configuration.showsClock))
                     }
                     .frame(width: compact ? snapshot.configuration.collapsedWidth : snapshot.configuration.expandedWidth)
                     .fixedSize(horizontal: false, vertical: true)
