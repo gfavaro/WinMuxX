@@ -17,6 +17,26 @@ struct WorkspaceSidebarReorderDragState: Equatable {
     var translation: CGSize = .zero
 }
 
+/// Vertical displacement for the card at `index` while a reorder preview is
+/// active, Spaceman-style: cards between the source and the landing slot
+/// slide one source-card height toward the vacated spot, opening a gap
+/// exactly at the landing point. `slotHeight` is the dragged card's measured
+/// height plus the list spacing. Returns 0 outside the moving range.
+func workspaceSidebarReorderNeighborOffset(
+    cardIndex: Int,
+    sourceIndex: Int,
+    landingIndex: Int,
+    slotHeight: CGFloat,
+) -> CGFloat {
+    guard slotHeight > 0, sourceIndex != landingIndex else { return 0 }
+    if landingIndex > sourceIndex {
+        // Dragging down: cards after the source up to the landing slot move up.
+        return cardIndex > sourceIndex && cardIndex < landingIndex ? -slotHeight : 0
+    }
+    // Dragging up: cards from the landing slot to just before the source move down.
+    return cardIndex >= landingIndex && cardIndex < sourceIndex ? slotHeight : 0
+}
+
 /// How far past a card's center the pointer must travel before the landing
 /// slot switches sides. Without this deadband, hovering near a boundary
 /// flips the preview back and forth and the neighboring cards bounce.

@@ -8,6 +8,9 @@ struct WorkspaceSidebarWorkspaceSection: View {
     let dragPreview: WorkspaceSidebarDropPreviewViewModel?
     var reorderPreview: WorkspaceSidebarReorderPreview? = nil
     var reorderDrag: WorkspaceSidebarReorderDragState? = nil
+    /// Slide-aside displacement while another workspace is being carried past
+    /// this card (0 when unaffected or when this is the dragged card).
+    var reorderNeighborOffset: CGFloat = 0
     let expansionProgress: CGFloat
     let layout: WorkspaceSidebarConfiguration
     let emitsDropTarget: Bool
@@ -83,7 +86,10 @@ struct WorkspaceSidebarWorkspaceSection: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .clipped()
             .opacity(compactFocusOpacity * (isReorderDragSource ? 0.72 : 1))
-            .offset(reorderDragTranslation ?? .zero)
+            .offset(
+                x: reorderDragTranslation?.width ?? 0,
+                y: (reorderDragTranslation?.height ?? 0) + reorderNeighborOffset,
+            )
             .scaleEffect(reduceMotion || !isReorderDragSource ? 1 : 1.035)
             .contentShape(Rectangle())
             .contextMenu {
@@ -136,6 +142,7 @@ struct WorkspaceSidebarWorkspaceSection: View {
             .zIndex(isReorderDragSource ? 10 : (isDropTarget ? 1 : 0))
             .animation(reduceMotion ? nil : MotionToken.reorder, value: dragPreview)
             .animation(reduceMotion ? nil : MotionToken.reorderNeighbor, value: reorderPreview)
+            .animation(reduceMotion ? nil : MotionToken.reorderNeighbor, value: reorderNeighborOffset)
             .animation(reduceMotion ? nil : MotionToken.layout, value: expansionProgress)
             .animation(reduceMotion ? workspaceSidebarReducedMotionHoverAnimation : workspaceSidebarHoverAnimation, value: isHovered)
             .animation(reduceMotion ? workspaceSidebarReducedMotionHoverAnimation : workspaceSidebarHoverAnimation, value: hoveredWindowId)
@@ -153,22 +160,7 @@ struct WorkspaceSidebarWorkspaceSection: View {
                 actions.hoverWorkspace(workspace.name, hover)
             }
             .overlay(alignment: reorderPreview?.placeAfter == true ? .bottom : .top) {
-                if reorderPreview?.targetWorkspaceName == workspace.name {
-                    RoundedRectangle(cornerRadius: workspaceSidebarRowCornerRadius, style: .continuous)
-                        .strokeBorder(
-                            Color.accentColor,
-                            style: StrokeStyle(lineWidth: 2, dash: [6, 4]),
-                        )
-                        .background {
-                            RoundedRectangle(cornerRadius: workspaceSidebarRowCornerRadius, style: .continuous)
-                                .fill(Color.accentColor.opacity(0.12))
-                        }
-                        .frame(height: 30)
-                        .padding(.horizontal, 4)
-                        .offset(y: reorderPreview?.placeAfter == true ? 17 : -17)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
+                WorkspaceSidebarReorderLandingSlot(preview: reorderPreview, workspaceName: workspace.name)
             }
             .shadow(
                 color: isReorderDragSource
@@ -181,7 +173,11 @@ struct WorkspaceSidebarWorkspaceSection: View {
                 GeometryReader { geometry in
                     Color.clear.preference(
                         key: WorkspaceSidebarDropTargetPreferenceKey.self,
-                        value: emitsDropTarget ? [WorkspaceSidebarDropTargetFrame(
+                        // Displaced neighbors keep publishing their resting
+                        // frame? No — offset views report shifted frames,
+                        // which would feed back into hit-testing. Cards
+                        // sliding aside publish nothing this pass.
+                        value: emitsDropTarget && reorderNeighborOffset == 0 ? [WorkspaceSidebarDropTargetFrame(
                             kind: .workspace(workspace.name),
                             frame: geometry.frame(in: .named("workspaceSidebarContent")),
                         )] : [],

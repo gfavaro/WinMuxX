@@ -328,13 +328,14 @@ extension WorkspaceSidebarView {
                     .padding(.horizontal, workspaceSidebarRowHorizontalPadding)
                     .padding(.vertical, 4)
                 }
-                ForEach(workspaces.filter { $0.id != pinned?.id }) { workspace in
+                ForEach(Array(workspaces.filter { $0.id != pinned?.id }.enumerated()), id: \.element.id) { index, workspace in
                     workspaceSection(
                         workspace: workspace,
                         expansionProgress: expansionProgress,
                         emitsDropTarget: !measuring,
                         allowsWorkspaceActivation: allowsActivation ?? allowsWorkspaceActivation(projectId: projectId),
                         isPinnedActiveWorkspace: false,
+                        reorderNeighborOffset: reorderNeighborOffset(for: workspace, visibleIndex: index, pageWorkspaces: workspaces, pinned: pinned),
                         projectContextLabel: browsedProjectId != nil && projectId != snapshot.activeProjectId ? projectName(projectId) : nil,
                         projectContextColor: browsedProjectId != nil && projectId != snapshot.activeProjectId ? projectColor(projectId) : nil
                     )
@@ -476,6 +477,44 @@ extension WorkspaceSidebarView {
         )
     }
 
+    /// Spaceman-style slide-aside while a workspace is being carried: cards
+    /// between the origin and the landing slot shift by one dragged-card
+    /// height (measured live, plus list spacing) so the gap opens exactly
+    /// where the card will land. No valid landing slot → no displacement.
+    /// `visibleIndex`/`pageWorkspaces` are this page's list (pinned card
+    /// excluded); the pinned card itself never moves.
+    private func reorderNeighborOffset(
+        for workspace: WorkspaceSidebarWorkspaceViewModel,
+        visibleIndex: Int,
+        pageWorkspaces: [WorkspaceSidebarWorkspaceViewModel],
+        pinned: WorkspaceSidebarWorkspaceViewModel?,
+    ) -> CGFloat {
+        guard let preview = snapshot.reorderPreview,
+              preview.workspaceName != workspace.name,
+              let sourceIndex = pageWorkspaces.firstIndex(where: { $0.name == preview.workspaceName }),
+              let targetIndex = pageWorkspaces.firstIndex(where: { $0.name == preview.targetWorkspaceName }),
+              let slotHeight = workspaceSidebarReorderSlotHeight(sourceName: preview.workspaceName)
+        else { return 0 }
+        _ = pinned
+        let landingIndex = preview.placeAfter ? targetIndex + 1 : targetIndex
+        return workspaceSidebarReorderNeighborOffset(
+            cardIndex: visibleIndex,
+            sourceIndex: sourceIndex,
+            landingIndex: landingIndex,
+            slotHeight: slotHeight,
+        )
+    }
+
+    /// Measured height of the dragged card plus the 6pt list spacing, from
+    /// the live drop-target frames. Nil until frames publish (first frame of
+    /// a drag), which simply means no slide-aside for that instant.
+    private func workspaceSidebarReorderSlotHeight(sourceName: String) -> CGFloat? {
+        workspaceSidebarDropTargets.first {
+            if case .workspace(let name) = $0.kind { return name == sourceName }
+            return false
+        }.map { $0.rect.height + 6 }
+    }
+
     @ViewBuilder
     private func workspaceSection(
         workspace: WorkspaceSidebarWorkspaceViewModel,
@@ -483,6 +522,7 @@ extension WorkspaceSidebarView {
         emitsDropTarget: Bool,
         allowsWorkspaceActivation: Bool,
         isPinnedActiveWorkspace: Bool,
+        reorderNeighborOffset: CGFloat = 0,
         projectContextLabel: String? = nil,
         projectContextColor: Color? = nil
     ) -> some View {
@@ -498,6 +538,7 @@ extension WorkspaceSidebarView {
             dragPreview: snapshot.dropPreview,
             reorderPreview: snapshot.reorderPreview,
             reorderDrag: snapshot.reorderDrag,
+            reorderNeighborOffset: reorderNeighborOffset,
             expansionProgress: expansionProgress,
             layout: snapshot.configuration,
             emitsDropTarget: emitsDropTarget,
