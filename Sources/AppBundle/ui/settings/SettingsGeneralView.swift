@@ -15,6 +15,9 @@ struct ShortcutGeneralSettingsView: View, SettingsPersisting {
 
     var body: some View {
         SettingsScrollView {
+            SettingsSection("Setup Check") {
+                SetupCheckView()
+            }
             SettingsSection("Window management") {
                 let enabled = TrayMenuModel.shared.isEnabled
                 HStack {
@@ -28,12 +31,6 @@ struct ShortcutGeneralSettingsView: View, SettingsPersisting {
                 SettingsToggle(.noopBeep, isOn: $noopBeep, help: "Beep when a shortcut finds nothing to do, like focus with no neighbouring window.") {
                     persistRootBool("noop-beep", noopBeep)
                 }
-            }
-            SettingsSection("Configuration") {
-                Button("Open Configuration Editor…", action: onConfiguration)
-            }
-            SettingsSection("Setup Check") {
-                SetupCheckView()
             }
             DisclosureGroup("Advanced and diagnostics", isExpanded: $showsAdvanced) {
                 SettingsToggle(.startWorkspacesOnMain, isOn: $startWorkspacesOnMain, help: "Start existing workspaces on the main display. Takes effect at next launch.") {

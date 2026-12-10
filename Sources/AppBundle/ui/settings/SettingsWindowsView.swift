@@ -166,7 +166,7 @@ struct ShortcutBehaviorSettingsView: View, SettingsPersisting {
             }
 
         }
-        .navigationTitle("Layout & Input")
+        .navigationTitle("Windows & Layout")
         .onChange(of: searchTarget, initial: true) {
             if let id = searchTarget?.id,
                [SettingsControl.flattenContainers.id, SettingsControl.normalizeNestedContainers.id].contains(id) {

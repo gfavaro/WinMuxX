@@ -106,11 +106,26 @@ enum SettingsSidebarItem: String, Hashable, Identifiable, CaseIterable {
             case .shortcuts: "Shortcuts"
             case .workspaces: "Workspaces"
             case .displays: "Displays"
-            case .windows: "Layout & Input"
+            case .windows: "Windows & Layout"
             case .sidebar: "Sidebar"
             case .appearance: "Appearance"
             case .automation: "Automation"
-            case .configuration: "Configuration"
+            case .configuration: "Config & Reference"
+        }
+    }
+
+    /// One-line job description shown under the selected page's title.
+    var summary: String {
+        switch self {
+            case .general: "Management state, startup, setup checks, and diagnostics."
+            case .shortcuts: "Keyboard bindings, modifier sides, presets, and modes."
+            case .workspaces: "Workspace order, persistent slots, layouts, and gestures."
+            case .displays: "Display assignments and per-display workspace placement."
+            case .windows: "New windows, default layout, spacing, tabs, and pointer behavior."
+            case .sidebar: "Rail position, size, clock, and appearance details."
+            case .appearance: "Theme, borders, menu bar, motion, and dimming."
+            case .automation: "Window rules and event hooks."
+            case .configuration: "Raw TOML editor and searchable configuration reference."
         }
     }
 
@@ -247,6 +262,18 @@ struct ShortcutSettingsView: View {
             .navigationSplitViewColumnWidth(min: 180, ideal: 200, max: 220)
         } detail: {
             VStack(alignment: .leading, spacing: 0) {
+                if let selectedItem {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(selectedItem.summary)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 10)
+                    .padding(.bottom, 8)
+                }
                 // Fixed-height slot: reserving the row's height keeps the detail
                 // pane from jumping when unsaved/error state appears. The error
                 // variant is taller; let it grow beyond the reservation.
