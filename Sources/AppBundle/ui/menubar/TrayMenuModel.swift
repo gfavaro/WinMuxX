@@ -39,7 +39,10 @@ public final class TrayMenuModel {
 
 /// Use the custom label's initial, then the Go key or the workspace's number.
 @MainActor private func menuBarIndicatorText(for workspace: Workspace, focusedWorkspace: Workspace) -> String {
-    let customLabel = config.workspaceSidebar.workspaceLabels[workspace.name]?.trimmingCharacters(in: .whitespacesAndNewlines)
+    // Effective label, not the raw config entry: a numeric label on an
+    // automatic workspace is ignored here exactly as in the sidebar and
+    // tooltips, so the tray number never disagrees with the card or title.
+    let customLabel = workspaceSidebarEffectiveLabel(workspace.name, labels: config.workspaceSidebar.workspaceLabels)
     if customLabel?.isEmpty != false,
        let key = workspace.explicitWorkspaceLetter ?? workspaceNavigationShortcut(workspace)?.key { return key }
     let number = automaticWorkspaceDisplayIndex(workspace, focusedWorkspace: focusedWorkspace)
