@@ -1,4 +1,5 @@
 import Common
+import Foundation
 import HotKey
 
 func isSidebarDraftWorkspaceName(_ name: String) -> Bool {
@@ -139,8 +140,35 @@ func workspaceTitlePrecedes(_ lhs: String, _ rhs: String) -> Bool {
 
 /// Only direct Go bindings name a workspace. Send, relative and compound bindings
 /// can have different keys and do not identify one destination.
+/// Per-workspace shortcut resolution walks every main-mode binding and, for
+/// direct targets, the display-index allocation. Sidebar rows re-evaluate
+/// it on every render (every drag event), so memoize briefly: keyed by the
+/// allocation signature (renumbering invalidates) with a short TTL for
+/// binding/config changes.
+@MainActor
+private var navigationShortcutCache: [WorkspaceId: (signature: Int, computedAt: Date, result: (key: String, notation: String)?)] = [:]
+
+@MainActor
+func clearWorkspaceNavigationShortcutCache() {
+    navigationShortcutCache.removeAll()
+}
+
 @MainActor
 func workspaceNavigationShortcut(_ workspace: Workspace) -> (key: String, notation: String)? {
+    let signature = automaticWorkspaceDisplayIndicesSignature(in: workspace.projectId, focusedWorkspace: workspace)
+    if let cached = navigationShortcutCache[workspace.id],
+       cached.signature == signature,
+       Date().timeIntervalSince(cached.computedAt) < 0.5
+    {
+        return cached.result
+    }
+    let result = computeWorkspaceNavigationShortcut(workspace)
+    navigationShortcutCache[workspace.id] = (signature: signature, computedAt: Date(), result: result)
+    return result
+}
+
+@MainActor
+private func computeWorkspaceNavigationShortcut(_ workspace: Workspace) -> (key: String, notation: String)? {
     let bindings = config.modes[mainModeId]?.bindings.values.sorted {
         $0.descriptionWithKeyNotation > $1.descriptionWithKeyNotation
     } ?? []

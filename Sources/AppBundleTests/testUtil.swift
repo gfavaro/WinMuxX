@@ -36,6 +36,7 @@ func setEnhancedUserInterfaceForTests(_ enabled: Bool) {
 
 @MainActor
 func setUpWorkspacesForTests() {
+    invalidateAutomaticDisplayIndicesCache()
     layoutForNextDetectedWindow = nil
     LayoutUndoHistory.shared.reset()
     for workspace in Workspace.all {

@@ -1,3 +1,4 @@
+import Foundation
 @MainActor
 func automaticWorkspaceDisplayIndex(_ workspace: Workspace, focusedWorkspace: Workspace?) -> Int? {
     if workspace.explicitWorkspaceLetter != nil { return nil }
@@ -14,10 +15,67 @@ func projectHasPersistentWorkspaces(_ projectId: WorkspaceProjectId) -> Bool {
     projectWorkspaces(projectId: projectId).contains { !$0.isArchived && $0.isConfiguredPersistent }
 }
 
+/// Allocation memo: this runs inside per-row label computation during every
+/// sidebar re-render (including every drag event), so recomputing it per
+/// call made drags lag. Keyed by project+focused; validated by a cheap
+/// signature over the allocation's inputs (registry order, stable/restored
+/// numbers, naming flags, persistent config) plus a short TTL covering the
+/// one input the signature cannot see cheaply (visibility/window counts).
+@MainActor
+private var automaticDisplayIndicesCache: [String: (signature: Int, computedAt: Date, indices: [WorkspaceId: Int])] = [:]
+
+/// Test-fixture reset hook: caches are process-global, fixtures are not.
+@MainActor
+func invalidateAutomaticDisplayIndicesCache() {
+    automaticDisplayIndicesCache.removeAll()
+    clearWorkspaceNavigationShortcutCache()
+}
+
+@MainActor
+func automaticWorkspaceDisplayIndicesSignature(in projectId: WorkspaceProjectId, focusedWorkspace: Workspace?) -> Int {
+    var hasher = Hasher()
+    hasher.combine(projectId.rawValue)
+    hasher.combine(focusedWorkspace?.id.rawValue ?? "")
+    hasher.combine(config.persistentWorkspaces)
+    let workspaces = runtime.workspaces.projectsById[projectId].map {
+        $0.workspaceOrder.compactMap { runtime.workspaces.workspaceById[$0] }.filter { $0.projectId == projectId }
+    } ?? []
+    for workspace in (workspaces.isEmpty ? projectWorkspaces(projectId: projectId) : workspaces) {
+        hasher.combine(workspace.id.rawValue)
+        hasher.combine(workspace.name)
+        hasher.combine(workspace.stableWorkspaceNumber)
+        hasher.combine(workspace.restoredDisplayIndex)
+        hasher.combine(workspace.isArchived)
+        hasher.combine(workspace.usesAutomaticDisplayName)
+        hasher.combine(workspace.explicitWorkspaceLetter)
+        // Cheap visibility proxies: allocation's visible-set step depends on
+        // them, and they change exactly when windows attach/detach at root.
+        hasher.combine(workspace.rootTilingContainer.children.count)
+        hasher.combine(workspace.floatingWindows.count)
+        hasher.combine(workspace.isVisible)
+    }
+    return hasher.finalize()
+}
+
 /// Allocate live numbers once per project, using registry order rather than the
 /// resulting display order. Presentation and labels must use the same allocation.
 @MainActor
 func automaticWorkspaceDisplayIndices(in projectId: WorkspaceProjectId, focusedWorkspace: Workspace? = nil) -> [WorkspaceId: Int] {
+    let cacheKey = "\(projectId.rawValue)|\(focusedWorkspace?.id.rawValue ?? "")"
+    let signature = automaticWorkspaceDisplayIndicesSignature(in: projectId, focusedWorkspace: focusedWorkspace)
+    if let cached = automaticDisplayIndicesCache[cacheKey],
+       cached.signature == signature,
+       Date().timeIntervalSince(cached.computedAt) < 0.5
+    {
+        return cached.indices
+    }
+    let indices = computeAutomaticWorkspaceDisplayIndices(in: projectId, focusedWorkspace: focusedWorkspace)
+    automaticDisplayIndicesCache[cacheKey] = (signature: signature, computedAt: Date(), indices: indices)
+    return indices
+}
+
+@MainActor
+private func computeAutomaticWorkspaceDisplayIndices(in projectId: WorkspaceProjectId, focusedWorkspace: Workspace? = nil) -> [WorkspaceId: Int] {
     let workspaces = projectWorkspaces(projectId: projectId).filter { !$0.isArchived }
     let visible = userFacingWorkspaces(workspaces, focusedWorkspace: focusedWorkspace)
     var indices: [WorkspaceId: Int] = [:]
