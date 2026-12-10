@@ -44,7 +44,11 @@ final class ConfigBootstrapTest: XCTestCase {
         } ?? []
         let bindingMap: [String: String] = Dictionary(uniqueKeysWithValues: bindings)
 
-        XCTAssertEqual(bindingMap["alt-space"], "layout horizontal vertical")
+        XCTAssertEqual(bindingMap["alt-slash"], "layout horizontal vertical")
+        XCTAssertNil(bindingMap["alt-space"])
+        XCTAssertEqual(bindingMap["alt-q"], "close")
+        XCTAssertEqual(bindingMap["alt-r"], "retile")
+        XCTAssertNil(bindingMap["ctrl-w"])
         XCTAssertEqual(bindingMap["ctrl-f"], "open-sidebar")
         XCTAssertEqual(bindingMap["alt-h"], "focus left")
         XCTAssertEqual(bindingMap["alt-1"], "focus --tab-index 1")
@@ -60,7 +64,7 @@ final class ConfigBootstrapTest: XCTestCase {
         XCTAssertEqual(bindingMap["cmd-shift-i"], "balance-sizes")
         XCTAssertEqual(bindingMap["ctrl-1"], "workspace 1")
         XCTAssertEqual(bindingMap["ctrl-0"], "workspace 10")
-        XCTAssertEqual(bindingMap["ctrl-t"], "workspace 15")
+        XCTAssertNil(bindingMap["ctrl-t"])  // 11-15 moved to summon keys; ctrl-t no longer defaults
         XCTAssertEqual(bindingMap["ctrl-h"], "workspace prev")
         XCTAssertEqual(bindingMap["cmd-ctrl-h"], "workspace prev")
         XCTAssertEqual(bindingMap["alt-shift-1"], "move-node-to-workspace 1")
@@ -68,7 +72,7 @@ final class ConfigBootstrapTest: XCTestCase {
         XCTAssertEqual(bindingMap["ctrl-shift-h"], "move-node-to-workspace --focus-follows-window prev")
         XCTAssertEqual(bindingMap["alt-shift-t"], "layout floating tiling")
         XCTAssertEqual(bindingMap["alt-shift-m"], "fullscreen")
-        XCTAssertNil(bindingMap["alt-slash"])
+        XCTAssertEqual(bindingMap["alt-slash"], "layout horizontal vertical")
         XCTAssertNil(bindingMap["alt-comma"])
         XCTAssertTrue(parsedConfig.windowTabs.enabled)
         XCTAssertEqual(parsedConfig.windowTabs.height, 36)

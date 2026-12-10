@@ -138,7 +138,8 @@ on-mode-changed = []
 
 [mode.main.binding]
     ctrl-f = 'open-sidebar'
-    alt-space = 'layout horizontal vertical'
+    # Split-axis toggle: alt-slash instead of the old alt-space (input-source switching on many layouts).
+    alt-slash = 'layout horizontal vertical'
     alt-h = 'focus left'
     alt-j = 'focus down'
     alt-k = 'focus up'
@@ -146,8 +147,9 @@ on-mode-changed = []
     alt-o = 'palette'
     alt-n = 'focus dfs-next'
     alt-p = 'focus dfs-prev'
-    alt-tab = 'focus tab-next'
     alt-shift-tab = 'focus tab-prev'
+    alt-cmd-tab = 'workspace-back-and-forth'
+    alt-shift-backtick = 'focus-back-and-forth'
     alt-0 = 'focus --tab-index 10'
     alt-1 = 'focus --tab-index 1'
     alt-2 = 'focus --tab-index 2'
@@ -196,11 +198,21 @@ on-mode-changed = []
     ctrl-7 = 'workspace 7'
     ctrl-8 = 'workspace 8'
     ctrl-9 = 'workspace 9'
-    ctrl-q = 'workspace 11'
-    ctrl-w = 'workspace 12'
-    ctrl-e = 'workspace 13'
-    ctrl-r = 'workspace 14'
-    ctrl-t = 'workspace 15'
+    # Workspaces 11-15 stay reachable via the sidebar summon keys below and
+    # the palette; bare ctrl-w/q happen to be shell/close keys in other apps.
+    alt-a = 'summon-workspace 1'
+    alt-s = 'summon-workspace 2'
+    alt-d = 'summon-workspace 3'
+    alt-f = 'summon-workspace 4'
+    alt-g = 'summon-workspace 5'
+    # Essentials that used to be bind-it-yourself only.
+    alt-q = 'close'
+    alt-r = 'retile'
+    alt-e = 'enable toggle'
+    alt-c = 'flatten-workspace-tree'
+    alt-shift-s = 'scratchpad toggle'
+    alt-cmd-r = 'reload-config'
+    alt-tab = 'focus tab-next'
     ctrl-h = 'workspace prev'
     ctrl-l = 'workspace next'
     cmd-ctrl-h = 'workspace prev'
@@ -233,7 +245,9 @@ on-mode-changed = []
 # Needs macOS Mission Control on three fingers. In a Scrolling workspace left/right
 # scrolls the strip; elsewhere it stays with macOS.
 [workspace-swipe]
-enabled = false
+# On by default: needs macOS Mission Control on three fingers (Setup Check
+# flags the mismatch); harmless when the gesture is assigned elsewhere.
+enabled = true
 
 # Menu bar appearance. Settings edits these same values.
 [menu-bar]

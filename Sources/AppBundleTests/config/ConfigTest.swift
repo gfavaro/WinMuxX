@@ -53,6 +53,48 @@ final class ConfigTest: XCTestCase {
         XCTAssertEqual(config.windowBorders, WindowBordersConfig())
     }
 
+    // Better defaults: essentials bound out of the box, and the two hazard
+    // chords gone (alt-space stole input-source switching; ctrl-w was bound
+    // to workspace 12). The bundled reference config and the generated
+    // starter bindings must agree.
+    func testDefaultConfigShipsEssentialBindingsWithoutHazardChords() throws {
+        let toml = try String(contentsOf: projectRoot.appending(component: "resources/default-config.toml"), encoding: .utf8)
+        let (config, errors) = parseConfig(toml)
+        assertEquals(errors, [])
+        let bindingMap: [String: String] = Dictionary(uniqueKeysWithValues:
+            (config.modes[mainModeId]?.bindings.values.map {
+                ($0.descriptionWithKeyNotation, $0.commands.prettyDescription)
+            } ?? []))
+        let bindings = bindingMap
+        for (key, expected) in [
+            "alt-q": "close",
+            "alt-r": "retile",
+            "alt-e": "enable toggle",
+            "alt-c": "flatten-workspace-tree",
+            "alt-shift-s": "scratchpad toggle",
+            "alt-cmd-r": "reload-config",
+            "alt-a": "summon-workspace 1",
+            "alt-g": "summon-workspace 5",
+            "alt-slash": "layout horizontal vertical",
+            "alt-cmd-tab": "workspace-back-and-forth",
+            "alt-shift-backtick": "focus-back-and-forth",
+            "ctrl-f": "open-sidebar",
+            "alt-o": "palette",
+        ] {
+            XCTAssertEqual(bindings[key], expected, "default-config binding \(key)")
+        }
+        for hazard in ["alt-space", "ctrl-w", "ctrl-q", "ctrl-e", "ctrl-r", "ctrl-t"] {
+            XCTAssertNil(bindings[hazard], "hazard chord \(hazard) must stay unbound by default")
+        }
+        XCTAssertTrue(config.workspaceSwipe.enabled)
+        // The generated starter config carries the same essential bindings.
+        let starter = starterConfigText()
+        for fragment in ["alt-q = \"close\"", "alt-r = \"retile\"", "alt-e = \"enable toggle\"", "alt-slash = \"layout horizontal vertical\""] {
+            XCTAssertTrue(starter.contains(fragment), "starter config missing \(fragment)")
+        }
+        XCTAssertFalse(starter.contains("alt-space ="), "starter config must not bind alt-space")
+    }
+
     func testReferenceConfigCommentedMonitorAndLabelExamples() {
         let (_, errors) = parseConfig("""
         config-version = 2
