@@ -8,8 +8,7 @@ struct WorkspaceSidebarWorkspaceSection: View {
     let dragPreview: WorkspaceSidebarDropPreviewViewModel?
     var reorderPreview: WorkspaceSidebarReorderPreview? = nil
     var reorderDrag: WorkspaceSidebarReorderDragState? = nil
-    /// Slide-aside displacement while another workspace is being carried past
-    /// this card (0 when unaffected or when this is the dragged card).
+    /// Slide-aside displacement while another workspace is carried past this card.
     var reorderNeighborOffset: CGFloat = 0
     /// Ripple delay for this card's slide-aside, by distance from the landing.
     var reorderNeighborDelay: Double = 0
@@ -155,11 +154,9 @@ struct WorkspaceSidebarWorkspaceSection: View {
             .animation(reduceMotion ? nil : MotionToken.quick, value: reorderPreview?.targetWorkspaceName)
             .background {
                 GeometryReader { geometry in
-                    // Publish the RESTING frame: slide-aside offsets are
-                    // visual-only, and hit-testing must stay on the resting
-                    // layout so the drop target under the pointer is stable.
-                    // GeometryReader frames include ancestor offsets, so
-                    // subtract this card's own displacement back out.
+                    // Publish the RESTING frame: visual offsets (carried,
+                    // release glide, slide-aside) are subtracted back out so
+                    // drop targets stay on the resting layout.
                     Color.clear.preference(
                         key: WorkspaceSidebarDropTargetPreferenceKey.self,
                         value: emitsDropTarget ? [WorkspaceSidebarDropTargetFrame(
@@ -491,6 +488,9 @@ extension WorkspaceSidebarWorkspaceSection {
                     weight: isActiveOnTargetMonitor ? .bold : .semibold,
                     customColor: isActiveOnTargetMonitor ? sidebarColors.foreground : sidebarColors.text(opacity: 0.92),
                     highlightTerms: searchTerms)
+                    // While carried the label's width proposal shrinks and it
+                    // truncates mid-word ("Workspac..."); report ideal width.
+                    .fixedSize(horizontal: isReorderDragSource, vertical: false)
             }
             if let projectContextLabel, let projectContextColor {
                 Text(projectContextLabel)
