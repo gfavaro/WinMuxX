@@ -330,12 +330,12 @@ private var reorderPublishScheduled = false
 func updateSidebarWorkspaceReorder(_ workspaceName: String, pointer: CGPoint, translation: CGSize = .zero) {
     let now = CACurrentMediaTime()
     let isNewDrag = TrayMenuModel.shared.workspaceSidebarReorderDrag?.workspaceName != workspaceName
-    if !isNewDrag, now - reorderPublishLastAt < 1.0 / 120 {
+    if !isNewDrag, now - reorderPublishLastAt < 1.0 / 240 {
         reorderPublishPending = (workspaceName, pointer, translation)
         if !reorderPublishScheduled {
             reorderPublishScheduled = true
             Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(9))
+                try? await Task.sleep(for: .milliseconds(5))
                 reorderPublishScheduled = false
                 guard let pending = reorderPublishPending else { return }
                 reorderPublishPending = nil
@@ -347,6 +347,27 @@ func updateSidebarWorkspaceReorder(_ workspaceName: String, pointer: CGPoint, tr
     reorderPublishPending = nil
     reorderPublishLastAt = now
     publishSidebarWorkspaceReorder(workspaceName, pointer: pointer, translation: translation)
+}
+
+/// Preview memo by 4pt pointer bucket: hit-testing and shown-list derivation
+/// (even cached) dwarf the publish itself at high event rates, and a 4pt
+/// bucket is well inside the 5pt hysteresis band. Cleared on drop.
+@MainActor
+private var reorderPreviewMemo: (bucket: String, preview: WorkspaceSidebarReorderPreview?)?
+
+@MainActor
+private func previewForPublish(workspaceName: String, pointer: CGPoint) -> WorkspaceSidebarReorderPreview? {
+    let bucket = "\(workspaceName)|\(Int(pointer.x / 4))|\(Int(pointer.y / 4))"
+    if let memo = reorderPreviewMemo, memo.bucket == bucket {
+        return memo.preview
+    }
+    let preview = workspaceSidebarReorderPreview(
+        workspaceName,
+        pointer: pointer,
+        previousPreview: TrayMenuModel.shared.workspaceSidebarReorderPreview,
+    )
+    reorderPreviewMemo = (bucket: bucket, preview: preview)
+    return preview
 }
 
 @MainActor
@@ -385,11 +406,7 @@ private func publishSidebarWorkspaceReorder(_ workspaceName: String, pointer: CG
         workspaceSidebarReorderTiltDecayTasks[workspaceName]?.cancel()
         workspaceSidebarReorderTiltDecayTasks[workspaceName] = nil
     }
-    var preview = workspaceSidebarReorderPreview(
-        workspaceName,
-        pointer: pointer,
-        previousPreview: TrayMenuModel.shared.workspaceSidebarReorderPreview,
-    )
+    var preview = previewForPublish(workspaceName: workspaceName, pointer: pointer)
     preview?.translation = translation
     if let preview {
         if TrayMenuModel.shared.workspaceSidebarReorderPreview != preview {
@@ -439,6 +456,7 @@ func workspaceSidebarReorderPointerNearList(_ pointer: CGPoint) -> Bool {
 @MainActor
 func finishSidebarWorkspaceReorder(_ workspaceName: String, pointer: CGPoint) {
     reorderPublishPending = nil
+    reorderPreviewMemo = nil
     // Prefer the settled preview: at release the pointer may sit in the
     // vacated gap (no card under it) even though a landing slot was shown —
     // but only near the list; far outside, cancel instead of committing a

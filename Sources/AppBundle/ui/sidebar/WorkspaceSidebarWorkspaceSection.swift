@@ -293,10 +293,10 @@ extension WorkspaceSidebarWorkspaceSection {
     /// `GlassEffectContainer` (glass only, no text); state tint fills on top.
     @ViewBuilder
     var sectionGlassCard: some View {
-        if isReorderDragSource {
-            // No lensing while carried: the near-opaque carried fill covers
-            // the glass anyway, and re-lensing a moving view every frame is
-            // the visible cost of the drag.
+        if isAnyReorderActive {
+            // No lensing during a drag: the carried card's near-opaque fill
+            // covers its glass anyway, and neighbors re-lensing while they
+            // slide is per-frame GPU work for zero visual gain mid-drag.
             EmptyView()
         } else if layout.appearance == .system {
             sectionShape.strokeBorder(sidebarColors.separator, lineWidth: StrokeToken.hairline)
