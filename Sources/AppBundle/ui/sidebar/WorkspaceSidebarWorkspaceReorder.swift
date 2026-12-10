@@ -100,7 +100,13 @@ func updateSidebarWorkspaceReorder(_ workspaceName: String, pointer: CGPoint, tr
 
 @MainActor
 func finishSidebarWorkspaceReorder(_ workspaceName: String, pointer: CGPoint) {
-    let preview = workspaceSidebarReorderPreview(workspaceName, pointer: pointer)
+    // Prefer the settled preview: at release the pointer may sit in the
+    // vacated gap (no card under it) even though a landing slot was shown.
+    let preview = workspaceSidebarReorderPreview(
+        workspaceName,
+        pointer: pointer,
+        previousPreview: TrayMenuModel.shared.workspaceSidebarReorderPreview,
+    ) ?? TrayMenuModel.shared.workspaceSidebarReorderPreview
     TrayMenuModel.shared.workspaceSidebarReorderDrag = nil
     TrayMenuModel.shared.workspaceSidebarReorderPreview = nil
     guard let preview, let source = Workspace.existing(byName: preview.workspaceName),

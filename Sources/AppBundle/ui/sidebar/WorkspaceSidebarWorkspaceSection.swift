@@ -171,15 +171,17 @@ struct WorkspaceSidebarWorkspaceSection: View {
             )
             .background {
                 GeometryReader { geometry in
+                    // Publish the RESTING frame: slide-aside offsets are
+                    // visual-only, and hit-testing must stay on the resting
+                    // layout so the drop target under the pointer is stable.
+                    // GeometryReader frames include ancestor offsets, so
+                    // subtract this card's own displacement back out.
                     Color.clear.preference(
                         key: WorkspaceSidebarDropTargetPreferenceKey.self,
-                        // Displaced neighbors keep publishing their resting
-                        // frame? No — offset views report shifted frames,
-                        // which would feed back into hit-testing. Cards
-                        // sliding aside publish nothing this pass.
-                        value: emitsDropTarget && reorderNeighborOffset == 0 ? [WorkspaceSidebarDropTargetFrame(
+                        value: emitsDropTarget ? [WorkspaceSidebarDropTargetFrame(
                             kind: .workspace(workspace.name),
-                            frame: geometry.frame(in: .named("workspaceSidebarContent")),
+                            frame: geometry.frame(in: .named("workspaceSidebarContent"))
+                                .offsetBy(dx: 0, dy: -reorderNeighborOffset),
                         )] : [],
                     )
                 }
