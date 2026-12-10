@@ -120,6 +120,46 @@ end tell
 
 ```
 
+## Modes and the leader layer
+
+WinMuxX supports named modes with their own binding tables. Entering a mode
+(e.g. with a leader key such as `alt-space`-style chord, or a mode binding
+that runs `mode leader`) swaps the active table until you exit. Modes are
+useful for modal workflows: a short prefix key followed by single-key
+commands, without holding modifiers.
+
+```toml
+[mode.main.binding]
+    alt-cmd-space = 'mode leader'
+
+[mode.leader]
+timeout-ms = 1500          # inactivity exit; 0 disables expiry (range 0–60000)
+exit-on-unbound-key = false # true exits to main and passes unassigned keys to the app
+show-indicator = true      # tint the menu-bar indicator while the mode is active
+indicator-color = '#5E9EFF' # optional; defaults to the system accent
+
+[mode.leader.binding]
+    esc = 'mode main'
+    h = ['focus left', 'mode main']
+    q = 'close'
+```
+
+Honest limits, so you can decide whether this fits your workflow:
+
+- **TOML-only.** There is no which-key popup, binding browser, or search for
+  leader bindings. The optional indicator shows *that* a mode is active, not
+  what its keys do.
+- **One chord per key.** A leader key runs one command list; sub-leaders need
+  nested modes entered by command. Exit is by inactivity timeout, an explicit
+  `mode main` binding, or (with `exit-on-unbound-key`) any unassigned key.
+- **Conflict visibility is limited.** Leader, tap, and sequence bindings from
+  all modes are parsed together; Settings shows per-binding registration
+  status in the active mode but cannot show you the effective leader table.
+- This is deliberately **opt-in**: no leader mode is bound by default in the
+  bundled config. Power users who want a full which-key experience should
+  treat WinMuxX's layer as a thin prefix mechanism and/or pair it with a
+  dedicated leader tool.
+
 ## Hold to show window actions
 
 In Settings → Windows → Window actions, choose Option + Shift, Control + Shift,
