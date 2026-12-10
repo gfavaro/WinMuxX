@@ -61,6 +61,12 @@ struct WorkspaceSidebarQuickSettingsView: View {
     @State private var setupItems: [SetupCheckItem] = []
 
     var body: some View {
+        GeometryReader { proxy in
+            quickSettingsContent(width: proxy.size.width)
+        }
+    }
+
+    private func quickSettingsContent(width: CGFloat) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 8) {
@@ -84,6 +90,8 @@ struct WorkspaceSidebarQuickSettingsView: View {
                     Text("Quick Settings")
                         .font(.system(size: 15, weight: .bold))
                         .foregroundStyle(sidebarColors.foreground)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
                         .accessibilityAddTraits(.isHeader)
                 }
 
@@ -111,23 +119,7 @@ struct WorkspaceSidebarQuickSettingsView: View {
                     .accessibilityHint("Pauses tiling and restores managed windows, or resumes tiling")
 
                     labeledControl(title: "New workspace layout") {
-                        Picker("New workspace layout", selection: $defaultLayout) {
-                            Text("Dwindle").tag(DefaultRootLayoutChoice.container(.dwindle))
-                            Text("Master").tag(DefaultRootLayoutChoice.container(.master))
-                            Text("Tiles").tag(DefaultRootLayoutChoice.container(.tiles))
-                            Text("Tabbed").tag(DefaultRootLayoutChoice.container(.tabGroup))
-                            Text("Scrolling").tag(DefaultRootLayoutChoice.scrolling)
-                        }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
-                        .accessibilityLabel("New workspace layout")
-                        .onChange(of: defaultLayout) { _, newValue in
-                            persist(SettingsConfigEdit(
-                                section: nil,
-                                key: "default-root-container-layout",
-                                renderedValue: "'\(newValue.rawValue)'",
-                            ))
-                        }
+                        layoutPicker(width: width)
                     }
                 }
 
@@ -182,6 +174,7 @@ struct WorkspaceSidebarQuickSettingsView: View {
                                         .font(.system(size: 11))
                                         .foregroundStyle(sidebarColors.text(opacity: 0.62))
                                         .fixedSize(horizontal: false, vertical: true)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
                                 }
                             }
                             .accessibilityElement(children: .combine)
@@ -231,10 +224,39 @@ struct WorkspaceSidebarQuickSettingsView: View {
             .padding(.top, 14)
             .padding(.bottom, 18)
         }
-        .frame(width: sectionWidth, alignment: .topLeading)
+        .frame(width: width, alignment: .topLeading)
         .onAppear { refreshFromConfig() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             refreshFromConfig()
+        }
+    }
+
+    /// Five layout choices do not fit a ~280pt sidebar as segments (the
+    /// screenshot showed "Scrolling" clipped). Wide enough → segmented;
+    /// otherwise a compact menu picker. Persistence is identical.
+    @ViewBuilder
+    private func layoutPicker(width: CGFloat) -> some View {
+        let picker = Picker("New workspace layout", selection: $defaultLayout) {
+            Text("Dwindle").tag(DefaultRootLayoutChoice.container(.dwindle))
+            Text("Master").tag(DefaultRootLayoutChoice.container(.master))
+            Text("Tiles").tag(DefaultRootLayoutChoice.container(.tiles))
+            Text("Tabbed").tag(DefaultRootLayoutChoice.container(.tabGroup))
+            Text("Scrolling").tag(DefaultRootLayoutChoice.scrolling)
+        }
+        .labelsHidden()
+        .accessibilityLabel("New workspace layout")
+        .onChange(of: defaultLayout) { _, newValue in
+            persist(SettingsConfigEdit(
+                section: nil,
+                key: "default-root-container-layout",
+                renderedValue: "'\(newValue.rawValue)'",
+            ))
+        }
+
+        if width >= 340 {
+            picker.pickerStyle(.segmented)
+        } else {
+            picker.pickerStyle(.menu)
         }
     }
 
@@ -277,6 +299,7 @@ struct WorkspaceSidebarQuickSettingsView: View {
                 .font(.system(size: 11))
                 .foregroundStyle(sidebarColors.text(opacity: 0.58))
                 .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
