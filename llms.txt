@@ -1,0 +1,42 @@
+# WinMuxX
+
+> WinMuxX is a sidebar tiling window manager for macOS 26 or later: Dwindle by default, projects and workspaces in an always-available sidebar, tab groups, window borders, a window search palette, per-app rules, and layout recovery across restarts. It is a personal fork of WinMux (MIT), opened to power users. It moves ordinary windows through the Accessibility API — no SIP changes, no Screen Recording, no telemetry, no network requests, no automatic updater yet. Builds are signed with a local identity and are not notarized yet.
+
+Source, downloads, and docs: https://github.com/gfavaro/WinMuxX
+
+## Install
+
+- Requirements: macOS 26+, quit any other window manager first (AeroSpace, yabai, Rectangle, Magnet) — two managers moving the same windows fight.
+- Download the ZIP from https://github.com/gfavaro/WinMuxX/releases , move `WinMuxX.app` to `/Applications`.
+- Gatekeeper: right-click → Open on first launch, or `xattr -dr com.apple.quarantine /Applications/WinMuxX.app`.
+- Grant Accessibility in Privacy & Security › Accessibility (WinMuxX keeps running without it and explains the fix in Settings → General → Setup Check and its menu).
+- Optional CLI link: `ln -s /Applications/WinMuxX.app/Contents/MacOS/winmuxx-cli /opt/homebrew/bin/winmuxx`
+- Uninstall: quit the app, remove `/Applications/WinMuxX.app`, optionally `~/.config/winmuxx/` and `~/Library/Application Support/WinMux-GF/`, and the Accessibility entry. Full steps: docs/QUICK_START.md#uninstall.
+
+## Key facts
+
+- Config: `~/.config/winmuxx/winmux.toml` (TOML; UI drafts and raw editing both supported). State/recovery: `~/Library/Application Support/WinMux-GF/` (recovery journal mode `0600`).
+- CLI/socket: 52 commands over a private per-user socket in `$TMPDIR` (`com.gfavaro.winmuxx-gf.sock`, `0700`); socket-originated commands cannot execute shell commands. `winmuxx doctor` prints config path, permissions, displays, and detected conflicting window managers.
+- Layouts: dwindle (default), master, scrolling, tabbed; tab groups share a tile; lone-window width/alignment is configurable per display (ultrawide-friendly).
+- Workspaces: numbered slots renumber to follow sidebar position after drag/VoiceOver reorder (ADR-015); persistent named workspaces keep fixed slots; projects group workspaces across displays.
+- Recovery: windows return to their saved layout after restart/logout; the menu can restore original frames after a crash. Quit-time config/state writes are synchronous by design.
+- Floating by design: dialogs, sheets, settings panes, utility popovers, and apps that refuse resizing are classified and left alone.
+- Known limits: macOS 26+ only, not notarized, no auto-updates; multi-display, split-pane headers, cross-project search, and VoiceOver actions are implemented and unit-tested but not fully validated by eye/ear on the maintainer's single-display machine. See docs/KNOWN_ISSUES.md.
+- Privacy: Accessibility only, never Screen Recording; no telemetry or network requests; window titles used in memory — redact them before pasting `doctor` output into an issue. See SECURITY.md.
+
+## Docs map
+
+- README.md — pitch, install, first run
+- docs/QUICK_START.md — install, Gatekeeper, conflicts, won't-tile, uninstall
+- docs/KNOWN_ISSUES.md — platform limits, validation gaps, reporting checklist
+- SECURITY.md — permissions, network, persisted-data model, vulnerability reporting
+- docs/CONCEPTS.md — projects, workspaces, displays
+- docs/LAYOUTS.md , docs/WINDOWS.md — layouts, lone windows, tab groups, floating
+- docs/WORKSPACES.md , docs/SIDEBAR.md , docs/APPEARANCE.md — workspaces/displays, sidebar, borders
+- docs/SHORTCUTS.md , docs/COMMANDS.md — shortcuts, palette, full CLI reference
+- docs/CONFIGURATION.md — TOML reference
+- docs/MENU_BAR.md — menu, `doctor`, recovery
+- docs/ACCESSORY_WINDOWS.md — window classification (tile/float/ignore)
+- docs/RELIABILITY.md — retries, backups, IPC limits
+- docs/FORK.md — fork identity, signing, CI/release workflow (maintainer-facing)
+- CHANGELOG.md — release notes

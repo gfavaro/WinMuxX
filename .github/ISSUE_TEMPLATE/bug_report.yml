@@ -1,0 +1,44 @@
+name: Bug report
+description: Something behaves wrongly. Please check KNOWN_ISSUES first.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        WinMuxX requires **macOS 26+** and is not notarized yet (right-click → Open on first launch).
+        Before filing, skim [known issues](https://github.com/gfavaro/WinMuxX/blob/main/docs/KNOWN_ISSUES.md)
+        and make sure no other window manager is running — two managers moving the same windows fight.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: The trigger and the resulting behavior. What did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Smallest reliable sequence, including apps/layout involved.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version and system
+      description: "App version (menu or `winmuxx doctor` header), macOS version, number of displays, Apple silicon or Intel."
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: doctor output
+      description: |
+        Output of `winmuxx doctor`. Redact window titles, usernames and private paths first — see SECURITY.md.
+      render: text
+  - type: textarea
+    id: config
+    attributes:
+      label: Relevant config
+      description: Only the sections involved (bindings, layout, rules). Redact private paths/rule targets.
+      render: toml

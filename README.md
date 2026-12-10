@@ -42,16 +42,35 @@ compositor: it moves ordinary windows through the Accessibility API.
 
 ## Install
 
+**Requires macOS 26 or later.** WinMuxX is a personal fork opened to power
+users: expect rough edges, and please file issues with `winmuxx doctor` output
+attached (see [known issues](docs/KNOWN_ISSUES.md) first).
+
 1. Download the ZIP from [releases](https://github.com/gfavaro/WinMuxX/releases)
    and move `WinMuxX.app` to `/Applications`.
-2. Open it and grant **Accessibility** access when macOS asks. WinMuxX never asks
-   for Screen Recording.
-3. Optionally link the CLI. The link follows future updates; pick another
+2. Builds are not notarized yet, so Gatekeeper blocks the first launch. Either
+   right-click (or Control-click) the app and choose **Open**, then confirm, or
+   clear the quarantine flag once:
+
+   ```sh
+   xattr -dr com.apple.quarantine /Applications/WinMuxX.app
+   ```
+
+3. Grant **Accessibility** access when macOS asks (or in Settings → General →
+   Setup Check). WinMuxX never asks for Screen Recording. If the prompt never
+   appears, enable WinMuxX under Privacy & Security › Accessibility manually.
+4. Quit any other window manager (AeroSpace, yabai, Rectangle, Magnet, …)
+   before using WinMuxX — two managers moving the same windows fight. The
+   Setup Check warns about ones it detects.
+5. Optionally link the CLI. The link follows future updates; pick another
    directory in your `PATH` if you don't use Homebrew.
 
    ```sh
    ln -s /Applications/WinMuxX.app/Contents/MacOS/winmuxx-cli /opt/homebrew/bin/winmuxx
    ```
+
+There is no automatic updater yet: download new releases manually and replace
+the app. To uninstall, follow [Uninstall](docs/QUICK_START.md#uninstall).
 
 To build from source, run `make fork-build BUILD_NUMBER=<new-number>` and install
 `.release/WinMuxX.app` as described in [HACKING.md](HACKING.md). Fork builds use

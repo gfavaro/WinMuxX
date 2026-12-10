@@ -1,0 +1,23 @@
+name: Feature request
+description: Propose behavior that does not exist yet.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do that WinMuxX makes hard or impossible today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: The behavior you want, including how it should interact with layouts, displays, projects, and existing shortcuts if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Workarounds you tried (config, CLI, existing commands) and why they fall short.

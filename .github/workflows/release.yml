@@ -70,9 +70,13 @@ jobs:
         run: |
           set -euo pipefail
           version="$(tr -d '[:space:]' < VERSION)"
-          gh release create "$RELEASE_REF" ".release/WinMuxX-$version-$BUILD_NUMBER.zip" \
+          asset=".release/WinMuxX-$version-$BUILD_NUMBER.zip"
+          checksum_file="$asset.sha256"
+          shasum -a 256 "$asset" | awk '{print $1}' > "$checksum_file"
+          test "$(cat "$checksum_file")" = "$(shasum -a 256 "$asset" | awk '{print $1}')"
+          gh release create "$RELEASE_REF" "$asset" "$checksum_file" \
             --verify-tag --generate-notes --title "WinMuxX $version" \
-            --notes 'Personal fork build. Signed with the persistent WinMuxX identity, not notarized. Automatic updates are disabled.'
+            --notes 'Power-user build. Signed with the persistent WinMuxX identity, not notarized: right-click → Open on first launch (see README). Requires macOS 26+. Automatic updates are disabled — update manually. Verify the download with `shasum -a 256 -c WinMuxX-<version>-<build>.zip.sha256` against the published checksum.'
       - name: Remove signing keychain
         if: always()
         timeout-minutes: 2

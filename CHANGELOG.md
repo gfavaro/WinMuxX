@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Productization step 1 (public power-user release): README and Quick Start now state the macOS 26+ requirement, the un-notarized Gatekeeper steps, the quit-other-window-managers warning, and an Uninstall section. New docs/KNOWN_ISSUES.md (honest limits and reporting checklist), root SECURITY.md (permissions/network/persisted-data model), .github issue templates with a doctor-output prompt, and a root llms.txt for agent readers. The gf-v* release workflow now publishes a SHA-256 checksum sidecarnext to the ZIP and says how to verify it; script/release-notes.sh prints the manual-update checklist (no auto-updater yet).
+
 - Skip a tile whose window closed while the workspace was being laid out, instead of crashing with "Can't change weight if TreeNode doesn't have parent".
 - Add an `all-displays` menu-bar indicator that lists the workspace each display shows, the main display first, with the focused one in bold, beside the focused workspace's layout icon.
 - Add Send to… to the hover bar: a menu of workspaces and displays to move the window to; a floating window is tiled where it lands.

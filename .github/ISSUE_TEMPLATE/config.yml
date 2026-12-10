@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Documentation
+    url: https://github.com/gfavaro/WinMuxX/blob/main/docs/README.md
+    about: Start here — guides for layouts, workspaces, shortcuts, and configuration.
+  - name: Known issues
+    url: https://github.com/gfavaro/WinMuxX/blob/main/docs/KNOWN_ISSUES.md
+    about: Platform limits, validation gaps, and reporting checklist.
+  - name: Security policy
+    url: https://github.com/gfavaro/WinMuxX/blob/main/SECURITY.md
+    about: Permissions, network, and persisted-data model. Report vulnerabilities privately via Security Advisories.
