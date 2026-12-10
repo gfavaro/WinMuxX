@@ -67,6 +67,9 @@ enum MotionToken {
     static let panel = Animation.interactiveSpring(response: 0.24, dampingFraction: 0.88, blendDuration: 0.05)
     /// Direct-manipulation reorder: responsive, with just enough give to feel physical.
     static let reorder = Animation.interactiveSpring(response: 0.22, dampingFraction: 0.82, blendDuration: 0.04)
+    /// Neighboring cards opening/closing a landing slot: calmer than the drag
+    /// itself so the list settles instead of bouncing between slots.
+    static let reorderNeighbor = Animation.spring(response: 0.34, dampingFraction: 0.92, blendDuration: 0.05)
     /// Layout/state changes that are not pointer-driven.
     static let layout = Animation.spring(response: 0.32, dampingFraction: 0.88, blendDuration: 0.04)
 }

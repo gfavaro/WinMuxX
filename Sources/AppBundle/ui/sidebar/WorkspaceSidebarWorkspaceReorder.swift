@@ -17,10 +17,30 @@ struct WorkspaceSidebarReorderDragState: Equatable {
     var translation: CGSize = .zero
 }
 
+/// How far past a card's center the pointer must travel before the landing
+/// slot switches sides. Without this deadband, hovering near a boundary
+/// flips the preview back and forth and the neighboring cards bounce.
+let workspaceSidebarReorderHysteresis: CGFloat = 6
+
+func workspaceSidebarReorderPlaceAfter(
+    pointerY: CGFloat,
+    targetCenterY: CGFloat,
+    previous: WorkspaceSidebarReorderPreview?
+) -> Bool {
+    if let previous, abs(pointerY - targetCenterY) < workspaceSidebarReorderHysteresis {
+        return previous.placeAfter
+    }
+    return pointerY >= targetCenterY
+}
+
 /// The landing spot for `workspaceName` dragged to `pointer`, or nil when the pointer isn't
 /// over another workspace of the same project. A spot that leaves the order unchanged is nil too.
 @MainActor
-func workspaceSidebarReorderPreview(_ workspaceName: String, pointer: CGPoint) -> WorkspaceSidebarReorderPreview? {
+func workspaceSidebarReorderPreview(
+    _ workspaceName: String,
+    pointer: CGPoint,
+    previousPreview: WorkspaceSidebarReorderPreview? = nil
+) -> WorkspaceSidebarReorderPreview? {
     guard case .workspace(let targetName)? = workspaceSidebarDropTarget(at: pointer)?.kind,
           targetName != workspaceName,
           let source = Workspace.existing(byName: workspaceName),
@@ -29,7 +49,11 @@ func workspaceSidebarReorderPreview(_ workspaceName: String, pointer: CGPoint) -
           !source.isConfiguredPersistent, !target.isConfiguredPersistent,
           let rect = workspaceSidebarDropTarget(at: pointer)?.rect
     else { return nil }
-    let placeAfter = pointer.y >= rect.center.y
+    let placeAfter = workspaceSidebarReorderPlaceAfter(
+        pointerY: pointer.y,
+        targetCenterY: rect.center.y,
+        previous: previousPreview?.targetWorkspaceName == targetName ? previousPreview : nil,
+    )
     let shown = userFacingWorkspaces(orderedWorkspaces(in: source.projectId), focusedWorkspace: focus.workspace)
     guard let sourceIndex = shown.firstIndex(of: source), let targetIndex = shown.firstIndex(of: target) else { return nil }
     let landingIndex = placeAfter ? targetIndex + 1 : targetIndex
@@ -43,7 +67,11 @@ func updateSidebarWorkspaceReorder(_ workspaceName: String, pointer: CGPoint, tr
         workspaceName: workspaceName,
         translation: translation,
     )
-    var preview = workspaceSidebarReorderPreview(workspaceName, pointer: pointer)
+    var preview = workspaceSidebarReorderPreview(
+        workspaceName,
+        pointer: pointer,
+        previousPreview: TrayMenuModel.shared.workspaceSidebarReorderPreview,
+    )
     preview?.translation = translation
     if TrayMenuModel.shared.workspaceSidebarReorderPreview != preview {
         TrayMenuModel.shared.workspaceSidebarReorderPreview = preview

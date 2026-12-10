@@ -135,6 +135,7 @@ struct WorkspaceSidebarWorkspaceSection: View {
             .help(isInUseOnOtherDisplay ? inUseOnOtherDisplayText : workspaceTitle(workspace.displayName))
             .zIndex(isReorderDragSource ? 10 : (isDropTarget ? 1 : 0))
             .animation(reduceMotion ? nil : MotionToken.reorder, value: dragPreview)
+            .animation(reduceMotion ? nil : MotionToken.reorderNeighbor, value: reorderPreview)
             .animation(reduceMotion ? nil : MotionToken.layout, value: expansionProgress)
             .animation(reduceMotion ? workspaceSidebarReducedMotionHoverAnimation : workspaceSidebarHoverAnimation, value: isHovered)
             .animation(reduceMotion ? workspaceSidebarReducedMotionHoverAnimation : workspaceSidebarHoverAnimation, value: hoveredWindowId)
