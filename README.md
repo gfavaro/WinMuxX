@@ -19,10 +19,12 @@
   <img src="site/assets/compact.jpg" width="49%" alt="The same windows beside the collapsed sidebar rail">
 </p>
 
-WinMuxX tiles your windows, groups them into projects and workspaces, and keeps
-them one glance away in a sidebar. It is a personal fork by gfavaro, based on
-[ZimengXiong/WinMux](https://github.com/ZimengXiong/WinMux). It is not a
-compositor: it moves ordinary windows through the Accessibility API.
+WinMuxX is a native macOS tiling window manager built around a persistent sidebar. It groups windows into projects and workspaces, tiles them with Dwindle by default, and restores layouts after restart or crash. It is a personal fork by gfavaro, based on
+[ZimengXiong/WinMux](https://github.com/ZimengXiong/WinMux).
+
+Status: daily-use personal fork, opened to power users. Expect rough edges.
+
+> It is not a compositor. macOS draws every window; WinMuxX moves ordinary windows through the Accessibility API. Private APIs are used only for optional borders and workspace swipes, with fallbacks where available.
 
 ## Highlights
 
@@ -69,8 +71,7 @@ attached (see [known issues](docs/KNOWN_ISSUES.md) first).
    ln -s /Applications/WinMuxX.app/Contents/MacOS/winmuxx-cli /opt/homebrew/bin/winmuxx
    ```
 
-There is no automatic updater yet: download new releases manually and replace
-the app. To uninstall, follow [Uninstall](docs/QUICK_START.md#uninstall).
+There is no automatic updater yet: download new releases manually, verify the published SHA-256 sidecar when present, and replace the app. To uninstall, follow [Uninstall](docs/QUICK_START.md#uninstall).
 
 To build from source, run `make fork-build BUILD_NUMBER=<new-number>` and install
 `.release/WinMuxX.app` as described in [HACKING.md](HACKING.md). Fork builds use
@@ -79,28 +80,28 @@ upstream updates disabled. The upstream Homebrew cask installs WinMux, not WinMu
 
 ## First run
 
+WinMuxX writes `~/.config/winmuxx/winmux.toml` on first launch. Without Accessibility permission it stays running, does not tile, and explains the fix in Setup Check and the menu.
+
 1. Open two ordinary windows. WinMuxX tiles them in the current workspace.
-2. Use the sidebar to switch workspaces and projects.
-3. Open **Settings** from the WinMuxX menu. Everyday pages are always visible;
-   Automation and Configuration sit under Advanced. **Find settings** searches by
-   name, TOML key or description.
-4. If something misbehaves, open Settings → General → **Setup Check**, or run
-   `winmuxx doctor`.
+2. Hover the screen edge to reveal the sidebar; drag workspace headers to reorder them and double-click a header to rename it.
+3. Use the sidebar’s **Quick Settings** gear for everyday controls: layout, pause/resume, borders, automatic tiling, focus-follows-pointer, workspace swipe, Setup Check, and a link to full Settings.
+4. Open **Settings** from the WinMuxX menu for detailed configuration. Everyday pages are always visible; Automation and Config & Reference sit under Advanced. **Find settings** searches by name, TOML key, or description.
+5. If something misbehaves, open Settings → General → **Setup Check**, or run `winmuxx doctor`.
 
 Run `winmuxx --help` for every CLI command, or `winmuxx <command> --help` for one.
 Help works without the app running. The [command guide](docs/COMMANDS.md) groups them.
 
 | Settings page | What it controls |
 | --- | --- |
-| General | Start at login, automatic configuration reload |
+| General | Setup Check, pause/resume, start at login, config reload |
 | Workspaces | Persistent names and order, project deletion, workspace shortcuts |
-| Layout & Input | New-window behavior, layout, ultrawide width, pointer focus, tab strips |
+| Windows & Layout | New-window behavior, layout, ultrawide width, pointer focus, tab strips |
 | Displays | Workspace-to-monitor assignment and display settings |
 | Sidebar | Visibility, placement, widths, display mode, clock |
 | Appearance | Glass or solid style, menu-bar indicator, motion, spacing, borders |
 | Shortcuts | Presets and editable window-management shortcuts |
 | Automation | Startup and event commands |
-| Configuration | Full TOML editor with validation and reference |
+| Config & Reference | Full TOML editor with validation and reference |
 
 Settings writes the same TOML file the app reads and applies changes through
 configuration reload. Drafts survive page switches, and a failed save can be

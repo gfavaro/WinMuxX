@@ -4,6 +4,8 @@ WinMuxX groups work into **projects**, each with its own **workspaces**. A
 workspace holds a tree of tiled windows and containers; containers arrange their
 windows as tiles or tabs. Floating windows keep their own position above the tiles.
 
+The sidebar is the everyday control surface: workspaces and windows for navigation, project dots for context, status/clock when enabled, and a Quick Settings gear for common controls. Detailed configuration remains in the full Settings window.
+
 | Term | Meaning |
 | --- | --- |
 | Project | A set of workspaces you switch between in the sidebar |

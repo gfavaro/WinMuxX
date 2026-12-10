@@ -227,9 +227,4 @@ workspace is on that display.
 
 ## Everyday settings
 
-General lets you pause or resume window management and open the configuration
-editor. Layout & Input offers a gap preview, shared gap presets, and common
-sizes for lone windows and fullscreen. Customize gaps edits each axis and edge.
-Shared gap presets preserve per-display overrides. In Automation → Rules, use
-Add Rule to start with app routing or floating, then review the draft before
-creating the rule.
+General leads with Setup Check, then pause/resume and everyday startup behavior. Windows & Layout offers a gap preview, shared gap presets, and common sizes for lone windows and fullscreen. Customize gaps edits each axis and edge. Shared gap presets preserve per-display overrides. The sidebar also exposes a small Quick Settings pane for layout, pause/resume, borders, automatic tiling, focus-follows-pointer, workspace swipe, Setup Check, and a link to full Settings. In Automation → Rules, use Add Rule to start with app routing or floating, then review the draft before creating the rule.
