@@ -840,13 +840,15 @@ final class WorkspaceNamingTest: XCTestCase {
         setWorkspaceGoShortcut(workspaceName: "5", notation: "alt-w", model: model)
         await drainGoShortcutSaves(model)
         XCTAssertTrue(parseConfig(text()).errors.isEmpty, "\(parseConfig(text()).errors)")
-        XCTAssertTrue(text().contains("alt-w = \"workspace 5\""), text())
+        XCTAssertTrue(text().contains("alt-w = \"workspace --name 5\""), text())
         XCTAssertEqual(workspaceOwnedGoShortcutNotation(workspaceName: "5", model: model), "alt-w")
         XCTAssertTrue(findDirectWorkspaceTarget(named: "5", from: workspace) === workspace)
+        // The recorded binding pins the internal name, bypassing positional resolution.
+        XCTAssertTrue(text().contains("workspace --name 5"), text())
 
         setWorkspaceGoShortcut(workspaceName: "5", notation: "alt-k", model: model)
         await drainGoShortcutSaves(model)
-        XCTAssertTrue(text().contains("alt-k = \"workspace 5\""), text())
+        XCTAssertTrue(text().contains("alt-k = \"workspace --name 5\""), text())
         XCTAssertFalse(text().contains("alt-w"), text())
         XCTAssertEqual(workspaceOwnedGoShortcutNotation(workspaceName: "5", model: model), "alt-k")
 

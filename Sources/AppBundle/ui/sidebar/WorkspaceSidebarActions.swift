@@ -405,12 +405,21 @@ private func workspaceSidebarDropPreviewTabs(
     }
 }
 
-/// The Go command a sidebar shortcut for this workspace runs, by internal
-/// name (labels and positions change; identity does not).
+/// The Go commands a sidebar shortcut for this workspace may run, canonical.
+/// The primary form pins the internal name (`--name` bypasses positional
+/// resolution, so `workspace --name 3` means the workspace named 3 even when
+/// it is not the third space); the plain form is the legacy variant bindings
+/// recorded before it, still recognised as owned so they replace cleanly.
+@MainActor
+private func workspaceGoCommands(_ workspaceName: String) -> [String] {
+    let plain = workspaceCommand(workspaceName, kind: .switchTo)
+    let named = "workspace --name " + String(plain.dropFirst("workspace ".count))
+    return [named, plain].map { canonicalConfigCommandScript($0) ?? $0 }
+}
+
 @MainActor
 private func workspaceGoCommand(_ workspaceName: String) -> String {
-    let script = workspaceCommand(workspaceName, kind: .switchTo)
-    return canonicalConfigCommandScript(script) ?? script
+    workspaceGoCommands(workspaceName)[0]
 }
 
 /// The shortcut this workspace owns outright (`workspace <name>`), as opposed
@@ -419,9 +428,9 @@ private func workspaceGoCommand(_ workspaceName: String) -> String {
 /// workspace's Go binding is classified as a workspace binding there.
 @MainActor
 func workspaceOwnedGoShortcutNotation(workspaceName: String, model: ShortcutSettingsModel) -> String? {
-    let command = workspaceGoCommand(workspaceName)
+    let commands = workspaceGoCommands(workspaceName)
     return config.modes[mainModeId]?.bindings.values.first {
-        $0.commands.count == 1 && canonicalConfigCommandScript($0.commands.prettyDescription) == command
+        $0.commands.count == 1 && commands.contains(canonicalConfigCommandScript($0.commands.prettyDescription) ?? "")
     }?.descriptionWithKeyNotation
 }
 
@@ -433,12 +442,13 @@ func workspaceOwnedGoShortcutNotation(workspaceName: String, model: ShortcutSett
 @MainActor
 func setWorkspaceGoShortcut(workspaceName: String, notation: String?, model: ShortcutSettingsModel = .shared) {
     model.reload()
+    let commands = workspaceGoCommands(workspaceName)
     let command = workspaceGoCommand(workspaceName)
     let ownedNotation = workspaceOwnedGoShortcutNotation(workspaceName: workspaceName, model: model)
     if let notation {
         if ownedNotation == notation { return }
         if let clash = config.modes[mainModeId]?.bindings.values.first(where: { $0.descriptionWithKeyNotation == notation }),
-           canonicalConfigCommandScript(clash.commands.prettyDescription) != command {
+           !commands.contains(canonicalConfigCommandScript(clash.commands.prettyDescription) ?? "") {
             MessageModel.shared.message = Message(
                 description: "Shortcut already in use",
                 body: "\(displayBindingNotation(notation)) already runs \(clash.commands.prettyDescription).",
@@ -449,7 +459,7 @@ func setWorkspaceGoShortcut(workspaceName: String, notation: String?, model: Sho
         return
     }
     var rows = model.customBindings(kind: .chord).filter {
-        canonicalConfigCommandScript($0.command) != command
+        !commands.contains(canonicalConfigCommandScript($0.command) ?? "")
     }
     if let notation {
         rows.append(ShortcutSettingsModel.Summary(id: "binding:\(notation)", notation: notation, command: command))

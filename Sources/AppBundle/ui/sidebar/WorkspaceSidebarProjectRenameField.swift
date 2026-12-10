@@ -232,7 +232,7 @@ struct WorkspaceSidebarWorkspaceRenameField: View {
             }
 
             HStack(spacing: 6) {
-                Text("Go shortcut")
+                Text("Shortcut")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(sidebarColors.text(opacity: 0.7))
                 ShortcutRecorderView(
