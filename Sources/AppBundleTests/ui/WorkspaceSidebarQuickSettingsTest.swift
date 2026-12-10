@@ -23,4 +23,11 @@ final class WorkspaceSidebarQuickSettingsTest: XCTestCase {
             .workspaces,
         )
     }
+
+    func testQuickSettingsOnlyRevealsAtExpandedThreshold() {
+        XCTAssertEqual(workspaceSidebarQuickSettingsOpacity(expansionProgress: 0), 0)
+        XCTAssertEqual(workspaceSidebarQuickSettingsOpacity(expansionProgress: workspaceSidebarRowsRevealProgress - 0.01), 0)
+        XCTAssertEqual(workspaceSidebarQuickSettingsOpacity(expansionProgress: workspaceSidebarRowsRevealProgress), 1)
+        XCTAssertEqual(workspaceSidebarQuickSettingsOpacity(expansionProgress: 1), 1)
+    }
 }

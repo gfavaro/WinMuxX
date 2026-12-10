@@ -79,10 +79,10 @@ extension WorkspaceSidebarView {
                 )
             }
 
-            if !isCompact {
+            if !isCompact, !showsQuickSettings {
                 WorkspaceSidebarQuickSettingsFooterControl(
                     isSelected: showsQuickSettings,
-                    onToggle: { setQuickSettingsVisible(!showsQuickSettings) },
+                    onToggle: { setQuickSettingsVisible(true) },
                 )
             }
         }

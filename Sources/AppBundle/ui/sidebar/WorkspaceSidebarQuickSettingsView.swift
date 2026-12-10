@@ -13,6 +13,12 @@ func workspaceSidebarQuickSettingsDecision(isCompact: Bool, showsQuickSettings: 
     return showsQuickSettings ? .quickSettings : .workspaces
 }
 
+/// Quick Settings follows the same reveal threshold as expanded workspace
+/// rows: below it the pane is neither shown nor interactive.
+func workspaceSidebarQuickSettingsOpacity(expansionProgress: CGFloat) -> Double {
+    expansionProgress >= workspaceSidebarRowsRevealProgress ? 1 : 0
+}
+
 struct WorkspaceSidebarQuickSettingsFooterControl: View {
     @SidebarColors var sidebarColors: WorkspaceSidebarPalette
     let isSelected: Bool
@@ -51,6 +57,7 @@ struct WorkspaceSidebarQuickSettingsFooterControl: View {
 struct WorkspaceSidebarQuickSettingsView: View {
     @SidebarColors var sidebarColors: WorkspaceSidebarPalette
     let sectionWidth: CGFloat
+    var expansionProgress: CGFloat = 1
     let onClose: () -> Void
 
     @State private var defaultLayout = config.defaultRootLayoutChoice
@@ -64,12 +71,14 @@ struct WorkspaceSidebarQuickSettingsView: View {
         GeometryReader { proxy in
             quickSettingsContent(width: proxy.size.width)
         }
+        .opacity(workspaceSidebarQuickSettingsOpacity(expansionProgress: expansionProgress))
+        .allowsHitTesting(expansionProgress >= workspaceSidebarRowsRevealProgress)
     }
 
     private func quickSettingsContent(width: CGFloat) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 5) {
                     Button(action: onClose) {
                         HStack(spacing: 4) {
                             Image(systemName: "chevron.left")
@@ -85,10 +94,8 @@ struct WorkspaceSidebarQuickSettingsView: View {
                     .accessibilityLabel("Back to workspaces")
                     .accessibilityHint("Escape also returns to workspaces")
 
-                    Spacer(minLength: 0)
-
                     Text("Quick Settings")
-                        .font(.system(size: 15, weight: .bold))
+                        .font(.system(size: 17, weight: .bold))
                         .foregroundStyle(sidebarColors.foreground)
                         .lineLimit(1)
                         .truncationMode(.tail)

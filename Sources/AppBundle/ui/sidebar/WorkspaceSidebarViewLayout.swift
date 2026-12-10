@@ -53,9 +53,10 @@ extension WorkspaceSidebarView {
                 )
             }
 
-            if !isCompact, showsQuickSettings {
+            if expansionProgress >= workspaceSidebarRowsRevealProgress, showsQuickSettings {
                 WorkspaceSidebarQuickSettingsView(
                     sectionWidth: workspaceSidebarSectionWidth(expansionProgress, layout: snapshot.configuration),
+                    expansionProgress: expansionProgress,
                     onClose: { setQuickSettingsVisible(false) },
                 )
                 .frame(maxHeight: .infinity, alignment: .topLeading)
