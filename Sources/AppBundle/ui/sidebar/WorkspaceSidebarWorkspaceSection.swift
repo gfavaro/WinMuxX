@@ -84,16 +84,6 @@ struct WorkspaceSidebarWorkspaceSection: View {
             .frame(width: sectionWidth, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
             .clipped()
-            .opacity(compactFocusOpacity * (isReorderDragSource ? 1 : (isAnyReorderActive ? 0.82 : 1)))
-            .offset(
-                x: (reorderDragTranslation?.width ?? 0) + reorderReleaseOffset.width,
-                y: (reorderDragTranslation?.height ?? 0) + reorderReleaseOffset.height + reorderNeighborOffset,
-            )
-            .scaleEffect(reduceMotion || !isReorderDragSource ? 1 : 1.03)
-            .rotationEffect(
-                .degrees(reduceMotion || !isReorderDragSource ? 0 : workspaceSidebarReorderTiltDegrees(velocityY: reorderDragVelocityY)),
-                anchor: .center,
-            )
             .onChange(of: reorderDragTranslation) { handleReorderDragTranslationChange($0) }
             .contentShape(Rectangle())
             .contextMenu {
@@ -144,23 +134,6 @@ struct WorkspaceSidebarWorkspaceSection: View {
             ))
             .help(isInUseOnOtherDisplay ? inUseOnOtherDisplayText : workspaceTitle(workspace.displayName))
             .zIndex(isReorderDragSource ? 10 : (isDropTarget ? 1 : 0))
-            // Shadow inside the animations modifier so lift/drop animates it.
-            .shadow(
-                color: isReorderDragSource
-                    ? sidebarColors.foreground.opacity(0.28)
-                    : (isDropTarget ? sidebarColors.foreground.opacity(0.16) : .clear),
-                radius: isReorderDragSource ? 16 : (isDropTarget ? 12 : 0),
-                y: isReorderDragSource ? 8 : 0,
-            )
-            .modifier(WorkspaceSidebarSectionAnimations(
-                dragPreview: dragPreview,
-                reorderPreview: reorderPreview,
-                reorderNeighborOffset: reorderNeighborOffset,
-                reorderNeighborDelay: reorderNeighborDelay,
-                isReorderDragSource: isReorderDragSource,
-                isReorderActive: isAnyReorderActive,
-                expansionProgress: expansionProgress,
-            ))
             .animation(reduceMotion ? workspaceSidebarReducedMotionHoverAnimation : workspaceSidebarHoverAnimation, value: isHovered)
             .animation(reduceMotion ? workspaceSidebarReducedMotionHoverAnimation : workspaceSidebarHoverAnimation, value: hoveredWindowId)
             .animation(reduceMotion ? workspaceSidebarReducedMotionHoverAnimation : workspaceSidebarHoverAnimation, value: hoveredTabGroupId)
@@ -192,11 +165,38 @@ struct WorkspaceSidebarWorkspaceSection: View {
                         value: emitsDropTarget ? [WorkspaceSidebarDropTargetFrame(
                             kind: .workspace(workspace.name),
                             frame: geometry.frame(in: .named("workspaceSidebarContent"))
-                                .offsetBy(dx: 0, dy: -reorderNeighborOffset),
+                                .offsetBy(
+                                    dx: -((reorderDragTranslation?.width ?? 0) + reorderReleaseOffset.width),
+                                    dy: -((reorderDragTranslation?.height ?? 0) + reorderReleaseOffset.height + reorderNeighborOffset),
+                                ),
                         )] : [],
                     )
                 }
             }
+            // Outermost: opacity/shadow/offset/scale/tilt wrap the ENTIRE
+            // card including its backgrounds, so a carried card travels as
+            // one piece instead of leaving its background shell behind.
+            .modifier(WorkspaceSidebarSectionAnimations(
+                dragPreview: dragPreview,
+                reorderPreview: reorderPreview,
+                reorderNeighborOffset: reorderNeighborOffset,
+                reorderNeighborDelay: reorderNeighborDelay,
+                isReorderDragSource: isReorderDragSource,
+                isReorderActive: isAnyReorderActive,
+                expansionProgress: expansionProgress,
+                carriedOffset: CGSize(
+                    width: (reorderDragTranslation?.width ?? 0) + reorderReleaseOffset.width,
+                    height: (reorderDragTranslation?.height ?? 0) + reorderReleaseOffset.height + reorderNeighborOffset,
+                ),
+                opacityFactor: compactFocusOpacity * (isReorderDragSource ? 1 : (isAnyReorderActive ? 0.82 : 1)),
+                liftScale: reduceMotion || !isReorderDragSource ? 1 : 1.03,
+                tiltDegrees: reduceMotion || !isReorderDragSource ? 0 : workspaceSidebarReorderTiltDegrees(velocityY: reorderDragVelocityY),
+                shadowColor: isReorderDragSource
+                    ? sidebarColors.foreground.opacity(0.28)
+                    : (isDropTarget ? sidebarColors.foreground.opacity(0.16) : .clear),
+                shadowRadius: isReorderDragSource ? 16 : (isDropTarget ? 12 : 0),
+                shadowY: isReorderDragSource ? 8 : 0,
+            ))
     }
 }
 /// Double-click = a previous header click less than 0.4s ago (pure/testable).
