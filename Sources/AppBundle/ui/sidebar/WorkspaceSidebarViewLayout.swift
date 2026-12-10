@@ -56,7 +56,7 @@ extension WorkspaceSidebarView {
             if !isCompact, showsQuickSettings {
                 WorkspaceSidebarQuickSettingsView(
                     sectionWidth: workspaceSidebarSectionWidth(expansionProgress, layout: snapshot.configuration),
-                    onClose: { showsQuickSettings = false },
+                    onClose: { setQuickSettingsVisible(false) },
                 )
                 .frame(maxHeight: .infinity, alignment: .topLeading)
             } else {

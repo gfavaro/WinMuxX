@@ -78,15 +78,36 @@ extension WorkspaceSidebarView {
         WorkspaceSidebarPanel.panel(for: snapshot.targetMonitorScopeId)
     }
 
+    func setQuickSettingsVisible(_ visible: Bool) {
+        guard visible != showsQuickSettings || visible else { return }
+        showsQuickSettings = visible
+        if visible {
+            currentPanel()?.beginInlineTextEditing(
+                locksExpansion: true,
+                cancelsOnPointerExit: false,
+                activatesWindow: false,
+                onCancel: { showsQuickSettings = false },
+                onKeyDown: { key in
+                    if case .cancel = key {
+                        showsQuickSettings = false
+                        currentPanel()?.endInlineTextEditing()
+                    }
+                },
+            )
+        } else {
+            currentPanel()?.endInlineTextEditing()
+        }
+    }
+
     func beginSidebarSearchIfNeeded(panel: WorkspaceSidebarPanel? = nil) {
-        guard renamingProjectId == nil, renamingWorkspaceName == nil, !isSearchEditing else { return }
+        guard !showsQuickSettings, renamingProjectId == nil, renamingWorkspaceName == nil, !isSearchEditing else { return }
         guard snapshot.visibleWidth > snapshot.configuration.collapsedWidth + 0.5 || isSidebarExpanding else { return }
         let editingPanel = panel ?? currentPanel() ?? WorkspaceSidebarPanel.shared
         adoptCommandSidebarSearchIfNeeded(panel: editingPanel)
     }
 
     func adoptCommandSidebarSearchIfNeeded(panel editingPanel: WorkspaceSidebarPanel) {
-        guard renamingProjectId == nil, renamingWorkspaceName == nil else { return }
+        guard !showsQuickSettings, renamingProjectId == nil, renamingWorkspaceName == nil else { return }
         let startsEditing = !isSearchEditing || searchEditingPanel !== editingPanel
         if startsEditing {
             isSearchEditing = true
