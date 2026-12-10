@@ -185,7 +185,7 @@ func moveWorkspaceInOrder(_ workspace: Workspace, before target: Workspace?) -> 
     adoptPresentedWorkspaceOrder(projectId)
     let numbered = automaticWorkspaceDisplayIndices(in: projectId, focusedWorkspace: focus.workspace)
     runtime.workspaces.reorderProjectWorkspaces(projectId, leading: order)
-    renumberReorderedWorkspaces(in: projectId, previouslyNumbered: numbered)
+    renumberReorderedWorkspaces(in: projectId, previouslyNumbered: numbered, order: order)
     schedulePersistedFrozenWorldSave()
     return orderedWorkspaces(in: projectId).map(\.id) != before
 }

@@ -116,11 +116,15 @@ func stabilizeWorkspaceNumbers(in projectId: WorkspaceProjectId) {
     }
 }
 
-/// After an explicit reorder, assign numbered slots in presentation order.
+/// After an explicit reorder, assign numbered slots in the new order.
 /// Fixed and explicitly named numeric identities retain their reservations.
+/// The order is the caller's applied registry order, not a re-query:
+/// orderedWorkspaces now sorts by the numbers being replaced, which would
+/// renumber in the old sequence and undo the move.
 @MainActor
-func renumberReorderedWorkspaces(in projectId: WorkspaceProjectId, previouslyNumbered: [WorkspaceId: Int]) {
-    let workspaces = orderedWorkspaces(in: projectId)
+func renumberReorderedWorkspaces(in projectId: WorkspaceProjectId, previouslyNumbered: [WorkspaceId: Int], order: [WorkspaceId]) {
+    let workspaces = order.compactMap { runtime.workspaces.workspaceById[$0] }
+        .filter { $0.projectId == projectId && !$0.isArchived }
     var reserved = Set(workspaces.filter { $0.isConfiguredPersistent || !$0.usesAutomaticDisplayName }
         .compactMap { parsePositiveWorkspaceDisplayIndex($0.name) })
     for workspace in workspaces where !workspace.isConfiguredPersistent &&

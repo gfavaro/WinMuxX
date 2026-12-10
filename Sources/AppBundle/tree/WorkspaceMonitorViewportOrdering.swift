@@ -149,7 +149,10 @@ private func orderWorkspacesByDisplayIndex(_ workspaces: [Workspace], useLegacyL
     if !persistent.isEmpty {
         return persistent + orderWorkspacesByDisplayIndex(workspaces.filter { !$0.isConfiguredPersistent }, useLegacyLiveIndices: useLegacyLiveIndices)
     }
-    guard workspaces.contains(where: { $0.restoredDisplayIndex != nil }) else { return workspaces }
+    // Sort by display index unconditionally: gating on restored indices made
+    // presentation fall back to registry order after adoption cleared them,
+    // while labels kept stale stable numbers — scrambling sidebar numbering
+    // (e.g. 6, 1, 3, 4, 5, 2) whenever numbers drifted from positions.
     let legacyIndices = useLegacyLiveIndices
         ? workspaces.first.map { automaticWorkspaceDisplayIndices(in: $0.projectId) } ?? [:]
         : [:]
