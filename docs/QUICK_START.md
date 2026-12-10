@@ -35,7 +35,7 @@ Settings → General → **Setup Check** and in its menu.
 1. Open two ordinary windows. WinMuxX tiles them in the current workspace.
 2. Hover the screen edge to reveal the sidebar; click a workspace or project to switch.
 3. Drag a workspace header to reorder it; double-click a header to rename it.
-4. Use the sidebar’s **Quick Settings** gear for layout, pause/resume, borders, automatic tiling, focus-follows-pointer, workspace swipe, and Setup Check.
+4. Use the sidebar’s **Quick Settings** gear for layout, pause/resume, borders, automatic tiling, focus-follows-pointer, window animations, and Setup Check.
 5. Open **Settings** from the WinMuxX menu for detailed configuration.
 
 ## 4. If a window won't tile

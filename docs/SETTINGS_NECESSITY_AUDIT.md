@@ -54,7 +54,7 @@ Tier column refers to SETTINGS_TIERING.md placement after Steps 1–2.
 | `accent-color` | A | Keep | Personalization anchor for borders/tabs/indicators. |
 | `menu-bar.indicator` | B | Keep | Defines what the status item shows. |
 | `menu-bar.icon-appearance` | B | Keep | Only meaningful with icon indicator; correctly conditional. |
-| `animations.enabled` | B | Keep | Motion on/off; Reduce Motion also respected. |
+| `animations.enabled` | B | Keep | Motion on/off; Reduce Motion also respected. Quick Settings mirror (swapped in for workspace swipe). |
 | `animations.duration-ms` | B | Keep | One knob, obvious effect. |
 | `borders.enabled` | A | Keep | Mirrored in Quick Settings. |
 | `borders.width` | B | Keep | Previewed live. |
@@ -100,7 +100,7 @@ Tier column refers to SETTINGS_TIERING.md placement after Steps 1–2.
 ### Workspaces / Shortcuts / Automation
 | Key | Tier | Verdict | Evidence |
 | --- | --- | --- | --- |
-| `workspace-swipe.enabled` (+ axis picker) | A | Keep | Quick Settings mirror; axis is one picker. |
+| `workspace-swipe.enabled` (+ axis picker) | A | Keep | Settings Workspaces page (gesture section); axis is one picker. |
 | `persistent-workspaces` | B | Keep | Core setup task; GUI list field is adequate. |
 | `shortcuts-preset` | A | Keep | First-run choice (Custom/Rectangle). |
 | `modifiers.alt/cmd/ctrl/shift` | C | Keep TOML | Implemented Step 2. |

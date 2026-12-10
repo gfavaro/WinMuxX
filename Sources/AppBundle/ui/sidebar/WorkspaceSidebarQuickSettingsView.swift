@@ -74,7 +74,7 @@ struct WorkspaceSidebarQuickSettingsView: View {
     @State private var bordersEnabled = config.windowBorders.enabled
     @State private var focusFollowsMouse = config.focusFollowsMouse
     @State private var automaticallyTileNewWindows = config.automaticallyTileNewWindows
-    @State private var workspaceSwipeEnabled = config.workspaceSwipe.enabled
+    @State private var animationsEnabled = config.animations.enabled
     @State private var setupItems: [SetupCheckItem] = []
 
     var body: some View {
@@ -160,10 +160,10 @@ struct WorkspaceSidebarQuickSettingsView: View {
                         onChange: { persistBool(section: nil, key: "focus-follows-mouse", value: focusFollowsMouse) },
                     )
                     toggleRow(
-                        title: "Three-finger workspace swipe",
-                        help: "Switch workspaces with a three-finger vertical swipe",
-                        isOn: $workspaceSwipeEnabled,
-                        onChange: { persistBool(section: "workspace-swipe", key: "enabled", value: workspaceSwipeEnabled) },
+                        title: "Window animations",
+                        help: "Glide windows into their tiles; off moves them instantly",
+                        isOn: $animationsEnabled,
+                        onChange: { persistBool(section: "animations", key: "enabled", value: animationsEnabled) },
                     )
                 }
 
@@ -355,7 +355,7 @@ struct WorkspaceSidebarQuickSettingsView: View {
         bordersEnabled = config.windowBorders.enabled
         focusFollowsMouse = config.focusFollowsMouse
         automaticallyTileNewWindows = config.automaticallyTileNewWindows
-        workspaceSwipeEnabled = config.workspaceSwipe.enabled
+        animationsEnabled = config.animations.enabled
         setupItems = setupCheckItems(.current)
     }
 
