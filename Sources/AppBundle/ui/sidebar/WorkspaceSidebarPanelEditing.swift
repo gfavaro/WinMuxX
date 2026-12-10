@@ -128,7 +128,6 @@ extension WorkspaceSidebarPanel {
     }
 
     func endInlineTextEditing() {
-        inlineShortcutCapture = nil
         guard inlineTextEditingActive else { return }
         debugLog(.sidebarRename, "endInlineTextEditing isKey=\(isKeyWindow) firstResponder=\(String(describing: firstResponder))")
         inlineTextEditingActive = false

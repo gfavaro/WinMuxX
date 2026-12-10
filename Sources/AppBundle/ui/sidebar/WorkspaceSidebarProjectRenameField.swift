@@ -210,6 +210,7 @@ struct WorkspaceSidebarWorkspaceRenameField: View {
     let onCancel: @MainActor @Sendable () -> Void
     @State private var shortcutNotation: String?
     @State private var isCapturingShortcut = false
+    @State private var captureMonitor: Any?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -237,21 +238,14 @@ struct WorkspaceSidebarWorkspaceRenameField: View {
                 Text("Shortcut")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(sidebarColors.text(opacity: 0.7))
-                Button(action: toggleShortcutCapture) {
-                    Text(isCapturingShortcut
+                ShortcutCaptureButton(
+                    title: isCapturingShortcut
                         ? "Press keys… (Esc cancels)"
-                        : shortcutNotation.map { displayBindingNotation($0) } ?? "Record…")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(sidebarColors.foreground)
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity, minHeight: 24)
-                        .background {
-                            RoundedRectangle(cornerRadius: workspaceSidebarRowCornerRadius, style: .continuous)
-                                .fill(sidebarColors.foreground.opacity(isCapturingShortcut ? 0.22 : 0.12))
-                        }
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
+                        : shortcutNotation.map { displayBindingNotation($0) } ?? "Record…",
+                    isCapturing: isCapturingShortcut,
+                    onMouseDown: { toggleShortcutCapture() },
+                )
+                .frame(maxWidth: .infinity, minHeight: 24)
                 .help("Record a shortcut that jumps to this workspace")
                 .accessibilityLabel("Go shortcut for workspace \(workspaceName)")
                 .accessibilityHint(isCapturingShortcut ? "Press a shortcut chord, or Escape to cancel" : "Activate, then press a shortcut chord")
@@ -276,52 +270,92 @@ struct WorkspaceSidebarWorkspaceRenameField: View {
             debugLog(.sidebarRename, "workspaceRenameField onAppear workspace=\(workspaceName) text=\(text)")
         }
         .onDisappear {
+            disarmShortcutCapture()
             debugLog(.sidebarRename, "workspaceRenameField onDisappear workspace=\(workspaceName) text=\(text)")
             WorkspaceSidebarPanel.activeInlineTextEditingPanel?.endInlineTextEditing()
         }
     }
 
-    /// Capture is handled by the panel's keyDown, not a recorder view: in a
-    /// nonactivating panel a recorder can enter its recording state while
-    /// another app owns the keyboard and then never receive chords or
-    /// Escape. Arming activates the app and keys the panel first, so the
-    /// next chord (or Escape) deterministically reaches the handler.
+    /// Capture runs on a local event monitor, not a recorder view and not
+    /// the panel's keyDown: in a nonactivating panel a recorder can enter
+    /// its recording state while another app owns the keyboard and then
+    /// never receive chords or Escape, and window keyDown dispatch reaches
+    /// the text field first anyway. Arming activates the app and keys the
+    /// panel, then the monitor consumes the next chord (or Escape) before
+    /// any responder sees it — keys cannot leak into the label field.
     @MainActor
     private func toggleShortcutCapture() {
         if isCapturingShortcut {
             disarmShortcutCapture()
             return
         }
-        guard let panel = WorkspaceSidebarPanel.activeInlineTextEditingPanel else { return }
         NSApp.activate(ignoringOtherApps: true)
-        panel.makeKeyAndOrderFront(nil)
+        WorkspaceSidebarPanel.activeInlineTextEditingPanel?.makeKeyAndOrderFront(nil)
         isCapturingShortcut = true
-        panel.inlineShortcutCapture = { [self] event in
-            if event.keyCode == 53 {
-                disarmShortcutCapture()
-                return true
-            }
+        captureMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [self] event in
+            let keyCode = event.keyCode
             let modifiers = event.modifierFlags.intersection([.option, .command, .control, .shift])
-            guard !modifiers.isEmpty else { return true }
-            let shortcut = MASShortcut(keyCode: Int(event.keyCode), modifierFlags: modifiers)
-            guard let notation = notation(from: shortcut) else { return true }
-            if setWorkspaceGoShortcut(workspaceName: workspaceName, notation: notation) {
-                shortcutNotation = notation
+            MainActor.assumeIsolated {
+                if keyCode == 53 {
+                    disarmShortcutCapture()
+                    return
+                }
+                guard !modifiers.isEmpty else { return }
+                let shortcut = MASShortcut(keyCode: Int(keyCode), modifierFlags: modifiers)
+                if let notation = notation(from: shortcut),
+                   setWorkspaceGoShortcut(workspaceName: workspaceName, notation: notation) {
+                    shortcutNotation = notation
+                }
+                disarmShortcutCapture()
             }
-            disarmShortcutCapture()
-            return true
+            return nil
         }
     }
 
     @MainActor
     private func disarmShortcutCapture() {
         isCapturingShortcut = false
-        WorkspaceSidebarPanel.activeInlineTextEditingPanel?.inlineShortcutCapture = nil
+        if let captureMonitor {
+            NSEvent.removeMonitor(captureMonitor)
+            self.captureMonitor = nil
+        }
     }
 
     @MainActor
     private func startInlineTextEditing(on panel: WorkspaceSidebarPanel) {
         WorkspaceSidebarPanel.activeInlineTextEditingPanel?.endInlineTextEditing()
         panel.beginInlineTextEditing(commitsOnOutsidePointer: true, onCancel: onCancel)
+    }
+}
+
+/// Capture button that arms on mouse-down (synchronously, before any
+/// activation-click semantics can eat the press) and swallows the click —
+/// arming is the whole interaction; the chord itself goes to the monitor.
+private struct ShortcutCaptureButton: NSViewRepresentable {
+    var title: String
+    var isCapturing: Bool
+    var onMouseDown: @MainActor () -> Void
+
+    func makeNSView(context: Context) -> ShortcutCaptureNSButton {
+        let button = ShortcutCaptureNSButton()
+        button.bezelStyle = .rounded
+        button.controlSize = .small
+        button.font = .systemFont(ofSize: 12, weight: .medium)
+        button.onMouseDown = onMouseDown
+        return button
+    }
+
+    func updateNSView(_ nsView: ShortcutCaptureNSButton, context: Context) {
+        nsView.title = title
+        nsView.onMouseDown = onMouseDown
+        nsView.isHighlighted = isCapturing
+    }
+}
+
+private final class ShortcutCaptureNSButton: NSButton {
+    var onMouseDown: (@MainActor () -> Void)?
+
+    override func mouseDown(with event: NSEvent) {
+        onMouseDown?()
     }
 }
