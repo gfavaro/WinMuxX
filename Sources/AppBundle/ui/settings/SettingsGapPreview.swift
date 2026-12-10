@@ -50,7 +50,7 @@ struct SettingsGapPreview: View {
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: values)
             }
             .aspectRatio(1.6, contentMode: .fit)
-            .frame(maxHeight: 220)
+            .frame(maxWidth: 320, maxHeight: 120)
             .accessibilityHidden(true)
             SettingsDescription("Preview of the default spacing. Changes apply to your windows when you finish adjusting a slider.")
         }
