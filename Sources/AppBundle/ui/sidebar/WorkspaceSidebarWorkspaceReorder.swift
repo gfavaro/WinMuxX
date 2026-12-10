@@ -295,8 +295,45 @@ private func scheduleWorkspaceSidebarReorderTiltDecay(_ workspaceName: String) {
     }
 }
 
+/// Drag-event coalescing: high-rate mice deliver far more moved events than
+/// the display can render, and computing preview + publishing state for
+/// every one backlogs the main thread (carried card trailing ~90pt at
+/// 250Hz synthetic rate). Intermediate events collapse to the latest;
+/// the first event of a drag publishes immediately, and drop handling
+/// recomputes preview from the release pointer, so nothing is lost.
+@MainActor
+private var reorderPublishLastAt: CFTimeInterval = 0
+@MainActor
+private var reorderPublishPending: (name: String, pointer: CGPoint, translation: CGSize)?
+@MainActor
+private var reorderPublishScheduled = false
+
 @MainActor
 func updateSidebarWorkspaceReorder(_ workspaceName: String, pointer: CGPoint, translation: CGSize = .zero) {
+    let now = CACurrentMediaTime()
+    let isNewDrag = TrayMenuModel.shared.workspaceSidebarReorderDrag?.workspaceName != workspaceName
+    if !isNewDrag, now - reorderPublishLastAt < 1.0 / 120 {
+        reorderPublishPending = (workspaceName, pointer, translation)
+        if !reorderPublishScheduled {
+            reorderPublishScheduled = true
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(9))
+                reorderPublishScheduled = false
+                guard let pending = reorderPublishPending else { return }
+                reorderPublishPending = nil
+                publishSidebarWorkspaceReorder(pending.name, pointer: pending.pointer, translation: pending.translation)
+            }
+        }
+        return
+    }
+    reorderPublishPending = nil
+    reorderPublishLastAt = now
+    publishSidebarWorkspaceReorder(workspaceName, pointer: pointer, translation: translation)
+}
+
+@MainActor
+private func publishSidebarWorkspaceReorder(_ workspaceName: String, pointer: CGPoint, translation: CGSize = .zero) {
+    reorderPublishLastAt = CACurrentMediaTime()
     let previous = TrayMenuModel.shared.workspaceSidebarReorderDrag
     let velocity: CGVector
     let now = CACurrentMediaTime()
@@ -356,6 +393,7 @@ func workspaceSidebarReorderReleaseNearList(
 
 @MainActor
 func finishSidebarWorkspaceReorder(_ workspaceName: String, pointer: CGPoint) {
+    reorderPublishPending = nil
     // Prefer the settled preview: at release the pointer may sit in the
     // vacated gap (no card under it) even though a landing slot was shown —
     // but only near the list; far outside, cancel instead of committing a
