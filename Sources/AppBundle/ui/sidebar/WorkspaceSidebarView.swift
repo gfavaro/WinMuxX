@@ -338,6 +338,7 @@ extension WorkspaceSidebarView {
                         reorderNeighborOffset: reorderNeighborOffset(for: workspace, visibleIndex: index, pageWorkspaces: workspaces, pinned: pinned),
                         reorderNeighborDelay: reorderNeighborDelay(for: workspace, visibleIndex: index, pageWorkspaces: workspaces),
                         reorderLandingResidual: reorderLandingResidual(for: workspace, pageWorkspaces: workspaces),
+                        reorderLandingGapHeight: reorderLandingGapHeight(for: workspace),
                         projectContextLabel: browsedProjectId != nil && projectId != snapshot.activeProjectId ? projectName(projectId) : nil,
                         projectContextColor: browsedProjectId != nil && projectId != snapshot.activeProjectId ? projectColor(projectId) : nil
                     )
@@ -543,6 +544,16 @@ extension WorkspaceSidebarView {
         )
     }
 
+    /// Landing-gap height for the insertion indicator on the preview's
+    /// target card: the measured slot height the slide-aside opened.
+    private func reorderLandingGapHeight(for workspace: WorkspaceSidebarWorkspaceViewModel) -> CGFloat {
+        guard let preview = snapshot.reorderPreview,
+              preview.targetWorkspaceName == workspace.name,
+              let slotHeight = workspaceSidebarReorderSlotHeight(sourceName: preview.workspaceName)
+        else { return 0 }
+        return slotHeight
+    }
+
     /// Measured height of the dragged card plus the 6pt list spacing, from
     /// the live drop-target frames. Nil until frames publish (first frame of
     /// a drag), which simply means no slide-aside for that instant.
@@ -563,6 +574,7 @@ extension WorkspaceSidebarView {
         reorderNeighborOffset: CGFloat = 0,
         reorderNeighborDelay: Double = 0,
         reorderLandingResidual: CGSize = .zero,
+        reorderLandingGapHeight: CGFloat = 0,
         projectContextLabel: String? = nil,
         projectContextColor: Color? = nil
     ) -> some View {
@@ -581,6 +593,7 @@ extension WorkspaceSidebarView {
             reorderNeighborOffset: reorderNeighborOffset,
             reorderNeighborDelay: reorderNeighborDelay,
             reorderLandingResidual: reorderLandingResidual,
+            reorderLandingGapHeight: reorderLandingGapHeight,
             expansionProgress: expansionProgress,
             layout: snapshot.configuration,
             emitsDropTarget: emitsDropTarget,

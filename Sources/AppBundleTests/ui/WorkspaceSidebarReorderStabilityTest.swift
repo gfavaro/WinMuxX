@@ -164,6 +164,13 @@ final class WorkspaceSidebarReorderStabilityTest: XCTestCase {
             CGPoint(x: 500, y: 300), minX: 10, minY: 60, maxX: 210, maxY: 660))
     }
 
+    func testLandingIndicatorCentersInGap() {
+        // 100pt opening (slot height incl. spacing): bar sits at its center,
+        // half the opening plus half the resting spacing past the card edge.
+        XCTAssertEqual(workspaceSidebarReorderLandingIndicatorOffset(gapHeight: 100), 53, accuracy: 0.0001)
+        XCTAssertEqual(workspaceSidebarReorderLandingIndicatorOffset(gapHeight: 0), 0, accuracy: 0.0001)
+    }
+
     func testFirstHoverUsesGeometricPlacement() {
         XCTAssertTrue(workspaceSidebarReorderPlaceAfter(
             pointerY: 201,

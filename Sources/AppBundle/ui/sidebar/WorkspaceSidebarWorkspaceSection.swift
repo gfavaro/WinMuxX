@@ -15,6 +15,8 @@ struct WorkspaceSidebarWorkspaceSection: View {
     /// For the carried card: pointer translation minus the landing slot
     /// delta, i.e. the offset still to glide after the drop commits.
     var reorderLandingResidual: CGSize = .zero
+    /// Landing-gap height for the insertion indicator (target card only).
+    var reorderLandingGapHeight: CGFloat = 0
     let expansionProgress: CGFloat
     let layout: WorkspaceSidebarConfiguration
     let emitsDropTarget: Bool
@@ -149,7 +151,7 @@ struct WorkspaceSidebarWorkspaceSection: View {
                 actions.hoverWorkspace(workspace.name, hover)
             }
             .overlay(alignment: reorderPreview?.placeAfter == true ? .bottom : .top) {
-                WorkspaceSidebarReorderLandingSlot(preview: reorderPreview, workspaceName: workspace.name)
+                WorkspaceSidebarReorderLandingSlot(preview: reorderPreview, workspaceName: workspace.name, gapHeight: reorderLandingGapHeight)
             }
             .animation(reduceMotion ? nil : MotionToken.quick, value: reorderPreview?.targetWorkspaceName)
             .background {
