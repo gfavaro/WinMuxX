@@ -26,6 +26,8 @@ struct ShortcutAdvancedView: View {
                         Text(targetUrl.path)
                             .font(.callout)
                             .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
                             .textSelection(.enabled)
                     }
                 }

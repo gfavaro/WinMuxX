@@ -143,17 +143,55 @@ extension WorkspaceSidebarWorkspaceSection {
     }
 }
 
+/// Whether a pointer with no card under it still targets the slot after
+/// the last card: inside the panel and past the last card's center
+/// (hysteresis-aware). Pure decision core of the below-last fallback.
+func workspaceSidebarReorderBelowLastPlaceAfter(
+    pointerY: CGFloat,
+    lastCenterY: CGFloat,
+    previous: WorkspaceSidebarReorderPreview?,
+    lastName: String,
+) -> Bool {
+    workspaceSidebarReorderPlaceAfter(
+        pointerY: pointerY,
+        targetCenterY: lastCenterY,
+        previous: previous?.targetWorkspaceName == lastName ? previous : nil,
+    )
+}
+
 /// The landing spot for `workspaceName` dragged to `pointer`, or nil when the pointer isn't
 /// over another workspace of the same project. A spot that leaves the order unchanged is nil too.
+/// Past the last card (still inside the panel) targets the end slot.
 @MainActor
 func workspaceSidebarReorderPreview(
     _ workspaceName: String,
     pointer: CGPoint,
     previousPreview: WorkspaceSidebarReorderPreview? = nil
 ) -> WorkspaceSidebarReorderPreview? {
+    guard let source = Workspace.existing(byName: workspaceName) else { return nil }
+    let shown = userFacingWorkspaces(orderedWorkspaces(in: source.projectId), focusedWorkspace: focus.workspace)
+    guard let sourceIndex = shown.firstIndex(of: source) else { return nil }
+    if let preview = workspaceSidebarReorderCardPreview(
+        workspaceName, pointer: pointer, previousPreview: previousPreview, source: source, shown: shown, sourceIndex: sourceIndex,
+    ) {
+        return preview
+    }
+    return workspaceSidebarReorderBelowLastPreview(
+        pointer: pointer, previousPreview: previousPreview, source: source, shown: shown, sourceIndex: sourceIndex,
+    )
+}
+
+@MainActor
+private func workspaceSidebarReorderCardPreview(
+    _ workspaceName: String,
+    pointer: CGPoint,
+    previousPreview: WorkspaceSidebarReorderPreview?,
+    source: Workspace,
+    shown: [Workspace],
+    sourceIndex: Int,
+) -> WorkspaceSidebarReorderPreview? {
     guard case .workspace(let targetName)? = workspaceSidebarDropTarget(at: pointer)?.kind,
           targetName != workspaceName,
-          let source = Workspace.existing(byName: workspaceName),
           let target = Workspace.existing(byName: targetName),
           target.projectId == source.projectId,
           !source.isConfiguredPersistent, !target.isConfiguredPersistent,
@@ -164,11 +202,38 @@ func workspaceSidebarReorderPreview(
         targetCenterY: rect.center.y,
         previous: previousPreview?.targetWorkspaceName == targetName ? previousPreview : nil,
     )
-    let shown = userFacingWorkspaces(orderedWorkspaces(in: source.projectId), focusedWorkspace: focus.workspace)
-    guard let sourceIndex = shown.firstIndex(of: source), let targetIndex = shown.firstIndex(of: target) else { return nil }
+    guard let targetIndex = shown.firstIndex(of: target) else { return nil }
     let landingIndex = placeAfter ? targetIndex + 1 : targetIndex
     if landingIndex == sourceIndex || landingIndex == sourceIndex + 1 { return nil }
     return WorkspaceSidebarReorderPreview(workspaceName: workspaceName, targetWorkspaceName: targetName, placeAfter: placeAfter)
+}
+
+/// End-slot preview when the pointer is inside the panel but below every
+/// card: dropping there lands after the last workspace (Finder-style),
+/// instead of cancelling. No-op when the source is already last (or
+/// second-last, which is also unchanged).
+@MainActor
+private func workspaceSidebarReorderBelowLastPreview(
+    pointer: CGPoint,
+    previousPreview: WorkspaceSidebarReorderPreview?,
+    source: Workspace,
+    shown: [Workspace],
+    sourceIndex: Int,
+) -> WorkspaceSidebarReorderPreview? {
+    guard let last = shown.last, last.name != source.name, !source.isConfiguredPersistent,
+          !last.isConfiguredPersistent,
+          WorkspaceSidebarPanel.panel(containing: pointer) != nil,
+          let rect = workspaceSidebarDropTargets.first(where: {
+              if case .workspace(let name) = $0.kind { return name == last.name }
+              return false
+          })?.rect,
+          workspaceSidebarReorderBelowLastPlaceAfter(
+              pointerY: pointer.y, lastCenterY: rect.center.y, previous: previousPreview, lastName: last.name,
+          )
+    else { return nil }
+    let landingIndex = shown.count
+    if landingIndex == sourceIndex || landingIndex == sourceIndex + 1 { return nil }
+    return WorkspaceSidebarReorderPreview(workspaceName: source.name, targetWorkspaceName: last.name, placeAfter: true)
 }
 
 /// Time-correct exponential smoothing for drag velocity (≈90ms time

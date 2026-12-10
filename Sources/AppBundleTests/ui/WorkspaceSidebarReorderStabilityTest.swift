@@ -171,6 +171,21 @@ final class WorkspaceSidebarReorderStabilityTest: XCTestCase {
         XCTAssertEqual(workspaceSidebarReorderLandingIndicatorOffset(gapHeight: 0), 0, accuracy: 0.0001)
     }
 
+    func testBelowLastTargetsEndSlotWhenPastLastCenter() {
+        // Pointer below the last card's center targets after-last...
+        XCTAssertTrue(workspaceSidebarReorderBelowLastPlaceAfter(
+            pointerY: 700, lastCenterY: 605, previous: nil, lastName: "last"))
+        // ...above it does not.
+        XCTAssertFalse(workspaceSidebarReorderBelowLastPlaceAfter(
+            pointerY: 590, lastCenterY: 605, previous: nil, lastName: "last"))
+        // Hysteresis: near the center, a previous after-last for the same
+        // card is kept.
+        let previous = WorkspaceSidebarReorderPreview(
+            workspaceName: "source", targetWorkspaceName: "last", placeAfter: true)
+        XCTAssertTrue(workspaceSidebarReorderBelowLastPlaceAfter(
+            pointerY: 601, lastCenterY: 605, previous: previous, lastName: "last"))
+    }
+
     func testFirstHoverUsesGeometricPlacement() {
         XCTAssertTrue(workspaceSidebarReorderPlaceAfter(
             pointerY: 201,
