@@ -136,7 +136,7 @@ extension WorkspaceSidebarWorkspaceSection {
     }
     var isReorderDragSource: Bool { reorderDragTranslation != nil }
     /// Any workspace is being carried (this card may be a bystander).
-    var isAnyReorderActive: Bool { reorderDrag != nil || reorderPreview != nil }
+    var isAnyReorderActive: Bool { reorderActive || reorderDrag != nil || reorderPreview != nil }
     var reorderDragVelocityY: CGFloat {
         guard reorderDrag?.workspaceName == workspace.name || reorderPreview?.workspaceName == workspace.name else { return 0 }
         return reorderDrag?.velocity.dy ?? 0

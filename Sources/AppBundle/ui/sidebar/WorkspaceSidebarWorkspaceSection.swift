@@ -8,12 +8,13 @@ struct WorkspaceSidebarWorkspaceSection: View {
     let dragPreview: WorkspaceSidebarDropPreviewViewModel?
     var reorderPreview: WorkspaceSidebarReorderPreview? = nil
     var reorderDrag: WorkspaceSidebarReorderDragState? = nil
+    /// Any reorder drag is active (stable bool for bystander dimming).
+    var reorderActive: Bool = false
     /// Slide-aside displacement while another workspace is carried past this card.
     var reorderNeighborOffset: CGFloat = 0
     /// Ripple delay for this card's slide-aside, by distance from the landing.
     var reorderNeighborDelay: Double = 0
-    /// For the carried card: pointer translation minus the landing slot
-    /// delta, i.e. the offset still to glide after the drop commits.
+    /// For the carried card: landing-adjusted offset still to glide after drop.
     var reorderLandingResidual: CGSize = .zero
     /// Landing-gap height for the insertion indicator (target card only).
     var reorderLandingGapHeight: CGFloat = 0
@@ -444,8 +445,7 @@ extension WorkspaceSidebarWorkspaceSection {
         .modifier(workspaceReorderDrag)
     }
 
-    /// VoiceOver equivalents of the pointer reorder drag (no-ops at either end,
-    /// and for configured-persistent workspaces whose slots are fixed).
+    /// VoiceOver equivalents of the pointer reorder drag (no-ops at either end).
     private func moveWorkspaceByAccessibility(offset: Int) {
         guard let target = Workspace.existing(byName: workspace.name) else { return }
         if moveWorkspaceInOrder(target, by: offset) {

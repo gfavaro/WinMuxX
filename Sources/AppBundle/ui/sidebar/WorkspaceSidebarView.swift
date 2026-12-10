@@ -588,8 +588,14 @@ extension WorkspaceSidebarView {
         WorkspaceSidebarWorkspaceSection(
             workspace: workspace,
             dragPreview: snapshot.dropPreview,
-            reorderPreview: snapshot.reorderPreview,
-            reorderDrag: snapshot.reorderDrag,
+            // Per-section filtering: only the carried card receives the live
+            // drag state (changing every event), only source/target receive
+            // the preview. Bystanders get a stable bool instead, so their
+            // bodies are skipped between slot changes during a drag.
+            reorderPreview: (snapshot.reorderPreview?.workspaceName == workspace.name
+                || snapshot.reorderPreview?.targetWorkspaceName == workspace.name) ? snapshot.reorderPreview : nil,
+            reorderDrag: snapshot.reorderDrag?.workspaceName == workspace.name ? snapshot.reorderDrag : nil,
+            reorderActive: snapshot.reorderDrag != nil || snapshot.reorderPreview != nil,
             reorderNeighborOffset: reorderNeighborOffset,
             reorderNeighborDelay: reorderNeighborDelay,
             reorderLandingResidual: reorderLandingResidual,
