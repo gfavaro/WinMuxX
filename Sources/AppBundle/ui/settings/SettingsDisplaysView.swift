@@ -89,6 +89,8 @@ struct SettingsDisplaysView: View {
     @State private var confirmsMove = false
     @State private var confirmsRemoveName: String?
     @State private var error: String?
+    @Environment(\.settingsSearchTarget) private var searchTarget
+    @State private var showsAssignments = false
     var onGeneral: () -> Void
 
     var body: some View {
@@ -140,7 +142,7 @@ struct SettingsDisplaysView: View {
                 SettingsDescription("Moves this workspace now. A secondary display keeps one workspace; its previous workspace returns to main. A workspace with a saved assignment stays on its display.")
             }
 
-            SettingsSection("Configured assignments") {
+            DisclosureGroup("Configured assignments", isExpanded: $showsAssignments) {
                 if config.workspaceToMonitorForceAssignment.isEmpty {
                     SettingsDescription("No saved display assignments. Workspaces keep their current owner until explicitly moved.")
                 }
@@ -163,6 +165,11 @@ struct SettingsDisplaysView: View {
             if let error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
         }
         .onAppear { displays.refresh() }
+        .onChange(of: searchTarget, initial: true) {
+            if let id = searchTarget?.id, id.contains("assignment") || id.contains("workspace-to-monitor") {
+                showsAssignments = true
+            }
+        }
         .onChange(of: tray.workspaceSidebarWorkspaces) { displays.refresh() }
         .onChange(of: tray.workspaceSidebarMonitorScopes) { displays.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification).receive(on: RunLoop.main)) { _ in displays.refresh() }

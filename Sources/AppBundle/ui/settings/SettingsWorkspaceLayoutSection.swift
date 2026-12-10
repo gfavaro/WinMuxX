@@ -4,13 +4,15 @@ import SwiftUI
 /// Displays page, away from the layout it changes; a card choice now saves directly.
 struct SettingsWorkspaceLayoutSection: View {
     var model: ShortcutSettingsModel
+    @Environment(\.settingsSearchTarget) private var searchTarget
+    @State private var showsSection = false
     private var tray = TrayMenuModel.shared
     @State private var workspace = ""
     @State private var choice = "inherit"
     @State private var error: String?
 
     var body: some View {
-        SettingsSection("Workspace layout") {
+        DisclosureGroup("Workspace layout", isExpanded: $showsSection) {
             Picker("Workspace", selection: $workspace) {
                 Text("Choose workspace").tag("")
                 ForEach(tray.workspaces, id: \.name) { row in Text(row.displayName).tag(row.name) }
@@ -26,6 +28,9 @@ struct SettingsWorkspaceLayoutSection: View {
             }
             .disabled(workspace.isEmpty)
             if let error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
+        }
+        .onChange(of: searchTarget, initial: true) {
+            if searchTarget?.id == "workspace-layout" { showsSection = true }
         }
         .onAppear { load() }
         .onChange(of: workspace) { load() }

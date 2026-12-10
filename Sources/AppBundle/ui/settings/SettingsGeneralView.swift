@@ -28,11 +28,11 @@ struct ShortcutGeneralSettingsView: View, SettingsPersisting {
                 SettingsToggle(.startAtLogin, isOn: $startAtLogin, help: "Launch WinMuxX after you sign in.") {
                     persistRootBool("start-at-login", startAtLogin)
                 }
+            }
+            DisclosureGroup("Advanced and diagnostics", isExpanded: $showsAdvanced) {
                 SettingsToggle(.noopBeep, isOn: $noopBeep, help: "Beep when a shortcut finds nothing to do, like focus with no neighbouring window.") {
                     persistRootBool("noop-beep", noopBeep)
                 }
-            }
-            DisclosureGroup("Advanced and diagnostics", isExpanded: $showsAdvanced) {
                 SettingsToggle(.startWorkspacesOnMain, isOn: $startWorkspacesOnMain, help: "Start existing workspaces on the main display. Takes effect at next launch.") {
                     persistRootBool("start-workspaces-on-main-monitor", startWorkspacesOnMain)
                 }
@@ -57,7 +57,7 @@ struct ShortcutGeneralSettingsView: View, SettingsPersisting {
         }
         .navigationTitle("General")
         .onChange(of: searchTarget, initial: true) {
-            if let id = searchTarget?.id, ["start-workspaces-on-main-monitor", "auto-reload-config"].contains(id) {
+            if let id = searchTarget?.id, ["noop-beep", "start-workspaces-on-main-monitor", "auto-reload-config"].contains(id) {
                 showsAdvanced = true
             }
         }

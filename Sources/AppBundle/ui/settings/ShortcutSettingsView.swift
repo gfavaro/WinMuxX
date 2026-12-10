@@ -353,6 +353,8 @@ struct ShortcutCategoryView: View {
     var model: ShortcutSettingsModel
     let category: ShortcutSettingsModel.Category
     @Binding var query: String
+    @Environment(\.settingsSearchTarget) private var searchTarget
+    @State private var showsPersistentWorkspaces = false
 
     init(model: ShortcutSettingsModel, category: ShortcutSettingsModel.Category, query: Binding<String> = .constant("")) {
         self.model = model; self.category = category; self._query = query
@@ -382,12 +384,14 @@ struct ShortcutCategoryView: View {
                     WorkspaceGestureSettings(model: model)
                 }
                 Section("Workspace availability") {
+                    DisclosureGroup("Persistent workspaces", isExpanded: $showsPersistentWorkspaces) {
                     SettingsTextField("Persistent workspaces", id: "persistent-workspaces", text: $persistentWorkspaces,
                         help: "Comma-separated names in sidebar order, for example 1, 3, 5, Code. These workspaces stay available when empty.") {
                         persistSettingsConfig(section: nil, key: "persistent-workspaces",
                             renderedValue: tomlCommaSeparatedStringArray(persistentWorkspaces), model: model)
                     }
                     SettingsDescription("Persistent workspaces keep their configured order and names. Other empty workspaces close automatically; each project and display keeps a usable workspace.")
+                    }
                 }
             }
 
@@ -432,7 +436,9 @@ struct ShortcutCategoryView: View {
             }
         }
         .formStyle(.grouped)
-
+        .onChange(of: searchTarget, initial: true) {
+            if searchTarget?.id == "persistent-workspaces" { showsPersistentWorkspaces = true }
+        }
     }
     private func modifierSidePicker(_ title: String, key: String, selection: Binding<String>) -> some View {
         SettingsPicker(title, id: "modifiers.\(key)", selection: selection, help: "") {

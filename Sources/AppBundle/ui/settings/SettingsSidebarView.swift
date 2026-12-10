@@ -3,6 +3,9 @@ import SwiftUI
 struct ShortcutSidebarSettingsView: View, SettingsPersisting {
     var model: ShortcutSettingsModel
     var settingsModel: ShortcutSettingsModel { model }
+    @Environment(\.settingsSearchTarget) private var searchTarget
+    @State private var showsRailOptions = false
+    @State private var showsSidebarContent = false
     @SettingsDraft("workspace-sidebar.enabled", load: { config.workspaceSidebar.enabled }) private var sidebarEnabled: Bool
     @SettingsDraft("workspace-sidebar.enable-focus", load: { config.workspaceSidebar.enableFocus }) private var sidebarFocusEnabled: Bool
     @SettingsDraft("workspace-sidebar.display-mode", load: { SettingsSidebarDisplayMode(config.workspaceSidebar) }) private var sidebarDisplayMode: SettingsSidebarDisplayMode
@@ -22,6 +25,7 @@ struct ShortcutSidebarSettingsView: View, SettingsPersisting {
         SettingsScrollView {
             SettingsSection("Sidebar") {
                 SettingsToggle(.sidebarEnabled, isOn: $sidebarEnabled, help: "Show the workspace rail on configured displays.") { sidebarBool("enabled", sidebarEnabled) }
+                DisclosureGroup("Rail appearance and size", isExpanded: $showsRailOptions) {
                 if chromeStyle == .liquidGlass {
                     SettingsToggle("Show background", id: "workspace-sidebar.menu-bar-background", isOn: $menuBarBackground,
                                    help: "Show native glass when collapsed. The expanded sidebar always uses a frosted background. Reduce Transparency takes priority.") {
@@ -68,9 +72,9 @@ struct ShortcutSidebarSettingsView: View, SettingsPersisting {
                     Text("Full").tag(WorkspaceSidebarHeightMode.full)
                 } onChange: { persist("workspace-sidebar", "height-mode", "'\(sidebarHeightMode.rawValue)'") }
                 .disabled(!sidebarEnabled)
-
+                }
             }
-            SettingsSection("Sidebar content") {
+            DisclosureGroup("Sidebar content", isExpanded: $showsSidebarContent) {
                 if !sidebarEnabled {
                     SettingsDescription("Enable Show sidebar to change its content.")
                 } else if !showClock {
@@ -92,6 +96,14 @@ struct ShortcutSidebarSettingsView: View, SettingsPersisting {
             }
         }
         .navigationTitle("Sidebar")
+        .onChange(of: searchTarget, initial: true) {
+            guard let id = searchTarget?.id else { return }
+            if ["workspace-sidebar.menu-bar-background", "workspace-sidebar.enable-focus", "workspace-sidebar.display-mode",
+                "workspace-sidebar.width", "workspace-sidebar.collapsed-width", "workspace-sidebar.position",
+                "workspace-sidebar.height-mode"].contains(id) { showsRailOptions = true }
+            if ["workspace-sidebar.show-clock", "workspace-sidebar.show-seconds", "workspace-sidebar.show-date",
+                "workspace-sidebar.show-weekday"].contains(id) { showsSidebarContent = true }
+        }
     }
 
     private func persistSidebarDisplayMode() {

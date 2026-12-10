@@ -113,9 +113,24 @@ final class SettingsRefinementRenderingTest: WorkspaceTestCase {
             // One render per disclosure a search target can expand; identifiers union across renders.
             let revealTargets: [SettingsSearchDestination?] = switch page {
                 case .general: [SettingsSearchDestination(id: SettingsControl.autoReloadConfig.id)]
-                case .appearance: [SettingsSearchDestination(id: SettingsControl.borderExclusions.id)]
+                case .appearance: [SettingsSearchDestination(id: SettingsControl.borderExclusions.id),
+                                   SettingsSearchDestination(id: SettingsControl.menuBarIndicator.id),
+                                   SettingsSearchDestination(id: SettingsControl.glideEnabled.id),
+                                   SettingsSearchDestination(id: SettingsControl.dimInactive.id)]
+                case .sidebar: [SettingsSearchDestination(id: SettingsControl.sidebarWidth.id),
+                                SettingsSearchDestination(id: SettingsControl.showClock.id)]
                 case .windows: [SettingsSearchDestination(id: SettingsControl.gapInnerHorizontal.id),
-                                SettingsSearchDestination(id: SettingsControl.flattenContainers.id)]
+                                SettingsSearchDestination(id: SettingsControl.flattenContainers.id),
+                                SettingsSearchDestination(id: SettingsControl.autoAddNewWindowsToTabGroup.id),
+                                SettingsSearchDestination(id: SettingsControl.windowActionsHold.id),
+                                SettingsSearchDestination(id: SettingsControl.defaultOrientation.id),
+                                SettingsSearchDestination(id: SettingsControl.fullscreenWidth.id),
+                                SettingsSearchDestination(id: SettingsControl.masterSize.id),
+                                SettingsSearchDestination(id: SettingsControl.scrollingColumnWidth.id),
+                                SettingsSearchDestination(id: SettingsControl.followAppActivation.id),
+                                SettingsSearchDestination(id: SettingsControl.tabHeight.id),
+                                SettingsSearchDestination(id: SettingsControl.shakeToToggleTiling.id)]
+                case .workspaces: [SettingsSearchDestination(id: SettingsControl.persistentWorkspaces.id)]
                 case .automation: [SettingsSearchDestination(id: SettingsControl.afterStartupCommand.id)]
                 default: [nil]
             }

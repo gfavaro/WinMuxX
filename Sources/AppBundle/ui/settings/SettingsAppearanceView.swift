@@ -3,6 +3,10 @@ import SwiftUI
 struct ShortcutAppearanceSettingsView: View, SettingsPersisting {
     @Environment(\.settingsSearchTarget) private var searchTarget
     @State private var showsBorderExclusions = false
+    @State private var showsMenuBar = false
+    @State private var showsMotion = false
+    @State private var showsBorderOptions = false
+    @State private var showsDimming = false
     var model: ShortcutSettingsModel
     var settingsModel: ShortcutSettingsModel { model }
     @SettingsDraft("appearance", load: { config.appearance }) private var appearance: AppAppearance
@@ -50,7 +54,7 @@ struct ShortcutAppearanceSettingsView: View, SettingsPersisting {
             SettingsSection("Accent") {
                 SettingsAccentColorRow(model: model)
             }
-            SettingsSection("Menu bar") {
+            DisclosureGroup("Menu bar", isExpanded: $showsMenuBar) {
                 SettingsPicker(.menuBarIndicator, selection: $menuBarIndicator,
                                help: "Workspace follows the focused display: label initial when named, workspace number otherwise. All displays lists every display's workspace, the main display first, with the focused one in bold.") {
                     Text("Icon").tag(MenuBarIndicator.icon)
@@ -73,7 +77,7 @@ struct ShortcutAppearanceSettingsView: View, SettingsPersisting {
 
 
 
-            SettingsSection("Window motion") {
+            DisclosureGroup("Window motion", isExpanded: $showsMotion) {
                 SettingsToggle(.glideEnabled, isOn: $glideEnabled,
                                help: "Animate windows as they move into their layout tiles. Reduce Motion disables the glide.") {
                     persist("animations", "enabled", glideEnabled ? "true" : "false")
@@ -90,6 +94,7 @@ struct ShortcutAppearanceSettingsView: View, SettingsPersisting {
                 SettingsToggle(.bordersEnabled, isOn: $bordersEnabled, help: "Draw a border around each visible managed window.") {
                     persist("borders", "enabled", bordersEnabled ? "true" : "false")
                 }
+                DisclosureGroup("Border options", isExpanded: $showsBorderOptions) {
                 SettingsDoubleStepper(title: "Border width", value: $borderWidth, range: 0...20, step: 0.5, help: "Width in points; zero hides the border.") {
                     persist("borders", "width", String(borderWidth))
                 }
@@ -114,8 +119,9 @@ struct ShortcutAppearanceSettingsView: View, SettingsPersisting {
                         persist("borders", "exclude-apps", tomlCommaSeparatedStringArray(excludedBorderApps))
                     }
                 }
+                }
             }
-            SettingsSection("Dimming") {
+            DisclosureGroup("Dimming", isExpanded: $showsDimming) {
                 SettingsStepper(.dimInactive, value: $dimInactive, range: 0...80,
                     help: "Darken every window except the focused one by this much. 0 turns it off. No Peek, in the menu, darkens and blurs them fully.", unit: "%") {
                     persist("dimming", "inactive-windows", String(Double(dimInactive) / 100))
@@ -124,7 +130,15 @@ struct ShortcutAppearanceSettingsView: View, SettingsPersisting {
         }
         .navigationTitle("Appearance")
         .onChange(of: searchTarget, initial: true) {
-            if searchTarget?.id == SettingsControl.borderExclusions.id { showsBorderExclusions = true }
+            guard let id = searchTarget?.id else { return }
+            if id == SettingsControl.borderExclusions.id {
+                showsBorderOptions = true
+                showsBorderExclusions = true
+            }
+            if id.hasPrefix("menu-bar.") { showsMenuBar = true }
+            if id.hasPrefix("animations.") { showsMotion = true }
+            if ["borders.width", "borders.active-color", "borders.inactive-color", "borders.order"].contains(id) { showsBorderOptions = true }
+            if id.hasPrefix("dimming.") { showsDimming = true }
         }
     }
 

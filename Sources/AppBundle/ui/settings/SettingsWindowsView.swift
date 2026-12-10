@@ -5,6 +5,15 @@ import Common
 struct ShortcutBehaviorSettingsView: View, SettingsPersisting {
     @Environment(\.settingsSearchTarget) private var searchTarget
     @State private var showsNormalization = false
+    @State private var showsNewWindowMore = false
+    @State private var showsWindowActions = false
+    @State private var showsOrientation = false
+    @State private var showsLoneWindows = false
+    @State private var showsMaster = false
+    @State private var showsScrolling = false
+    @State private var showsFollowActivation = false
+    @State private var showsTabOptions = false
+    @State private var showsAdvancedLayout = false
     private var minimums = PersistedAppMinimums.shared
     var model: ShortcutSettingsModel
     var settingsModel: ShortcutSettingsModel { model }
@@ -42,10 +51,12 @@ struct ShortcutBehaviorSettingsView: View, SettingsPersisting {
         SettingsScrollView {
             SettingsSection("New windows") {
                 SettingsToggle(.automaticallyTileNewWindows, isOn: $automaticallyTileNewWindows, help: "Place new windows in the current tiled layout.") { persistRootBool("automatically-tile-new-windows", automaticallyTileNewWindows) }
+                DisclosureGroup("More new-window options", isExpanded: $showsNewWindowMore) {
                 SettingsToggle(.autoAddNewWindowsToTabGroup, isOn: $autoAddNewWindowsToTabGroup, help: "Keep new windows in the selected stack instead of creating a new tile.") { persistRootBool("auto-add-new-windows-to-tab-group", autoAddNewWindowsToTabGroup) }
                 SettingsToggle(.automaticallyUnhideApps, isOn: $automaticallyUnhideMacosHiddenApps, help: "Restore apps macOS has hidden when they receive focus.") { persistRootBool("automatically-unhide-macos-hidden-apps", automaticallyUnhideMacosHiddenApps) }
+                }
             }
-            SettingsSection("Window actions") {
+            DisclosureGroup("Window actions", isExpanded: $showsWindowActions) {
                 SettingsPicker("Hold to show window actions", id: "window-actions-hold", selection: $windowActionsHold,
                                help: "Show the hover bar on the window under the pointer or on the focused window.") {
                     Text("Off").tag(WindowActionsHold.off)
@@ -67,17 +78,18 @@ struct ShortcutBehaviorSettingsView: View, SettingsPersisting {
                     persistRootString("default-root-container-layout", defaultLayout.rawValue)
                 }
                 SettingsDescription("Note: choosing Dwindle also updates existing tiled workspaces, not just new ones.")
+                DisclosureGroup("Orientation", isExpanded: $showsOrientation) {
                 SettingsPicker(.defaultOrientation, selection: $defaultOrientation, help: "Controls how new tiled containers split.") {
                     Text("Automatic").tag(DefaultContainerOrientation.auto)
                     Text("Horizontal").tag(DefaultContainerOrientation.horizontal)
                     Text("Vertical").tag(DefaultContainerOrientation.vertical)
                 } onChange: { persistRootString("default-root-container-orientation", defaultOrientation.rawValue) }
                 .pickerStyle(.segmented)
-
+                }
             }
             SettingsLayoutSpacingSection(model: model)
             SettingsWorkspaceLayoutSection(model: model)
-            SettingsSection("Lone windows and fullscreen") {
+            DisclosureGroup("Lone windows and fullscreen", isExpanded: $showsLoneWindows) {
                 HStack {
                     Text("Size preset")
                     Spacer()
@@ -118,6 +130,7 @@ struct ShortcutBehaviorSettingsView: View, SettingsPersisting {
                 }
                 Text("A delay of 0 focuses immediately. Mouse clicks and window manipulation always take priority.")
                     .font(.callout).foregroundStyle(.secondary)
+                DisclosureGroup("Follow app activation", isExpanded: $showsFollowActivation) {
                 SettingsToggle(.followAppActivation, isOn: $followAppActivation,
                     help: "When another app comes to the front (Dock, Cmd-Tab, a notification), focus follows it to its workspace. A floating window on a hidden workspace comes to the current one instead.") {
                     persistConfig(section: "follow-app-activation", key: "enabled", value: followAppActivation ? "true" : "false")
@@ -127,6 +140,7 @@ struct ShortcutBehaviorSettingsView: View, SettingsPersisting {
                     persistConfig(section: "follow-app-activation", key: "exclude-apps", value: tomlCommaSeparatedStringArray(followAppActivationExcluded))
                 }
                 .disabled(!followAppActivation)
+                }
             }
             SettingsSection("Mouse and trackpad") {
                 ForEach(windowMouseGestures(shakeEnabled: config.enableShakeToToggleTiling, doubleSided: doubleSidedWindows), id: \.gesture) { item in
@@ -137,6 +151,7 @@ struct ShortcutBehaviorSettingsView: View, SettingsPersisting {
                 SettingsTabGroupPreview(enabled: tabEnabled)
                 if !tabEnabled { Text("Tab strip height is available when Show tab strips is enabled.").font(.callout).foregroundStyle(.secondary) }
                 SettingsToggle(.tabEnabled, isOn: $tabEnabled, help: "Display browser-like tabs for stacked windows.") { persistConfig(section: "window-tabs", key: "enabled", value: tabEnabled ? "true" : "false") }
+                DisclosureGroup("Tab strip options", isExpanded: $showsTabOptions) {
                 SettingsStepper("Tab strip height", id: "window-tabs.height", value: $tabHeight, range: 28...80, help: "Height of the tab bar, in tab groups and Tabbed workspaces, and of the zone at the top of a tab group that accepts a dragged window as a new tab.") { persistConfig(section: "window-tabs", key: "height", value: "\(tabHeight)") }
                 .disabled(!tabEnabled)
 
@@ -151,9 +166,9 @@ struct ShortcutBehaviorSettingsView: View, SettingsPersisting {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(14)
-
+                }
             }
-            SettingsSection("Advanced layout") {
+            DisclosureGroup("Advanced layout", isExpanded: $showsAdvancedLayout) {
                 DisclosureGroup("Minimum sizes and layout fit") {
                     learnedMinimumsSection
                     fitDiagnosticsSection
@@ -168,10 +183,20 @@ struct ShortcutBehaviorSettingsView: View, SettingsPersisting {
         }
         .navigationTitle("Windows & Layout")
         .onChange(of: searchTarget, initial: true) {
-            if let id = searchTarget?.id,
-               [SettingsControl.flattenContainers.id, SettingsControl.normalizeNestedContainers.id].contains(id) {
+            guard let id = searchTarget?.id else { return }
+            if [SettingsControl.flattenContainers.id, SettingsControl.normalizeNestedContainers.id].contains(id) {
+                showsAdvancedLayout = true
                 showsNormalization = true
             }
+            if ["auto-add-new-windows-to-tab-group", "automatically-unhide-macos-hidden-apps"].contains(id) { showsNewWindowMore = true }
+            if id == "window-actions-hold" { showsWindowActions = true }
+            if id == "default-root-container-orientation" { showsOrientation = true }
+            if ["fullscreen-width", "fullscreen-height"].contains(id) { showsLoneWindows = true }
+            if id.hasPrefix("master.") { showsMaster = true }
+            if id.hasPrefix("scrolling.") { showsScrolling = true }
+            if id.hasPrefix("follow-app-activation.") { showsFollowActivation = true }
+            if ["window-tabs.height", "window-tabs.double-sided-windows"].contains(id) { showsTabOptions = true }
+            if id == "enable-shake-to-toggle-tiling" { showsAdvancedLayout = true }
         }
         .onAppear { refreshFitDiagnostics() }
         .onChange(of: minimums.revision) { refreshFitDiagnostics() }
@@ -256,7 +281,7 @@ struct ShortcutBehaviorSettingsView: View, SettingsPersisting {
     }
 
     private var scrollingSettingsSection: some View {
-        SettingsSection("Scrolling workspaces") {
+        DisclosureGroup("Scrolling workspaces", isExpanded: $showsScrolling) {
             SettingsStepper("New column width", id: "scrolling.column-width", value: $scrollingColumnWidth, range: 10...100,
                 help: "Share of the display a new column takes on the strip.", unit: "%") {
                 persistConfig(section: "scrolling", key: "column-width", value: String(Double(scrollingColumnWidth) / 100))
@@ -284,7 +309,7 @@ struct ShortcutBehaviorSettingsView: View, SettingsPersisting {
     }
 
     private var masterSettingsSection: some View {
-        SettingsSection("Master workspaces") {
+        DisclosureGroup("Master workspaces", isExpanded: $showsMaster) {
             SettingsStepper("Main window size", id: "master.size", value: $masterSize, range: 10...90,
                 help: "Share of the display the main window takes. Dragging the split changes it per workspace.", unit: "%") {
                 persistConfig(section: "master", key: "size", value: String(Double(masterSize) / 100))
