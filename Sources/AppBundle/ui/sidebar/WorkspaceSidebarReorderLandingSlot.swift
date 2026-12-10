@@ -23,9 +23,9 @@ struct WorkspaceSidebarReorderLandingSlot: View {
     var body: some View {
         if preview?.targetWorkspaceName == workspaceName, gapHeight > 0 {
             RoundedRectangle(cornerRadius: 2, style: .continuous)
-                .fill(Color.accentColor)
-                .frame(height: 3.5)
-                .padding(.horizontal, 10)
+                .fill(Color.accentColor.opacity(0.9))
+                .frame(height: 3)
+                .padding(.horizontal, 16)
                 .offset(y: preview?.placeAfter == true ? indicatorOffset : -indicatorOffset)
                 .transition(.opacity)
                 .allowsHitTesting(false)

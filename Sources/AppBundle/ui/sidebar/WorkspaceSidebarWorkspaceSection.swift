@@ -153,7 +153,9 @@ struct WorkspaceSidebarWorkspaceSection: View {
             .overlay(alignment: reorderPreview?.placeAfter == true ? .bottom : .top) {
                 WorkspaceSidebarReorderLandingSlot(preview: reorderPreview, workspaceName: workspace.name, gapHeight: reorderLandingGapHeight)
             }
-            .animation(reduceMotion ? nil : MotionToken.quick, value: reorderPreview?.targetWorkspaceName)
+            // Fade on the neighbors' spring with a short delay: the bar must
+            // appear as the gap opens, not ahead of the sliding cards.
+            .animation(reduceMotion ? nil : MotionToken.reorderNeighbor.delay(0.12), value: reorderPreview?.targetWorkspaceName)
             .background {
                 GeometryReader { geometry in
                     // Publish the RESTING frame: visual offsets (carried,
@@ -172,9 +174,7 @@ struct WorkspaceSidebarWorkspaceSection: View {
                     )
                 }
             }
-            // Outermost: opacity/shadow/offset/scale/tilt wrap the ENTIRE
-            // card including its backgrounds, so a carried card travels as
-            // one piece instead of leaving its background shell behind.
+            // Outermost: transforms wrap the ENTIRE card incl. backgrounds.
             .modifier(WorkspaceSidebarSectionAnimations(
                 dragPreview: dragPreview,
                 reorderPreview: reorderPreview,
