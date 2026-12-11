@@ -2,12 +2,11 @@ import Foundation
 @MainActor
 func automaticWorkspaceDisplayIndex(_ workspace: Workspace, focusedWorkspace: Workspace?) -> Int? {
     if workspace.explicitWorkspaceLetter != nil { return nil }
-    if workspace.isConfiguredPersistent { return parsePositiveWorkspaceDisplayIndex(workspace.name) }
-    let persistent = projectHasPersistentWorkspaces(workspace.projectId)
+    guard workspace.usesAutomaticDisplayName else { return nil }
     let indices = automaticWorkspaceDisplayIndices(in: workspace.projectId, focusedWorkspace: focusedWorkspace)
     // A newly created transient slot may not enter retention until a window is
     // moved into it. Its provisional name still uses the next unreserved number.
-    return indices[workspace.id] ?? (persistent ? lowestUnusedPositiveIndex(Set(indices.values)) : nil)
+    return indices[workspace.id] ?? parsePositiveWorkspaceDisplayIndex(workspace.name)
 }
 
 @MainActor
@@ -76,32 +75,17 @@ func automaticWorkspaceDisplayIndices(in projectId: WorkspaceProjectId, focusedW
 
 @MainActor
 private func computeAutomaticWorkspaceDisplayIndices(in projectId: WorkspaceProjectId, focusedWorkspace: Workspace? = nil) -> [WorkspaceId: Int] {
-    // Positional numbering (upstream model): a workspace's number is its
-    // place in the registry/presentation order, recomputed live. Persistent
-    // workspaces keep their named number and reserve it; explicit-letter
-    // workspaces are unnumbered; everything else fills the lowest free
-    // slots in order. Badge, tray indicator, and `workspace N` targets all
-    // read this one allocation, so `alt-2` always reaches the second space.
-    // Persisted stable/restored numbers are still read for launch ordering
-    // fallbacks but no longer feed this allocation.
-    let workspaces = projectWorkspaces(projectId: projectId).filter { !$0.isArchived }
-    let visibleIds = Set(userFacingWorkspaces(workspaces, focusedWorkspace: focusedWorkspace).map(\.id))
-    let hasPersistent = workspaces.contains(where: \.isConfiguredPersistent)
-    var reserved = Set(workspaces.filter { $0.isConfiguredPersistent || (!$0.usesAutomaticDisplayName && !hasPersistent) }
-        .compactMap { parsePositiveWorkspaceDisplayIndex($0.name) })
-    var indices: [WorkspaceId: Int] = [:]
-    for workspace in workspaces where workspace.isConfiguredPersistent {
-        indices[workspace.id] = parsePositiveWorkspaceDisplayIndex(workspace.name)
-    }
-    for workspace in workspaces where indices[workspace.id] == nil
-        && workspace.explicitWorkspaceLetter == nil
-        && (workspace.usesAutomaticDisplayName || hasPersistent)
-        && visibleIds.contains(workspace.id) {
-        let number = lowestUnusedPositiveIndex(reserved)
-        indices[workspace.id] = number
-        reserved.insert(number)
-    }
-    return indices
+    // Upstream numbering: automatic workspaces are numbered 1..N by their
+    // place among automatic user-facing workspaces in presentation order.
+    // Persistent/explicit workspaces keep their own names and are not
+    // numbered here; `alt-2` targets the second *automatic* space exactly
+    // as upstream resolves it. Persisted stable/restored numbers remain
+    // read-compatible but no longer feed this allocation.
+    let visible = userFacingWorkspaces(
+        orderedWorkspacesForPresentation().filter { $0.projectId == projectId && !$0.isArchived },
+        focusedWorkspace: focusedWorkspace,
+    ).filter(\.usesAutomaticDisplayName)
+    return Dictionary(uniqueKeysWithValues: visible.enumerated().map { ($0.element.id, $0.offset + 1) })
 }
 
 @MainActor
@@ -109,7 +93,7 @@ func scopedAutomaticDisplayWorkspaces(current: Workspace) -> [Workspace] {
     orderedWorkspacesForPresentation()
         .filter { $0.projectId == current.projectId }
         .filter { userFacingWorkspaces([$0], focusedWorkspace: current).contains($0) }
-        .filter { $0.usesAutomaticDisplayName || $0.isConfiguredPersistent || projectHasPersistentWorkspaces(current.projectId) }
+        .filter(\.usesAutomaticDisplayName)
 }
 
 @MainActor
@@ -136,9 +120,7 @@ func createAdjacentTransientBlankWorkspaceIfAllowed(named workspaceName: String,
 @MainActor
 func nextAdjacentWorkspaceDisplayIndex(current: Workspace) -> Int {
     let indices = orderedUserFacingWorkspaces(in: current.projectId, focusedWorkspace: current).compactMap {
-        $0.usesAutomaticDisplayName || projectHasPersistentWorkspaces(current.projectId)
-            ? automaticWorkspaceDisplayIndex($0, focusedWorkspace: current)
-            : parsePositiveWorkspaceDisplayIndex($0.name)
+        automaticWorkspaceDisplayIndex($0, focusedWorkspace: current) ?? parsePositiveWorkspaceDisplayIndex($0.name)
     }
     let reserved = Set(automaticWorkspaceDisplayIndices(in: current.projectId).values).union(indices)
     return lowestUnusedPositiveIndex(reserved)

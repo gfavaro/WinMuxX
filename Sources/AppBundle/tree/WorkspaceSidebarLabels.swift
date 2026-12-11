@@ -35,33 +35,29 @@ func clearOrphanedWorkspaceSidebarLabels() {
 @MainActor
 func workspacePresentationDisplayIndex(_ workspace: Workspace, focusedWorkspace: Workspace? = nil) -> Int? {
     if workspace.explicitWorkspaceLetter != nil { return nil }
-    if workspace.usesAutomaticDisplayName || workspace.isConfiguredPersistent || projectHasPersistentWorkspaces(workspace.projectId) {
+    if workspace.isConfiguredPersistent {
+        return parsePositiveWorkspaceDisplayIndex(workspace.name)
+    }
+    if workspace.usesAutomaticDisplayName {
         return automaticWorkspaceDisplayIndex(workspace, focusedWorkspace: focusedWorkspace ?? focus.workspace)
     }
-    if let number = parsePositiveWorkspaceDisplayIndex(workspace.name) { return number }
-    return orderedUserFacingWorkspaces(in: workspace.projectId, focusedWorkspace: focusedWorkspace ?? focus.workspace)
-        .firstIndex(of: workspace).map { $0 + 1 }
+    return parsePositiveWorkspaceDisplayIndex(workspace.name)
 }
 
 @MainActor
 func workspaceDefaultDisplayName(_ workspaceName: String) -> String {
     if let workspace = Workspace.existing(byName: workspaceName) {
         if let letter = workspace.explicitWorkspaceLetter { return letter }
-        if let shortcut = workspaceNavigationShortcut(workspace) { return shortcut.key }
         if workspace.isConfiguredPersistent {
             return parsePositiveWorkspaceDisplayIndex(workspaceName).map { "Workspace \($0)" } ?? workspaceName
         }
-        if let index = workspacePresentationDisplayIndex(workspace)
-        {
+        guard workspace.usesAutomaticDisplayName else { return workspaceName }
+        if let index = workspacePresentationDisplayIndex(workspace) {
             return "Workspace \(index)"
         }
-        // A slot not yet presented (for example, a newly created empty slot)
-        // can still use its provisional index until it enters the visible list.
-        let provisional = orderedWorkspaces(in: workspace.projectId).filter {
-            $0 === workspace || isUserFacingWorkspace($0, focusedWorkspace: focus.workspace)
-        }
-        if let index = provisional.firstIndex(of: workspace) {
-            return "Workspace \(index + 1)"
+        // A slot not yet presented still uses its provisional name number.
+        if let number = parsePositiveWorkspaceDisplayIndex(workspaceName) {
+            return "Workspace \(number)"
         }
         return workspaceName
     }

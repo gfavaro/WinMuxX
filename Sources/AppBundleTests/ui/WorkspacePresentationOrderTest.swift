@@ -23,8 +23,10 @@ final class WorkspacePresentationOrderTest: WorkspaceTestCase {
         XCTAssertEqual(orderedWorkspacesForPresentation().filter { ids.contains($0.id) }.map(\.id), expected)
         let rows = await buildWorkspaceSidebarWorkspaceViewModels(
             currentFocus: focus, workspaceLabels: [:], availableMonitors: monitors)
+        // Automatic numbering counts automatics only; explicit names show
+        // verbatim ("Notes", and "2" -> "Workspace 2" via its own number).
         XCTAssertEqual(rows.filter { names.contains($0.name) }.map(\.displayName),
-            ["Workspace 1", "Workspace 2", "Workspace 3", "Workspace 4", "Workspace 5", "Workspace 2"])
+            ["Workspace 1", "Notes", "Workspace 2", "Workspace 3", "Workspace 4", "Workspace 2"])
         XCTAssertEqual(spaces.map(\.name), names) // Ordering must not rename or move window ownership.
         XCTAssertTrue(spaces.allSatisfy { $0.projectId == project.id && $0.allLeafWindowsRecursive.count == 1 })
     }
@@ -110,10 +112,10 @@ final class WorkspacePresentationOrderTest: WorkspaceTestCase {
         XCTAssertEqual(orderedWorkspacesForPresentation().filter { ids.contains($0.id) }.map(\.id), expected)
         let rows = await buildWorkspaceSidebarWorkspaceViewModels(
             currentFocus: focus, workspaceLabels: [:], availableMonitors: monitors)
-        // The explicit "2" reserves number 2 and keeps its registry slot;
-        // automatics fill the lowest free numbers around it (upstream model).
+        // Automatic numbering counts automatics only; the explicit "2"
+        // shows its own number at its registry slot (upstream model).
         XCTAssertEqual(rows.filter { names.contains($0.name) }.map(\.displayName),
-            ["Workspace 1", "Workspace 3", "Workspace 4", "Workspace 2", "Workspace 5"])
+            ["Workspace 1", "Workspace 2", "Workspace 3", "Workspace 2", "Workspace 4"])
         XCTAssertEqual(spaces.map(\.name), names)
         XCTAssertTrue(spaces.allSatisfy { $0.projectId == project.id && $0.allLeafWindowsRecursive.count == 1 })
     }

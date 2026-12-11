@@ -55,7 +55,7 @@ private func makeWorkspaceSidebarWorkspaceViewModel(
 func sidebarWorkspaceDisplayName(_ name: String, labels: [String: String], displayIndex: Int? = nil) -> String {
     if let label = workspaceSidebarEffectiveLabel(name, labels: labels) { return label }
     if let workspace = Workspace.existing(byName: name),
-       let key = workspace.explicitWorkspaceLetter ?? workspaceNavigationShortcut(workspace)?.key { return key }
+       let key = workspace.explicitWorkspaceLetter { return key }
     if let displayIndex { return "Workspace \(displayIndex)" }
     if parsePositiveWorkspaceDisplayIndex(name) != nil { return "Workspace \(name)" }
     return workspaceDefaultDisplayName(name)

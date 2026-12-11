@@ -18,7 +18,7 @@ struct WorkspaceNamingTestMonitor: Monitor {
 final class WorkspaceNamingTest: XCTestCase {
     override func setUp() async throws { setUpWorkspacesForTests() }
 
-    func testEveryLiveWorkspaceUsesItsPresentationIndexRegardlessOfNamingStyle() async {
+    func testAutomaticWorkspacesUsePresentationIndexAndExplicitNamesShowVerbatim() async {
         let first = Workspace.get(byName: "1")
         first.markAsAutomaticallyNamed()
         let second = Workspace.get(byName: "2")
@@ -28,20 +28,20 @@ final class WorkspaceNamingTest: XCTestCase {
         }
         _ = first.focusWorkspace()
         XCTAssertEqual([first, second, third].map { workspaceDisplayName($0.name) },
-            ["Workspace 1", "Workspace 2", "Workspace 3"])
+            ["Workspace 1", "2", "legacy-name"])
         let rows = await buildWorkspaceSidebarWorkspaceViewModels(currentFocus: focus, workspaceLabels: [:], availableMonitors: monitors)
         let ids = Set([first.name, second.name, third.name])
         XCTAssertEqual(rows.filter { ids.contains($0.name) }.map(\.displayName),
-            ["Workspace 1", "Workspace 2", "Workspace 3"])
+            ["Workspace 1", "Workspace 2", "legacy-name"])
         XCTAssertTrue(rows.filter { ids.contains($0.name) }.allSatisfy(\.isGeneratedName))
         let paletteItem = await makeSwitcherPaletteItem(window: second.allLeafWindowsRecursive[0],
             workspaceName: second.name, focusedWindowId: nil)
         XCTAssertEqual(paletteItem.workspaceTitle, "Workspace 2")
         config.workspaceSidebar.workspaceLabels[second.name] = "2"
-        // Numeric-only labels are ignored: they collide with positional numbers.
-        XCTAssertEqual(workspaceDisplayName(second.name), "Workspace 2")
+        // Numeric-only labels are ignored: explicit names still show verbatim.
+        XCTAssertEqual(workspaceDisplayName(second.name), "2")
         let empty = Workspace.get(byName: "empty-legacy")
-        XCTAssertEqual(workspaceDefaultDisplayName(empty.name), "Workspace 4")
+        XCTAssertEqual(workspaceDefaultDisplayName(empty.name), "empty-legacy")
     }
 
     func testExplicitLetterWorkspaceKeepsItsIdentity() async throws {
@@ -62,7 +62,7 @@ final class WorkspaceNamingTest: XCTestCase {
         XCTAssertTrue(focus.workspace === letter)
     }
 
-    func testGoShortcutNamesWorkspaceUntilCustomLabelIsSet() async {
+    func testExplicitNameUntilCustomLabelIsSet() async {
         let workspace = Workspace.get(byName: "5")
         _ = TestWindow.new(id: 9713, parent: workspace.rootTilingContainer)
         let (shortcutConfig, errors) = parseConfig(
@@ -75,8 +75,8 @@ final class WorkspaceNamingTest: XCTestCase {
         XCTAssertTrue(errors.descriptions.isEmpty)
         config.modes = shortcutConfig.modes
 
-        XCTAssertEqual(workspaceDisplayName(workspace.name), "B")
-        XCTAssertEqual(sidebarWorkspaceDisplayName(workspace.name, labels: [:], displayIndex: 5), "B")
+        XCTAssertEqual(workspaceDisplayName(workspace.name), "5") // Explicit names show verbatim; bindings never rename.
+        XCTAssertEqual(sidebarWorkspaceDisplayName(workspace.name, labels: [:], displayIndex: 5), "Workspace 5")
         XCTAssertEqual(workspaceNavigationShortcut(workspace)?.notation, "alt-b")
         config.workspaceSidebar.workspaceLabels[workspace.name] = "Browser"
         XCTAssertEqual(workspaceDisplayName(workspace.name), "Browser")
@@ -94,14 +94,14 @@ final class WorkspaceNamingTest: XCTestCase {
         try renameWorkspaceForSidebar(workspaceName: third.name, displayName: "Browser")
         oldWindow.unbindFromParent()
         removeWorkspaceFromRegistry(first, forgetLabel: true)
-        XCTAssertEqual(workspaceDisplayName(second.name), "Workspace 2")
-        XCTAssertEqual(workspaceDefaultDisplayName(third.name), "Workspace 2")
+        XCTAssertEqual(workspaceDisplayName(second.name), "2")
+        XCTAssertEqual(workspaceDefaultDisplayName(third.name), "legacy-name")
         XCTAssertEqual(workspaceDisplayName(third.name), "Browser")
         runtime.workspaces.projectsById[third.projectId]?.workspaceOrder = [third.id, second.id]
-        XCTAssertEqual(workspaceDefaultDisplayName(third.name), "Workspace 1")
+        XCTAssertEqual(workspaceDefaultDisplayName(third.name), "legacy-name")
         XCTAssertEqual(workspaceDisplayName(third.name), "Browser")
         try resetWorkspaceSidebarName(workspaceName: third.name)
-        XCTAssertEqual(workspaceDisplayName(third.name), "Workspace 1")
+        XCTAssertEqual(workspaceDisplayName(third.name), "legacy-name")
         XCTAssertEqual(second.name, "2")
         XCTAssertEqual(third.name, "legacy-name")
     }
@@ -113,7 +113,9 @@ final class WorkspaceNamingTest: XCTestCase {
         _ = fixed.focusWorkspace()
         let blank = try XCTUnwrap(createAdjacentTransientBlankWorkspaceIfAllowed(named: "6", from: fixed))
         _ = blank.focusWorkspace()
-        XCTAssertEqual(workspaceDefaultDisplayName(blank.name), "Workspace 6")
+        // Automatic numbering counts automatics only: the blank is the
+        // sole automatic workspace, so it displays as 1 (upstream model).
+        XCTAssertEqual(workspaceDefaultDisplayName(blank.name), "Workspace 1")
         XCTAssertNil(createAdjacentTransientBlankWorkspaceIfAllowed(named: "7", from: blank))
         _ = fixed.focusWorkspace()
         Workspace.reconcileWorkspaceState()
@@ -133,7 +135,8 @@ final class WorkspaceNamingTest: XCTestCase {
             let workspace = Workspace.get(byName: String(number))
             XCTAssertEqual(workspaceDefaultDisplayName(workspace.name), "Workspace \(number)")
         }
-        XCTAssertEqual(workspaceDefaultDisplayName(extra.name), "Workspace 6")
+        // Automatic numbering counts automatics only ("2" and extra here).
+        XCTAssertEqual(workspaceDefaultDisplayName(extra.name), "Workspace 2")
         Workspace.reconcileWorkspaceState()
         XCTAssertTrue((1...5).allSatisfy { Workspace.existing(byName: String($0)) != nil })
     }
@@ -840,8 +843,10 @@ final class WorkspaceNamingTest: XCTestCase {
         XCTAssertTrue(parseConfig(text()).errors.isEmpty, "\(parseConfig(text()).errors)")
         XCTAssertTrue(text().contains("alt-w = \"workspace --name 5\""), text())
         XCTAssertEqual(workspaceOwnedGoShortcutNotation(workspaceName: "5", model: model), "alt-w")
-        XCTAssertTrue(findDirectWorkspaceTarget(named: "5", from: workspace) === workspace)
         // The recorded binding pins the internal name, bypassing positional resolution.
+        let namedResult = try await parseCommand("workspace --name 5").cmdOrDie.run(.defaultEnv, .emptyStdin)
+        XCTAssertEqual(namedResult.exitCode, 0)
+        XCTAssertTrue(focus.workspace === workspace)
         XCTAssertTrue(text().contains("workspace --name 5"), text())
 
         setWorkspaceGoShortcut(workspaceName: "5", notation: "alt-k", model: model)

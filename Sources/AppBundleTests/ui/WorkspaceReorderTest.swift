@@ -69,7 +69,7 @@ final class WorkspaceReorderTest: WorkspaceTestCase {
         XCTAssertEqual(workspaceDisplayName(spaces[2].name), "Work")
     }
 
-    func testReorderRespectsConfiguredNumericReservation() {
+    func testReorderIgnoresConfiguredNumericReservationInAutomaticNumbering() {
         config.persistentWorkspaces = ["2"]
         let (projectId, spaces) = makeWorkspaces(2)
         let fixed = Workspace.get(byName: "2")
@@ -78,8 +78,11 @@ final class WorkspaceReorderTest: WorkspaceTestCase {
 
         XCTAssertTrue(moveWorkspaceInOrder(spaces[1], before: spaces[0]))
         let indices = automaticWorkspaceDisplayIndices(in: projectId)
-        XCTAssertEqual(indices[fixed.id], 2)
-        XCTAssertEqual([spaces[1], spaces[0]].map { indices[$0.id] }, [1, 3])
+        // Upstream numbering: automatics numbered among themselves; the
+        // persistent "2" is not in the automatic allocation at all.
+        XCTAssertNil(indices[fixed.id])
+        XCTAssertEqual(workspaceDisplayName(fixed.name), "Workspace 2")
+        XCTAssertEqual([spaces[1], spaces[0]].map { indices[$0.id] }, [1, 2])
     }
 
     func testSidebarShowsReorderedWorkspacesWithTheirNewNumbers() async {

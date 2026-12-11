@@ -15,13 +15,16 @@ final class WorkspaceCommandTest: XCTestCase {
         automatic.markAsAutomaticallyNamed()
         _ = TestWindow.new(id: 950, parent: automatic.rootTilingContainer)
         _ = automatic.focusWorkspace()
-        let fixedResult = try await parseCommand("workspace 2").cmdOrDie.run(.defaultEnv, .emptyStdin)
-        XCTAssertEqual(fixedResult.exitCode, 0)
-        XCTAssertTrue(focus.workspace === fixed)
-        let automaticResult = try await parseCommand("workspace 6").cmdOrDie.run(.defaultEnv, .emptyStdin)
+        // Upstream resolution: numeric targets hit automatic positions
+        // first (automatics are [fixed, automatic], so 2 -> automatic);
+        // persistent names remain reachable explicitly via --name.
+        let automaticResult = try await parseCommand("workspace 2").cmdOrDie.run(.defaultEnv, .emptyStdin)
         XCTAssertEqual(automaticResult.exitCode, 0)
         XCTAssertTrue(focus.workspace === automatic)
-        XCTAssertEqual(workspaceDefaultDisplayName(automatic.name), "Workspace 6")
+        XCTAssertEqual(workspaceDefaultDisplayName(automatic.name), "Workspace 2")
+        let fixedResult = try await parseCommand("workspace --name 2").cmdOrDie.run(.defaultEnv, .emptyStdin)
+        XCTAssertEqual(fixedResult.exitCode, 0)
+        XCTAssertTrue(focus.workspace === fixed)
     }
 
     func testParseWorkspaceCommand() {

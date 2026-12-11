@@ -17,6 +17,8 @@ final class PersistentWorkspaceConfigurationTest: WorkspaceTestCase {
         let spaces = orderedUserFacingWorkspaces(in: workspaceProjectDefaultId)
         XCTAssertEqual(spaces.count, 4)
         XCTAssertEqual(spaces.prefix(4).map(\.name), ["7", "1", "Code", "3"])
+        // Persistent names win over old naming metadata (automatic marks
+        // and restored index 99): display follows the persistent names.
         XCTAssertEqual(spaces.map { workspaceDisplayName($0.name) },
             ["Workspace 7", "Workspace 1", "Code", "Workspace 3"])
         let rows = await buildWorkspaceSidebarWorkspaceViewModels(currentFocus: focus, workspaceLabels: [:], availableMonitors: monitors)
@@ -41,7 +43,8 @@ final class PersistentWorkspaceConfigurationTest: WorkspaceTestCase {
         XCTAssertEqual(nextAdjacentWorkspaceDisplayIndex(current: current), 2)
         let automatic = try XCTUnwrap(createAdjacentTransientBlankWorkspaceIfAllowed(named: "2", from: current))
         _ = automatic.focusWorkspace()
-        XCTAssertEqual(workspaceDisplayName(automatic.name), "Workspace 2")
+        // Automatic numbering counts automatics only: sole automatic -> 1.
+        XCTAssertEqual(workspaceDisplayName(automatic.name), "Workspace 1")
     }
 
     func testSparsePersistentNumbersAndAutomaticGapsResolveForFocusAndMoves() async throws {
@@ -49,19 +52,19 @@ final class PersistentWorkspaceConfigurationTest: WorkspaceTestCase {
         Workspace.reconcileWorkspaceState()
         let added = createBlankWorkspace(projectId: workspaceProjectDefaultId, monitor: mainMonitor)
         _ = TestWindow.new(id: 9819, parent: added.rootTilingContainer)
-        for number in [1, 2, 3, 5, 7] {
-            let expected = try XCTUnwrap(orderedUserFacingWorkspaces(in: workspaceProjectDefaultId).first {
-                workspacePresentationDisplayIndex($0) == number
-            })
+        // Upstream resolution: numeric targets hit automatic positions
+        // first (1 -> the sole automatic workspace), then persistent names.
+        for number in [1, 3, 5, 7] {
+            let expected = number == 1 ? added : try XCTUnwrap(Workspace.existing(byName: String(number)))
             let result = try await parseCommand("workspace \(number)").cmdOrDie.run(.defaultEnv, .emptyStdin)
             XCTAssertEqual(result.exitCode, 0)
             XCTAssertTrue(focus.workspace === expected)
         }
-        let dynamic = try XCTUnwrap(orderedUserFacingWorkspaces(in: workspaceProjectDefaultId).first { !$0.isConfiguredPersistent })
+        let dynamic = added
         let source = try XCTUnwrap(Workspace.existing(byName: "7"))
         let window = TestWindow.new(id: 9820, parent: source.rootTilingContainer)
         _ = source.focusWorkspace()
-        let moved = try await parseCommand("move-node-to-workspace 2").cmdOrDie.run(.defaultEnv, .emptyStdin)
+        let moved = try await parseCommand("move-node-to-workspace 1").cmdOrDie.run(.defaultEnv, .emptyStdin)
         XCTAssertEqual(moved.exitCode, 0)
         XCTAssertTrue(window.nodeWorkspace === dynamic)
         Workspace.reconcileWorkspaceState()

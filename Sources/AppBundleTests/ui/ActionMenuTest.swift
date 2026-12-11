@@ -82,7 +82,7 @@ final class ActionMenuTest: XCTestCase {
         let menu = NSMenu()
         NativeActionMenu().menuNeedsUpdate(menu)
         let header = try XCTUnwrap(menu.items.first).title
-        XCTAssertEqual(header, "WinMuxX · \(workspaceDisplayName(focus.workspace.name))")
+        XCTAssertEqual(header, "WinMuxX · \(menuWorkspaceTitle(focus.workspace))")
         XCTAssertFalse(header.contains("Workspace Workspace"), header)
     }
 
@@ -455,7 +455,7 @@ final class ActionMenuTest: XCTestCase {
         NativeActionMenu().menuNeedsUpdate(menu)
         XCTAssertEqual(focus.windowOrNil, originalWindow, "Building a menu must not steal focus")
         let workspaceMenu = try submenu("Go to Workspace", in: menu)
-        let item = try XCTUnwrap(workspaceMenu.items.first { $0.title == workspaceDisplayName(second.name) })
+        let item = try XCTUnwrap(workspaceMenu.items.first { $0.title == menuWorkspaceTitle(second) })
         let payload = try XCTUnwrap(item.representedObject as? MenuCommandPayload)
         let result = try await payload.commands.runCmdSeq(.defaultEnv, .emptyStdin)
         XCTAssertEqual(result.exitCode, 0, result.stderr.joined(separator: "\n"))

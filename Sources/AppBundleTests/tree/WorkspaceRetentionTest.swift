@@ -145,8 +145,8 @@ final class WorkspaceRetentionTest: WorkspaceTestCase {
         Workspace.reconcileWorkspaceState()
 
         XCTAssertNil(Workspace.existing(byName: empty.name))
-        // Positional: fixed reserves its named number (1); occupied fills 2.
-        XCTAssertEqual(automaticWorkspaceDisplayIndex(occupied, focusedWorkspace: fixed), 2)
+        // Automatic-only numbering: occupied is the sole automatic workspace.
+        XCTAssertEqual(automaticWorkspaceDisplayIndex(occupied, focusedWorkspace: fixed), 1)
     }
 
     func testExtraEmptyWorkspaceIsCollectedAfterLeaving() {
