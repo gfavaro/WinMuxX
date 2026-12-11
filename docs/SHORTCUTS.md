@@ -172,9 +172,10 @@ exit-on-unbound-key) remain TOML-only.
 Honest limits, so you can decide whether this fits your workflow:
 
 - **Hint HUD needs the indicator.** With `show-indicator = true`, entering a
-  mode shows a bottom-center hint panel listing its bindings until you exit.
-  Without it, the tray initial is the only sign a mode is active (the browser
-  above remains the reference).
+  mode shows a bottom-center hint panel listing its bindings until you exit;
+  pressing a sequence prefix key (e.g. `esc` in `esc-h`) narrows it to that
+  prefix's continuations. Without it, the tray initial is the only sign a
+  mode is active (the browser above remains the reference).
 - **One chord per key.** A leader key runs one command list; sub-leaders need
   nested modes entered by command. Exit is by inactivity timeout, an explicit
   `mode main` binding, or (with `exit-on-unbound-key`) any unassigned key.

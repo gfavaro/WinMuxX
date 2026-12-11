@@ -29,6 +29,23 @@ import XCTest
         XCTAssertEqual(rows.map(\.notation), rows.map(\.notation).sorted(by: workspaceTitlePrecedes))
     }
 
+    func testSequenceHintRowsFilterByPrefix() throws {
+        let parsed = parseConfig("""
+            [mode.main.binding]
+            alt-1 = 'workspace 1'
+            [mode.leader.binding]
+            esc-h = 'focus left'
+            esc-l = 'focus right'
+            h = 'focus up'
+            """)
+        XCTAssertTrue(parsed.errors.isEmpty)
+        let leader = try XCTUnwrap(parsed.config.modes["leader"])
+        let prefix = try XCTUnwrap(leader.sequenceBindings.values.first?.prefix)
+        let rows = ModeHintPanel.sequenceHintRows(for: leader, prefix: prefix)
+        XCTAssertEqual(rows.map(\.command), ["focus left", "focus right"])
+        XCTAssertEqual(rows.map(\.notation), ["H", "L"])
+    }
+
     func testConfigValidationAndLegacyDefaults() {
         XCTAssertEqual(config.modes["leader"]?.indicatorColor, "#5E9EFF")
         XCTAssertEqual(config.modes["main"]?.timeoutMs, 0)

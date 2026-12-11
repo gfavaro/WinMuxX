@@ -207,6 +207,7 @@ private let sequenceChordTimeoutNs: UInt64 = 300_000_000 // 300ms
 @MainActor func noteSequencePrefixKeyPressed(_ prefix: Key) {
     hotkeyState.lastSequencePrefixTime = DispatchTime.now()
     hotkeyState.lastSequencePrefixKey = prefix
+    ModeHintPanel.shared.showSequenceContinuation(prefix: prefix)
 }
 
 /// Called from the local keyDown monitor for every keyDown event.
@@ -225,6 +226,7 @@ private let sequenceChordTimeoutNs: UInt64 = 300_000_000 // 300ms
         // Timeout expired, clear state
         hotkeyState.lastSequencePrefixTime = nil
         hotkeyState.lastSequencePrefixKey = nil
+        ModeHintPanel.shared.update()
         return false
     }
     // Check if this key matches any sequence binding for this prefix
@@ -234,12 +236,14 @@ private let sequenceChordTimeoutNs: UInt64 = 300_000_000 // 300ms
             hotkeyState.lastSequencePrefixTime = nil
             hotkeyState.lastSequencePrefixKey = nil
             triggerBinding(seq.descriptionWithKeyNotation, seq.commands)
+            ModeHintPanel.shared.update()
             return true
         }
     }
     // No match - clear state and let event pass through
     hotkeyState.lastSequencePrefixTime = nil
     hotkeyState.lastSequencePrefixKey = nil
+    ModeHintPanel.shared.update()
     return false
 }
 

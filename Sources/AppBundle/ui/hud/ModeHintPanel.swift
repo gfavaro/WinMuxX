@@ -1,5 +1,6 @@
 import AppKit
 import Common
+import HotKey
 
 /// Which-key HUD: while a non-main mode with `show-indicator` is active,
 /// lists that mode's bindings near the bottom of the screen so its keys
@@ -30,6 +31,22 @@ final class ModeHintPanel {
         return rows.sorted { lhs, rhs in
             lhs.0 == rhs.0 ? lhs.1 < rhs.1 : workspaceTitlePrecedes(lhs.0, rhs.0)
         }
+    }
+
+    /// Rows for one sequence prefix (`esc-h` style bindings), as the HUD
+    /// narrows to them after the prefix key is pressed (LeaderKey-style).
+    static func sequenceHintRows(for mode: Mode, prefix: Key) -> [(notation: String, command: String)] {
+        mode.sequenceBindings.values.filter { $0.prefix == prefix }
+            .map { (displayBindingNotation($0.key.toString()), $0.commands.prettyDescription) }
+            .sorted { lhs, rhs in lhs.0 == rhs.0 ? lhs.1 < rhs.1 : workspaceTitlePrecedes(lhs.0, rhs.0) }
+    }
+
+    func showSequenceContinuation(prefix: Key) {
+        guard isShown, let name = activeMode, name != mainModeId,
+              let mode = config.modes[name] else { return }
+        let rows = Self.sequenceHintRows(for: mode, prefix: prefix)
+        guard !rows.isEmpty else { return }
+        show(name: "\(name) · after \(displayBindingNotation(prefix.toString()))", mode: mode, rows: rows)
     }
 
     func update() {
