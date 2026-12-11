@@ -114,13 +114,12 @@ func renameWorkspaceForSidebar(workspaceName: String, displayName: String) throw
     guard !trimmedName.isEmpty else {
         throw WorkspaceMutationError.emptyName
     }
-    // Untouched commits (outside click, unchanged text) and numeric text on
-    // an automatically named workspace are resets, never labels: storing
-    // "5" or "7" as a label corrupts slot numbering/display (the computed
-    // slot number wins; see workspaceSidebarEffectiveLabel).
+    // Untouched commits (outside click, unchanged text) and numeric-only
+    // text are resets, never labels: numbers alone collide with positional
+    // numbering on every surface (see workspaceSidebarEffectiveLabel).
     if trimmedName == workspaceName
         || trimmedName == workspaceDefaultDisplayName(workspaceName)
-        || (workspace.usesAutomaticDisplayName && parsePositiveWorkspaceDisplayIndex(trimmedName) != nil)
+        || parsePositiveWorkspaceDisplayIndex(trimmedName) != nil
     {
         try resetWorkspaceSidebarName(workspaceName: workspaceName)
         return

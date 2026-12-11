@@ -98,6 +98,7 @@ enum WorkspaceSidebarAction: Equatable {
     case selectMonitorScope(String)
     case createWorkspace(projectId: WorkspaceProjectId, monitorScopeId: String)
     case renameWorkspace(String, displayName: String)
+    case resetWorkspaceLabel(String)
     case changeWorkspaceNumber(String)
     case deleteWorkspace(String)
     case moveWindow(UInt32, toWorkspace: String)

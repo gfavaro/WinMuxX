@@ -76,6 +76,8 @@ func handleWorkspaceSidebarAction(
             createWorkspaceFromSidebarButton(projectId: projectId, monitorScopeId: monitorScopeId)
         case .renameWorkspace(let name, let displayName):
             renameWorkspaceFromSidebar(name, displayName: displayName)
+        case .resetWorkspaceLabel(let name):
+            resetWorkspaceLabelFromSidebar(name)
         case .changeWorkspaceNumber(let name):
             changeWorkspaceNumberFromSidebar(name)
         case .deleteWorkspace(let name):

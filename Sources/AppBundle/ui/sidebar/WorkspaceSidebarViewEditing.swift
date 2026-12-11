@@ -64,8 +64,12 @@ extension WorkspaceSidebarView {
             currentPanel()?.endInlineTextEditing()
             return
         }
+        // Clearing the field removes the label (back to the positional name).
         guard !displayName.isEmpty else {
-            NoticePanel.shared.show(title: "Name can't be empty", body: "Type a name, or press Escape to cancel.", seconds: 2.5)
+            renamingWorkspaceName = nil
+            renamingWorkspaceText = ""
+            currentPanel()?.endInlineTextEditing()
+            actions.send(.resetWorkspaceLabel(workspaceName))
             return
         }
         renamingWorkspaceName = nil

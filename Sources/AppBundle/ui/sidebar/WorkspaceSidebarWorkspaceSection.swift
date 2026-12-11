@@ -56,10 +56,7 @@ struct WorkspaceSidebarWorkspaceSection: View {
     @Environment(\.accessibilityReduceMotion) var reduceMotion
 
     var compactMetrics: WorkspaceSidebarCompactMetrics { WorkspaceSidebarCompactMetrics(width: layout.collapsedWidth) }
-    var headerHeight: CGFloat {
-        if isRenamingWorkspace && !isCompact { return 56 } // two-row rename editor must fit its slot
-        return isCompact ? compactMetrics.headerHeight : workspaceSidebarWorkspaceSectionHeaderHeight
-    }
+    var headerHeight: CGFloat { isRenamingWorkspace && !isCompact ? 56 : isCompact ? compactMetrics.headerHeight : workspaceSidebarWorkspaceSectionHeaderHeight } // 56 fits the two-row rename editor
     let rowHeight: CGFloat = workspaceSidebarWorkspaceRowHeight
 
     var contentWidth: CGFloat { workspaceSidebarContentWidth(expansionProgress, layout: layout) }
@@ -71,7 +68,8 @@ struct WorkspaceSidebarWorkspaceSection: View {
     var isSearchSelectedWorkspace: Bool { selectedSearchTarget == .workspace(workspace.name) }
     var isRenamingWorkspace: Bool { renamingWorkspaceName == workspace.name }
 
-    var headerTitleText: String { workspace.sidebarLabel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? workspaceTitle(workspace.displayName) : workspace.sidebarLabel.trimmingCharacters(in: .whitespacesAndNewlines) }
+    var headerTitleText: String { let label = workspace.sidebarLabel.trimmingCharacters(in: .whitespacesAndNewlines); return label.isEmpty || parsePositiveWorkspaceDisplayIndex(label) != nil ? workspaceTitle(workspace.displayName) : label }
+    var hasRemovableLabel: Bool { let label = workspace.sidebarLabel.trimmingCharacters(in: .whitespacesAndNewlines); return !label.isEmpty && parsePositiveWorkspaceDisplayIndex(label) == nil }
 
     var inUseOnOtherDisplayText: String {
         if let monitorName = workspace.monitorName, !monitorName.isEmpty {
@@ -115,6 +113,9 @@ struct WorkspaceSidebarWorkspaceSection: View {
                 }
                 Button("Rename Workspace") { debugLog(.sidebarRename, "workspaceContextRename workspace=\(workspace.name)"); onBeginRenameWorkspace() }
                 Button("Set Shortcut…") { onBeginRenameWorkspace() }.help("Opens the rename editor with the Go shortcut recorder")
+                if hasRemovableLabel {
+                    Button("Remove Label") { actions.send(.resetWorkspaceLabel(workspace.name)) }
+                }
                 Divider()
                 if let target = Workspace.existing(byName: workspace.name), !target.isConfiguredPersistent,
                    automaticWorkspaceDisplayIndex(target, focusedWorkspace: focus.workspace) != nil {

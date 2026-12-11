@@ -38,7 +38,8 @@ final class WorkspaceNamingTest: XCTestCase {
             workspaceName: second.name, focusedWindowId: nil)
         XCTAssertEqual(paletteItem.workspaceTitle, "Workspace 2")
         config.workspaceSidebar.workspaceLabels[second.name] = "2"
-        XCTAssertEqual(workspaceDisplayName(second.name), "2") // An explicit TOML label remains literal.
+        // Numeric-only labels are ignored: they collide with positional numbers.
+        XCTAssertEqual(workspaceDisplayName(second.name), "Workspace 2")
         let empty = Workspace.get(byName: "empty-legacy")
         XCTAssertEqual(workspaceDefaultDisplayName(empty.name), "Workspace 4")
     }
@@ -508,11 +509,10 @@ final class WorkspaceNamingTest: XCTestCase {
 
     // Regression: an unchanged-number rename commit (outside click with the
     // editor text untouched, or stray digits captured by the editor) stored
-    // a numeric label like "7" on an automatic workspace. The rename writer
-    // treats numeric text as a reset (no label stored), but a numeric label
-    // that does reach the config is displayed raw like any other label
-    // (upstream behavior) — labels are never silently ignored.
-    func testRenamingAutomaticWorkspacesToNumericTextClearsLabelsButStoredNumericLabelDisplaysRaw() throws {
+    // a numeric label like "7" on an automatic workspace. Numeric-only text
+    // is a reset in the rename writer, and a numeric label that reaches the
+    // config by hand is ignored at display — numbers alone never label.
+    func testRenamingAutomaticWorkspacesToNumericTextClearsLabelsAndStoredNumericLabelIsIgnored() throws {
         for name in ["1", "2", "3"] {
             let workspace = Workspace.get(byName: name)
             workspace.markAsAutomaticallyNamed()
@@ -523,10 +523,10 @@ final class WorkspaceNamingTest: XCTestCase {
             XCTAssertNil(config.workspaceSidebar.workspaceLabels[name], "numeric rename must not store a label for \(name)")
             XCTAssertEqual(workspaceDisplayName(name), "Workspace \(name)")
 
-            // A stored numeric label (existing configs) displays raw.
+            // A stored numeric label (hand-edited configs) is ignored at display.
             config.workspaceSidebar.workspaceLabels[name] = "9"
-            XCTAssertEqual(workspaceDisplayName(name), "9")
-            XCTAssertEqual(sidebarWorkspaceDisplayName(name, labels: config.workspaceSidebar.workspaceLabels), "9")
+            XCTAssertEqual(workspaceDisplayName(name), "Workspace \(name)")
+            XCTAssertEqual(sidebarWorkspaceDisplayName(name, labels: config.workspaceSidebar.workspaceLabels), "Workspace \(name)")
             config.workspaceSidebar.workspaceLabels[name] = nil
         }
     }

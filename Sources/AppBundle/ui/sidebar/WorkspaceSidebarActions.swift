@@ -485,6 +485,14 @@ func setWorkspaceGoShortcut(workspaceName: String, notation: String?, model: Sho
 }
 
 @MainActor
+func resetWorkspaceLabelFromSidebar(_ workspaceName: String) {
+    runWorkspaceSidebarSession {
+        try resetWorkspaceSidebarName(workspaceName: workspaceName)
+        await updateWorkspaceSidebarModel()
+    }
+}
+
+@MainActor
 func renameWorkspaceFromSidebar(_ workspaceName: String, displayName: String) {
     debugLog(.sidebarRename, "renameWorkspaceFromSidebar workspace=\(workspaceName) displayName=\(displayName)")
     runWorkspaceSidebarSession {
