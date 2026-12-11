@@ -1,4 +1,5 @@
 import AppBundle
+import SparkleSupport
 import SwiftUI
 
 // This file is shared between SPM and xcode project
@@ -12,7 +13,7 @@ struct WinMuxApp: App {
 
     init() {
         initAppBundle()
-        // Fork builds intentionally have no updater until a separately signed feed exists.
+        AutomaticUpdates.start()
         installNativeMenuBar()
     }
 

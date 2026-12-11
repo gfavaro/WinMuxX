@@ -24,12 +24,13 @@ class ForkIdentityTests(unittest.TestCase):
         self.assertNotIn("SUFeedURL", project)
         self.assertNotIn("SUPublicEDKey", project)
 
-    def test_release_does_not_initialize_sparkle(self):
+    def test_release_initializes_only_fork_sparkle(self):
         app = (ROOT / "Sources/WinMuxApp/WinMuxApp.swift").read_text()
         updater = (ROOT / "Sources/SparkleSupport/AutomaticUpdates.swift").read_text()
-        self.assertNotIn("AutomaticUpdates.start()", app)
-        self.assertNotIn("AutomaticUpdates.checkForUpdates()", app)
-        self.assertNotIn("SPUStandardUpdaterController(", updater)
+        self.assertIn("AutomaticUpdates.start()", app)
+        self.assertIn("SPUStandardUpdaterController(", updater)
+        # The updater stays inert unless the built app carries our feed.
+        self.assertIn("SUFeedURL", updater)
 
     def test_fork_does_not_delete_upstream_login_items(self):
         login = (ROOT / "Sources/AppBundle/config/startAtLogin.swift").read_text()

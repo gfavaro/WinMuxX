@@ -60,6 +60,7 @@ jobs:
         env:
           BUILD_NUMBER: ${{ github.run_number }}
           CODESIGN_IDENTITY: ${{ secrets.WINMUXX_SIGNING_IDENTITY }}
+          SPARKLE_PUBLIC_ED_KEY: ${{ secrets.WINMUXX_SPARKLE_PUBLIC_ED_KEY }}
         run: make fork-build BUILD_NUMBER="$BUILD_NUMBER"
       - name: Publish personal release
         env:
@@ -76,7 +77,39 @@ jobs:
           test "$(cat "$checksum_file")" = "$(shasum -a 256 "$asset" | awk '{print $1}')"
           gh release create "$RELEASE_REF" "$asset" "$checksum_file" \
             --verify-tag --generate-notes --title "WinMuxX $version" \
-            --notes 'Power-user build. Signed with the persistent WinMuxX identity, not notarized: right-click → Open on first launch (see README). Requires macOS 26+. Automatic updates are disabled — update manually. Verify the download with `shasum -a 256 -c WinMuxX-<version>-<build>.zip.sha256` against the published checksum.'
+            --notes 'Power-user build. Signed with the persistent WinMuxX identity, not notarized: right-click → Open on first launch (see README). Requires macOS 26+. Updates arrive via the signed Sparkle feed (or download manually). Verify the download with `shasum -a 256 -c WinMuxX-<version>-<build>.zip.sha256` against the published checksum.'
+      - name: Sign update and publish appcast
+        env:
+          RELEASE_REF: ${{ github.ref_name }}
+          BUILD_NUMBER: ${{ github.run_number }}
+          SPARKLE_ED_PRIVATE_KEY: ${{ secrets.WINMUXX_SPARKLE_ED_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          version="$(tr -d '[:space:]' < VERSION)"
+          asset=".release/WinMuxX-$version-$BUILD_NUMBER.zip"
+          mkdir -p /tmp/sparkle-tools
+          curl -sL -o /tmp/sparkle.tar.xz https://github.com/sparkle-project/Sparkle/releases/download/2.9.6/Sparkle-2.9.6.tar.xz
+          tar -xf /tmp/sparkle.tar.xz -C /tmp/sparkle-tools
+          xattr -dr com.apple.quarantine /tmp/sparkle-tools/bin || true
+          printf '%s' "$SPARKLE_ED_PRIVATE_KEY" > /tmp/sparkle-ed-key
+          chmod 600 /tmp/sparkle-ed-key
+          signature=$(/tmp/sparkle-tools/bin/sign_update --ed-key-file /tmp/sparkle-ed-key "$asset" | sed -n 's/.*sparkle:edSignature="\([^"]*\)".*/\1/p')
+          rm -f /tmp/sparkle-ed-key
+          test -n "$signature"
+          length=$(stat -f %z "$asset")
+          url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_REF}/WinMuxX-${version}-${BUILD_NUMBER}.zip"
+          git fetch origin main
+          git checkout main
+          python3 script/generate_appcast.py --build "$BUILD_NUMBER" --short-version "$version" \
+            --url "$url" --length "$length" --signature "$signature" \
+            --notes-url "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${RELEASE_REF}" \
+            --output site/appcast.xml
+          python3 script/validate-appcast.py site/appcast.xml "$BUILD_NUMBER" "$version" "$url"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/appcast.xml
+          git commit -m "appcast gf-v$version"
+          git push origin main
       - name: Remove signing keychain
         if: always()
         timeout-minutes: 2

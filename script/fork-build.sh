@@ -59,6 +59,21 @@ for fork_binary in "$fork_app/Contents/MacOS/WinMuxX" "$fork_cli"; do
 done
 mkdir -p "$fork_app/Contents/Helpers"
 ln -sfn ../MacOS/winmuxx-cli "$fork_app/Contents/Helpers/winmuxx"
+# Sparkle feed injection (fork-owned appcast only): present only when a
+# public Ed25519 key is configured (env or ~/.config/winmuxx/sparkle-public-key).
+# Source plist intentionally carries neither key; injection happens here so
+# inert local builds stay feed-free.
+fork_sparkle_public_key="${SPARKLE_PUBLIC_ED_KEY:-}"
+if [[ -z "$fork_sparkle_public_key" && -f "${XDG_CONFIG_HOME:-$HOME/.config}/winmuxx/sparkle-public-key" ]]; then
+  IFS= read -r fork_sparkle_public_key < "${XDG_CONFIG_HOME:-$HOME/.config}/winmuxx/sparkle-public-key" || true
+fi
+fork_feed_url="${SU_FEED_URL:-https://gfavaro.github.io/WinMuxX/appcast.xml}"
+fork_plist="$fork_app/Contents/Info.plist"
+if [[ -n "$fork_sparkle_public_key" ]]; then
+  /usr/libexec/PlistBuddy -c "Add :SUPublicEDKey string $fork_sparkle_public_key" "$fork_plist"
+  /usr/libexec/PlistBuddy -c "Add :SUFeedURL string $fork_feed_url" "$fork_plist"
+  /usr/libexec/PlistBuddy -c "Set :SUEnableAutomaticChecks true" "$fork_plist"
+fi
 codesign --force --deep --sign "$fork_signing_identity" "$fork_app"
 codesign --verify --deep --strict "$fork_app"
 "$fork_app/Contents/MacOS/WinMuxX" --help | grep -q -- '--config-path'
@@ -67,7 +82,9 @@ test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$fork_plist")" = 
 test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$fork_plist")" = "$fork_build_number"
 test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$fork_plist")" = "$fork_version"
 if /usr/libexec/PlistBuddy -c 'Print SUFeedURL' "$fork_plist" >/dev/null 2>&1; then
-  echo 'Refusing to package an app with an update feed' >&2; exit 1
+  # A feed without our public key would let an unsigned feed direct updates.
+  test "$(/usr/libexec/PlistBuddy -c 'Print SUPublicEDKey' "$fork_plist")" = "$fork_sparkle_public_key"
+  test -n "$fork_sparkle_public_key"
 fi
 # ditto merges into an existing bundle: a resource removed since the last build would
 # stay behind, unsealed, and the copy would fail signature verification.

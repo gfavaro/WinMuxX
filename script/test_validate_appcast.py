@@ -27,7 +27,7 @@ class AppcastValidationTest(unittest.TestCase):
                 '<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">'
                 f"<channel>{items}</channel></rss>"
             )
-            validator.validate_appcast(feed, "0.5.3", URL)
+            validator.validate_appcast(feed, "0.5.3", "0.5.3", URL)
 
     def test_current_release_is_accepted(self):
         self.validate(ITEM)

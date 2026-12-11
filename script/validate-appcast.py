@@ -7,14 +7,15 @@ import xml.etree.ElementTree as ET
 SPARKLE = "{http://www.andymatuschak.org/xml-namespaces/sparkle}"
 
 
-def validate_appcast(path, version, archive_url):
+def validate_appcast(path, build, short_version, archive_url):
     items = ET.parse(path).findall("./channel/item")
     if len(items) != 1:
         raise ValueError("The release feed must contain exactly one update.")
     item = items[0]
-    for key in ("version", "shortVersionString"):
-        if item.findtext(SPARKLE + key) != version:
-            raise ValueError(f"The update's {key} must match release {version}.")
+    if item.findtext(SPARKLE + "version") != str(build):
+        raise ValueError(f"The update's version must match release build {build}.")
+    if item.findtext(SPARKLE + "shortVersionString") != short_version:
+        raise ValueError(f"The update's shortVersionString must match release {short_version}.")
     enclosure = item.find("enclosure")
     if enclosure is None or enclosure.get("url") != archive_url:
         raise ValueError("The update must point to the current release archive.")

@@ -1,6 +1,7 @@
 import AppKit
 import Observation
 import Common
+import SparkleSupport
 
 /// AppKit can notify effectiveAppearance again while a status button is rendered.
 /// Accept only actual scheme changes so rendering cannot feed its own observer.
@@ -281,6 +282,7 @@ final class NativeActionMenu: NSObject, NSMenuDelegate {
         settingsItem.image = nil
         if #available(macOS 27.0, *) { settingsItem.preferredImageVisibility = .hidden }
         menu.addItem(settingsItem)
+        menu.addItem(callbackItem("Check for Updates…", #selector(checkForUpdates)))
         menu.addItem(callbackItem("Keyboard Shortcuts…", #selector(openShortcutsSettings)))
         menu.addItem(callbackItem("Open Config…", #selector(openConfigFile)))
         menu.addItem(callbackItem("Diagnostics…", #selector(openDiagnostics)))
@@ -529,6 +531,10 @@ final class NativeActionMenu: NSObject, NSMenuDelegate {
 
     @objc private func openSettings() {
         ShortcutSettingsModel.shared.requestWindowOpen()
+    }
+
+    @objc private func checkForUpdates() {
+        AutomaticUpdates.checkForUpdates()
     }
     /// The standard panel reads name, icon, version and build from the bundle; an accessory
     /// app must activate first or the panel opens behind the frontmost app.
