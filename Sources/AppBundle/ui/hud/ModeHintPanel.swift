@@ -1,22 +1,31 @@
 import AppKit
 import Common
 import HotKey
+import QuartzCore
 
 /// Which-key HUD: while a non-main mode with `show-indicator` is active,
 /// lists that mode's bindings near the bottom of the screen so its keys
 /// are discoverable in the moment. Click-through; hides on any mode exit
 /// (timeout, Escape binding, unbound key, or explicit `mode main`).
+/// Sequences group by their prefix key; pressing a prefix narrows the
+/// panel to that group (LeaderKey-style).
 @MainActor
 final class ModeHintPanel {
     static let shared = ModeHintPanel()
     private let panel = NSPanelHud()
     private var isShown = false
+    private var timeoutBar: CALayer?
 
     private init() {
         panel.level = .floating
         panel.hasShadow = true
         panel.ignoresMouseEvents = true
         panel.contentView = NSView()
+    }
+
+    struct HintGroup {
+        let title: String?
+        let rows: [(notation: String, command: String)]
     }
 
     /// One display row: notation glyphs and the command they run.
@@ -33,6 +42,36 @@ final class ModeHintPanel {
         }
     }
 
+    /// Rows grouped for display: direct bindings first (no title), then one
+    /// group per sequence prefix with a friendly cluster name.
+    static func hintGroups(for mode: Mode) -> [HintGroup] {
+        var groups: [HintGroup] = []
+        let direct = (mode.bindings.values.map { (displayBindingNotation($0.descriptionWithKeyNotation), $0.commands.prettyDescription) }
+            + mode.tapBindings.values.map { (displayBindingNotation($0.descriptionWithKeyNotation) + " tap", $0.commands.prettyDescription) })
+            .sorted { lhs, rhs in lhs.0 == rhs.0 ? lhs.1 < rhs.1 : workspaceTitlePrecedes(lhs.0, rhs.0) }
+        if !direct.isEmpty {
+            groups.append(HintGroup(title: nil, rows: direct))
+        }
+        let byPrefix = Dictionary(grouping: mode.sequenceBindings.values, by: \.prefix)
+        for (prefix, bindings) in byPrefix.sorted(by: { workspaceTitlePrecedes($0.key.toString(), $1.key.toString()) }) {
+            let rows = bindings
+                .map { (displayBindingNotation($0.key.toString()), $0.commands.prettyDescription) }
+                .sorted { lhs, rhs in lhs.0 == rhs.0 ? lhs.1 < rhs.1 : workspaceTitlePrecedes(lhs.0, rhs.0) }
+            groups.append(HintGroup(title: clusterTitle(for: prefix), rows: rows))
+        }
+        return groups
+    }
+
+    private static func clusterTitle(for prefix: Key) -> String {
+        switch prefix.toString().lowercased() {
+            case "w": "Window"
+            case "g": "Go to workspace"
+            case "m": "Move window"
+            case "a": "Actions"
+            default: displayBindingNotation(prefix.toString())
+        }
+    }
+
     /// Rows for one sequence prefix (`esc-h` style bindings), as the HUD
     /// narrows to them after the prefix key is pressed (LeaderKey-style).
     static func sequenceHintRows(for mode: Mode, prefix: Key) -> [(notation: String, command: String)] {
@@ -46,7 +85,8 @@ final class ModeHintPanel {
               let mode = config.modes[name] else { return }
         let rows = Self.sequenceHintRows(for: mode, prefix: prefix)
         guard !rows.isEmpty else { return }
-        show(name: "\(name) · after \(displayBindingNotation(prefix.toString()))", mode: mode, rows: rows)
+        show(name: "\(name) · after \(displayBindingNotation(prefix.toString()))", mode: mode,
+             groups: [HintGroup(title: nil, rows: rows)])
     }
 
     func update() {
@@ -56,21 +96,80 @@ final class ModeHintPanel {
             hide()
             return
         }
-        let rows = Self.hintRows(for: mode)
-        guard !rows.isEmpty else {
+        let groups = Self.hintGroups(for: mode)
+        guard !groups.isEmpty else {
             hide()
             return
         }
-        show(name: name, mode: mode, rows: rows)
+        show(name: name, mode: mode, groups: groups)
     }
 
     func hide() {
         guard isShown else { return }
         isShown = false
-        panel.orderOut(nil)
+        timeoutBar?.removeFromSuperlayer()
+        timeoutBar = nil
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = 0.12
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            panel.animator().alphaValue = 0
+        }, completionHandler: { [weak self] in
+            self?.panel.orderOut(nil)
+            self?.panel.alphaValue = 1
+        })
     }
 
-    private func show(name: String, mode: Mode, rows: [(notation: String, command: String)]) {
+    private func keyCap(_ text: String) -> NSView {
+        let label = NSTextField(labelWithString: text)
+        label.font = .monospacedSystemFont(ofSize: 11, weight: .semibold)
+        label.textColor = .labelColor
+        label.alignment = .center
+        label.setContentHuggingPriority(.required, for: .horizontal)
+        label.setContentCompressionResistancePriority(.required, for: .horizontal)
+
+        let cap = NSView()
+        cap.wantsLayer = true
+        cap.layer?.backgroundColor = NSColor.white.withAlphaComponent(0.10).cgColor
+        cap.layer?.borderColor = NSColor.white.withAlphaComponent(0.16).cgColor
+        cap.layer?.borderWidth = 0.5
+        cap.layer?.cornerRadius = 4
+        cap.addSubview(label)
+        label.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            label.topAnchor.constraint(equalTo: cap.topAnchor, constant: 1),
+            label.bottomAnchor.constraint(equalTo: cap.bottomAnchor, constant: -2),
+            label.leadingAnchor.constraint(equalTo: cap.leadingAnchor, constant: 6),
+            label.trailingAnchor.constraint(equalTo: cap.trailingAnchor, constant: -6),
+        ])
+        return cap
+    }
+
+    private func groupStack(_ group: HintGroup) -> NSStackView {
+        let stack = NSStackView()
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 3
+        if let title = group.title {
+            let header = NSTextField(labelWithString: title.uppercased())
+            header.font = .systemFont(ofSize: 10, weight: .bold)
+            header.textColor = .tertiaryLabelColor
+            stack.addArrangedSubview(header)
+        }
+        for row in group.rows {
+            let command = NSTextField(labelWithString: row.command)
+            command.font = .systemFont(ofSize: 12)
+            command.textColor = .secondaryLabelColor
+            command.lineBreakMode = .byTruncatingTail
+            command.maximumNumberOfLines = 1
+            let line = NSStackView(views: [keyCap(row.notation), command])
+            line.orientation = .horizontal
+            line.spacing = 8
+            stack.addArrangedSubview(line)
+        }
+        return stack
+    }
+
+    private func show(name: String, mode: Mode, groups: [HintGroup]) {
         let effect = NSVisualEffectView()
         effect.material = .hudWindow
         effect.blendingMode = .behindWindow
@@ -83,37 +182,33 @@ final class ModeHintPanel {
         header.font = .systemFont(ofSize: 13, weight: .semibold)
         header.textColor = mode.indicatorColor.flatMap(workspaceSidebarNSColor(hex:)) ?? .labelColor
 
-        func column(_ slice: ArraySlice<(notation: String, command: String)>) -> NSStackView {
-            let stack = NSStackView()
-            stack.orientation = .vertical
-            stack.alignment = .leading
-            stack.spacing = 3
-            for row in slice {
-                let notation = NSTextField(labelWithString: row.notation)
-                notation.font = .monospacedSystemFont(ofSize: 12, weight: .semibold)
-                notation.textColor = .labelColor
-                notation.setContentHuggingPriority(.required, for: .horizontal)
-                let command = NSTextField(labelWithString: row.command)
-                command.font = .systemFont(ofSize: 12)
-                command.textColor = .secondaryLabelColor
-                command.lineBreakMode = .byTruncatingTail
-                command.maximumNumberOfLines = 1
-                let line = NSStackView(views: [notation, command])
-                line.orientation = .horizontal
-                line.spacing = 8
-                stack.addArrangedSubview(line)
-            }
-            return stack
-        }
-
+        // Balance groups across two columns once the list gets tall.
+        let totalRows = groups.reduce(0) { $0 + $1.rows.count }
         let columns: NSStackView
-        if rows.count > 12 {
-            let half = (rows.count + 1) / 2
-            columns = NSStackView(views: [column(rows[..<half]), column(rows[half...])])
+        if totalRows > 12, groups.count > 1 {
+            var left: [HintGroup] = [], right: [HintGroup] = []
+            var leftCount = 0, rightCount = 0
+            for group in groups {
+                if leftCount <= rightCount {
+                    left.append(group); leftCount += group.rows.count + (group.title == nil ? 0 : 1)
+                } else {
+                    right.append(group); rightCount += group.rows.count + (group.title == nil ? 0 : 1)
+                }
+            }
+            func column(_ groups: [HintGroup]) -> NSStackView {
+                let stack = NSStackView(views: groups.map(groupStack))
+                stack.orientation = .vertical
+                stack.alignment = .leading
+                stack.spacing = 10
+                return stack
+            }
+            columns = NSStackView(views: [column(left), column(right)])
             columns.orientation = .horizontal
-            columns.spacing = 24
+            columns.spacing = 28
         } else {
-            columns = column(rows[...])
+            columns = NSStackView(views: groups.map(groupStack))
+            columns.orientation = .vertical
+            columns.spacing = 10
         }
         columns.alignment = .top
 
@@ -121,7 +216,7 @@ final class ModeHintPanel {
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 8
-        stack.edgeInsets = NSEdgeInsets(top: 10, left: 14, bottom: 10, right: 14)
+        stack.edgeInsets = NSEdgeInsets(top: 12, left: 16, bottom: 12, right: 16)
         effect.addSubview(stack)
         stack.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
@@ -134,12 +229,40 @@ final class ModeHintPanel {
         effect.layoutSubtreeIfNeeded()
 
         let fitting = stack.fittingSize
-        let width = min(max(fitting.width, 220), 640)
+        let width = min(max(fitting.width, 220), 680)
         let height = fitting.height
         panel.setContentSize(NSSize(width: width, height: height))
+
+        // Timeout hairline: drains linearly over the mode's timeout.
+        timeoutBar?.removeFromSuperlayer()
+        timeoutBar = nil
+        if mode.timeoutMs > 0 {
+            let bar = CALayer()
+            bar.backgroundColor = (mode.indicatorColor.flatMap(workspaceSidebarNSColor(hex:)) ?? .labelColor)
+                .withAlphaComponent(0.55).cgColor
+            bar.frame = CGRect(x: 12, y: 0, width: width - 24, height: 2)
+            effect.layer?.addSublayer(bar)
+            let drain = CABasicAnimation(keyPath: "bounds.size.width")
+            drain.fromValue = width - 24
+            drain.toValue = 0
+            drain.duration = Double(mode.timeoutMs) / 1000
+            drain.timingFunction = CAMediaTimingFunction(name: .linear)
+            bar.add(drain, forKey: "drain")
+            timeoutBar = bar
+        }
+
         let screen = NSScreen.main?.visibleFrame ?? CGRect(x: 0, y: 0, width: 800, height: 600)
         panel.setFrameOrigin(CGPoint(x: screen.midX - width / 2, y: screen.minY + 16))
+        let wasShown = isShown
         panel.orderFrontRegardless()
         isShown = true
+        if !wasShown {
+            panel.alphaValue = 0
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.18
+                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                panel.animator().alphaValue = 1
+            }
+        }
     }
 }

@@ -46,6 +46,25 @@ import XCTest
         XCTAssertEqual(rows.map(\.notation), ["H", "L"])
     }
 
+    func testHintGroupsClusterSequencesByPrefix() throws {
+        let parsed = parseConfig("""
+            [mode.main.binding]
+            alt-1 = 'workspace 1'
+            [mode.leader.binding]
+            h = 'focus left'
+            w-left = 'focus left'
+            w-t = 'layout floating tiling'
+            g-1 = 'workspace 1'
+            """)
+        XCTAssertTrue(parsed.errors.isEmpty)
+        let leader = try XCTUnwrap(parsed.config.modes["leader"])
+        let groups = ModeHintPanel.hintGroups(for: leader)
+        XCTAssertEqual(groups.first?.title, nil)
+        XCTAssertEqual(groups.first?.rows.map(\.command), ["focus left"])
+        XCTAssertEqual(groups.map(\.title), [nil, "Go to workspace", "Window"])
+        XCTAssertEqual(groups.last?.rows.map(\.notation), ["←", "T"])
+    }
+
     func testConfigValidationAndLegacyDefaults() {
         XCTAssertEqual(config.modes["leader"]?.indicatorColor, "#5E9EFF")
         XCTAssertEqual(config.modes["main"]?.timeoutMs, 0)
