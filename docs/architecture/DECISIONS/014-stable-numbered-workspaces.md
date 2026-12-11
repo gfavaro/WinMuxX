@@ -1,6 +1,6 @@
 # ADR-014: Keep numbered workspace targets stable
 
-Status: Partly superseded by [ADR-015](015-workspace-order-numbering.md) for explicit reordering.
+Status: Superseded by [ADR-015](015-workspace-order-numbering.md) for explicit reordering, and entirely by [ADR-017](017-positional-workspace-numbering.md) (upstream positional numbering).
 Existing numeric shortcut destinations take priority during migration.
 
 ## Problem

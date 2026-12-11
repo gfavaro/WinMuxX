@@ -1,6 +1,6 @@
 # ADR-015: Number workspaces in sidebar order
 
-Status: Accepted. Supersedes ADR-014's stable-number behavior for explicit reordering.
+Status: Accepted order model; stored-number mechanism superseded by [ADR-017](017-positional-workspace-numbering.md). Supersedes ADR-014's stable-number behavior for explicit reordering.
 
 ## Problem and proposed behavior
 
