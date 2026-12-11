@@ -105,6 +105,13 @@ public final class WinMuxApplicationDelegate: NSObject, NSApplicationDelegate {
         false
     }
 
+    /// Accessory app with a manual status item: stay alive when the last
+    /// window closes (Settings self-dismisses at launch). Without this,
+    /// SwiftUI terminates the app on last-window-close.
+    public func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        false
+    }
+
     public func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         SideFilteredHotkeys.shared.stopRecovery()
         Task { @MainActor in
