@@ -297,7 +297,10 @@ struct WorkspaceSidebarWorkspaceRenameField: View {
             let modifiers = event.modifierFlags.intersection([.option, .command, .control, .shift])
             MainActor.assumeIsolated {
                 if keyCode == 53 {
+                    // Escape always leaves the editor (disarm + cancel), so
+                    // it can never feel like a dead key.
                     disarmShortcutCapture()
+                    onCancel()
                     return
                 }
                 guard !modifiers.isEmpty else { return }

@@ -71,6 +71,8 @@ struct WorkspaceSidebarWorkspaceSection: View {
     var isSearchSelectedWorkspace: Bool { selectedSearchTarget == .workspace(workspace.name) }
     var isRenamingWorkspace: Bool { renamingWorkspaceName == workspace.name }
 
+    var headerTitleText: String { workspace.sidebarLabel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? workspaceTitle(workspace.displayName) : workspace.sidebarLabel.trimmingCharacters(in: .whitespacesAndNewlines) }
+
     var inUseOnOtherDisplayText: String {
         if let monitorName = workspace.monitorName, !monitorName.isEmpty {
             return "On \(monitorName). Bring here?"
@@ -107,10 +109,8 @@ struct WorkspaceSidebarWorkspaceSection: View {
                     Divider()
                 }
                 if allowsWorkspaceActivation && (isFromOtherDisplay || isInUseOnOtherDisplay) {
-                    Button("Bring Here") {
-                        actions.send(.overrideWorkspaceInUse(workspace.name))
-                    }
-                    .help("Bring this workspace to this display")
+                    Button("Bring Here") { actions.send(.overrideWorkspaceInUse(workspace.name)) }
+                        .help("Bring this workspace to this display")
                     Divider()
                 }
                 Button("Rename Workspace") { debugLog(.sidebarRename, "workspaceContextRename workspace=\(workspace.name)"); onBeginRenameWorkspace() }
@@ -120,11 +120,7 @@ struct WorkspaceSidebarWorkspaceSection: View {
                    automaticWorkspaceDisplayIndex(target, focusedWorkspace: focus.workspace) != nil {
                     Button("Change Number…") { actions.send(.changeWorkspaceNumber(workspace.name)) }
                 }
-                Button(role: .destructive) {
-                    actions.send(.deleteWorkspace(workspace.name))
-                } label: {
-                    Text("Delete Workspace")
-                }
+                Button("Delete Workspace", role: .destructive) { actions.send(.deleteWorkspace(workspace.name)) }
             }
             .onDrop(of: [workspaceSidebarDragPayloadType], delegate: WorkspaceSidebarDropDelegate(
                 target: .workspace(workspace.name),
@@ -133,7 +129,7 @@ struct WorkspaceSidebarWorkspaceSection: View {
                 isTargeted: $isDropTargeted,
                 isSettling: $isDropSettling,
             ))
-            .help(isInUseOnOtherDisplay ? inUseOnOtherDisplayText : workspaceTitle(workspace.displayName))
+            .help(isInUseOnOtherDisplay ? inUseOnOtherDisplayText : headerTitleText)
             .zIndex(isReorderDragSource ? 10 : (isDropTarget ? 1 : 0))
             .animation(reduceMotion ? workspaceSidebarReducedMotionHoverAnimation : workspaceSidebarHoverAnimation, value: isHovered)
             .animation(reduceMotion ? workspaceSidebarReducedMotionHoverAnimation : workspaceSidebarHoverAnimation, value: hoveredWindowId)
@@ -203,7 +199,13 @@ func workspaceSidebarIsDoubleClick(_ lastClickAt: Date?, now: Date) -> Bool {
 }
 
 extension WorkspaceSidebarWorkspaceSection {
+    /// Clicking another card commits the active rename first (Finder-style).
+    private func commitOtherWorkspaceRenameIfNeeded() {
+        if let renamingWorkspaceName, renamingWorkspaceName != workspace.name { onCommitRenameWorkspace() }
+    }
+
     func handleSectionClick() {
+        commitOtherWorkspaceRenameIfNeeded()
         guard allowsWorkspaceActivation else { return }
         if shouldHandleWorkspaceSidebarActivation(
             isEditing: false,
@@ -287,8 +289,7 @@ extension WorkspaceSidebarWorkspaceSection {
             }
     }
 
-    /// Liquid Glass card: refractive edge + specular sheen in a
-    /// `GlassEffectContainer` (glass only, no text); state tint fills on top.
+    /// Liquid Glass card: refractive edge + specular sheen; state tint fills on top.
     @ViewBuilder
     var sectionGlassCard: some View {
         if isReorderDragSource {
@@ -431,7 +432,7 @@ extension WorkspaceSidebarWorkspaceSection {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .workspaceAccessibility(name: workspaceTitle(workspace.displayName), isFocused: workspace.isFocused, shownOn: shownOnDisplayName)
+        .workspaceAccessibility(name: headerTitleText, isFocused: workspace.isFocused, shownOn: shownOnDisplayName)
         .accessibilityActions {
             Button("Rename") { handleHeaderDoubleClick() }
             Button("Move Up") { moveWorkspaceByAccessibility(offset: -1) }
@@ -488,7 +489,7 @@ extension WorkspaceSidebarWorkspaceSection {
                     onCancel: onCancelRenameWorkspace,
                 )
             } else {
-                WorkspaceSidebarLabel(text: workspaceTitle(workspace.displayName), size: 15,
+                WorkspaceSidebarLabel(text: headerTitleText, size: 15,
                     weight: isActiveOnTargetMonitor ? .bold : .semibold,
                     customColor: isActiveOnTargetMonitor ? sidebarColors.foreground : sidebarColors.text(opacity: 0.92),
                     highlightTerms: searchTerms, isCarried: isReorderDragSource)
@@ -584,7 +585,7 @@ extension WorkspaceSidebarWorkspaceSection {
                     .contentShape(sectionShape)
             }
             .buttonStyle(.plain)
-            .workspaceAccessibility(name: workspaceTitle(workspace.displayName), isFocused: workspace.isFocused, shownOn: shownOnDisplayName)
+            .workspaceAccessibility(name: headerTitleText, isFocused: workspace.isFocused, shownOn: shownOnDisplayName)
             .frame(maxWidth: .infinity, alignment: .center)
             .contentShape(sectionShape)
             .modifier(workspaceReorderDrag)
@@ -599,7 +600,7 @@ extension WorkspaceSidebarWorkspaceSection {
         }
         .buttonStyle(.plain)
         .accessibilityHidden(true)  // the header button carries the same label
-        .workspaceAccessibility(name: workspaceTitle(workspace.displayName), isFocused: workspace.isFocused, shownOn: shownOnDisplayName)
+        .workspaceAccessibility(name: headerTitleText, isFocused: workspace.isFocused, shownOn: shownOnDisplayName)
     }
 
     var sectionContent: some View {
@@ -707,6 +708,7 @@ extension WorkspaceSidebarWorkspaceSection {
         leadingHitInset: CGFloat = 0,
     ) -> some View {
         Button {
+            commitOtherWorkspaceRenameIfNeeded()
             guard allowsWorkspaceActivation else { return }
             guard shouldHandleWorkspaceSidebarActivation(isEditing: false, isSidebarDragInProgress: isWorkspaceSidebarDragInProgress()) else { return }
             actions.send(.selectWindow(window.windowId))
