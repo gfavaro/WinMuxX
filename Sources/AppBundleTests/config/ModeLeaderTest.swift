@@ -21,6 +21,14 @@ import XCTest
     }
     override func tearDown() async throws { resetHotKeys(); setUpWorkspacesForTests() }
 
+    func testModeHintRowsListBindingsInNaturalOrder() throws {
+        let leader = try XCTUnwrap(config.modes["leader"])
+        let rows = ModeHintPanel.hintRows(for: leader)
+        XCTAssertTrue(rows.contains { $0.notation == "⎋" && $0.command == "mode main" }, "\(rows)")
+        XCTAssertTrue(rows.contains { $0.notation == "H" && $0.command == "focus left" }, "\(rows)")
+        XCTAssertEqual(rows.map(\.notation), rows.map(\.notation).sorted(by: workspaceTitlePrecedes))
+    }
+
     func testConfigValidationAndLegacyDefaults() {
         XCTAssertEqual(config.modes["leader"]?.indicatorColor, "#5E9EFF")
         XCTAssertEqual(config.modes["main"]?.timeoutMs, 0)

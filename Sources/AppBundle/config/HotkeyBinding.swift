@@ -136,6 +136,7 @@ private let sequenceChordTimeoutNs: UInt64 = 300_000_000 // 300ms
     applyHotkeyEnabledState()
     hotkeyState.modeSession.activate(preservingAcceptedWork: true)
     updateModePresentation()
+    ModeHintPanel.shared.update()
     if oldMode != targetMode {
         broadcastEvent(.modeChanged(mode: targetMode))
         if runCallbacks && !config.onModeChanged.isEmpty {

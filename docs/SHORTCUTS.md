@@ -171,9 +171,10 @@ exit-on-unbound-key) remain TOML-only.
 
 Honest limits, so you can decide whether this fits your workflow:
 
-- **No which-key popup.** There is still no on-screen hint while a mode is
-  active; the optional indicator shows *that* a mode is active, not what its
-  keys do. The browser above is the reference, not a live overlay.
+- **Hint HUD needs the indicator.** With `show-indicator = true`, entering a
+  mode shows a bottom-center hint panel listing its bindings until you exit.
+  Without it, the tray initial is the only sign a mode is active (the browser
+  above remains the reference).
 - **One chord per key.** A leader key runs one command list; sub-leaders need
   nested modes entered by command. Exit is by inactivity timeout, an explicit
   `mode main` binding, or (with `exit-on-unbound-key`) any unassigned key.
