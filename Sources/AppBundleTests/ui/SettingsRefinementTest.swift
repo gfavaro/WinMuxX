@@ -83,6 +83,26 @@ final class SettingsRefinementTest: WorkspaceTestCase {
         XCTAssertNil(settingsSearchSubmitSelection(controls: [], pages: []))
     }
 
+    func testGlobalSearchFindsCustomShortcuts() throws {
+        config = parseConfig("""
+            [mode.main.binding]
+                alt-w = "workspace --name 5"
+            [mode.main.binding-tap]
+                right-cmd = "palette --group-by-workspace"
+            """).config
+        let model = ShortcutSettingsModel(configAccess: SettingsConfigAccess(
+            edit: { _ in URL(filePath: "/unused-search-config") }, reload: { _ in true }),
+            drafts: SettingsDraftStore())
+
+        XCTAssertEqual(settingsCustomShortcutSearchResults("alt-w", model: model).map(\.notation), ["alt-w"])
+        XCTAssertEqual(settingsCustomShortcutSearchResults("workspace", model: model).map(\.notation), ["alt-w", "right-cmd"])
+        let tapHits = settingsCustomShortcutSearchResults("palette", model: model)
+        XCTAssertEqual(tapHits.map(\.notation), ["right-cmd"])
+        XCTAssertEqual(tapHits.first?.isTap, true)
+        XCTAssertTrue(settingsCustomShortcutSearchResults("zzz-none", model: model).isEmpty)
+        XCTAssertTrue(settingsCustomShortcutSearchResults("", model: model).isEmpty)
+    }
+
     func testCommandFFocusesSearchButOtherShortcutsDoNot() {
         XCTAssertTrue(isSettingsFindShortcut(.command, "f"))
         XCTAssertTrue(isSettingsFindShortcut([.command, .capsLock], "F"))

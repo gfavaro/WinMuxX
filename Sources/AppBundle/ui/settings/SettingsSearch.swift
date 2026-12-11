@@ -227,6 +227,30 @@ func settingsControlSearchResults(_ query: String) -> [SettingsControl] {
     }
 }
 
+/// A match against the user's own bindings (Settings › Shortcuts › Your
+/// shortcuts), which are dynamic and so have no SettingsControl case.
+struct SettingsCustomShortcutHit: Identifiable, Hashable {
+    let notation: String
+    let command: String
+    let isTap: Bool
+
+    var id: String { "\(isTap ? "tap" : "binding"):\(notation)" }
+}
+
+@MainActor
+func settingsCustomShortcutSearchResults(_ query: String, model: ShortcutSettingsModel) -> [SettingsCustomShortcutHit] {
+    let terms = query.split(whereSeparator: \.isWhitespace).map(String.init)
+    guard !terms.isEmpty else { return [] }
+    let hits = (model.customBindings(kind: .chord).map { SettingsCustomShortcutHit(notation: $0.notation, command: $0.command, isTap: false) }
+        + model.customBindings(kind: .tap).map { SettingsCustomShortcutHit(notation: $0.notation, command: $0.command, isTap: true) })
+    return hits.filter { hit in
+        let text = "\(displayBindingNotation(hit.notation)) \(hit.notation) \(hit.command)"
+        return terms.allSatisfy { text.localizedStandardContains($0) }
+    }
+    .prefix(8)
+    .map { $0 }
+}
+
 
 /// Build the reference inventory once for all destinations in this query.
 @MainActor

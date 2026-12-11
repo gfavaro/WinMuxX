@@ -185,6 +185,14 @@ struct ShortcutSettingsView: View {
     }
 
     /// Choosing a control result again issues a fresh request, so it scrolls back to the control.
+    private func selectCustomShortcut(_ hit: SettingsCustomShortcutHit) {
+        selectedItem = .shortcuts
+        shortcutSearch = hit.notation
+        searchTarget = nil
+        selectedControl = nil
+        settingsSearch = ""
+    }
+
     private func select(_ selection: SettingsSidebarSelection?) {
         switch selection {
             case .page(let page): selectedItem = page
@@ -201,6 +209,7 @@ struct ShortcutSettingsView: View {
     var body: some View {
         let hasSearchQuery = !settingsSearch.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let controlResults = settingsControlSearchResults(settingsSearch)
+        let customShortcutHits = settingsCustomShortcutSearchResults(settingsSearch, model: ShortcutSettingsModel.shared)
         let matchingPages = settingsPageSearchResults(settingsSearch, pages: sidebarItems)
 
         NavigationSplitView {
@@ -215,6 +224,20 @@ struct ShortcutSettingsView: View {
                                 }
                             }
                             .accessibilityLabel("\(result.title), \(result.page.label)")
+                        }
+                    }
+                    if !customShortcutHits.isEmpty {
+                        Section("Your shortcuts") {
+                            ForEach(customShortcutHits) { hit in
+                                Button { selectCustomShortcut(hit) } label: {
+                                    VStack(alignment: .leading) {
+                                        Text(displayBindingNotation(hit.notation) + (hit.isTap ? " (tap)" : ""))
+                                        Text(hit.command).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                    }
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("\(displayBindingNotation(hit.notation)) runs \(hit.command)")
+                            }
                         }
                     }
                 }
@@ -235,7 +258,7 @@ struct ShortcutSettingsView: View {
                             NavigationLink(value: SettingsSidebarSelection.page(item)) { Label(item.label, systemImage: item.icon) }
                         }
                     }
-                    if matchingPages.isEmpty && controlResults.isEmpty {
+                    if matchingPages.isEmpty && controlResults.isEmpty && customShortcutHits.isEmpty {
                         VStack(alignment: .leading, spacing: 6) {
                             Text("No matching settings for \u{201C}\(settingsSearch)\u{201D}")
                                 .foregroundStyle(.secondary)
