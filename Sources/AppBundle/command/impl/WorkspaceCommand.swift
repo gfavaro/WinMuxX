@@ -151,7 +151,7 @@ private func resolveRelativeWorkspaceCandidates(current: Workspace, stdin: Strin
             }
     }
 
-    return workspacesInShortcutOrder(orderedUserFacingWorkspaces(in: current.projectId, focusedWorkspace: current))
+    return orderedUserFacingWorkspaces(in: current.projectId, focusedWorkspace: current)
 }
 
 @MainActor

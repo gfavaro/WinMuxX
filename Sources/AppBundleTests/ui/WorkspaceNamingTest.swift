@@ -43,17 +43,15 @@ final class WorkspaceNamingTest: XCTestCase {
         XCTAssertEqual(workspaceDefaultDisplayName(empty.name), "Workspace 4")
     }
 
-    func testExplicitLetterWorkspaceKeepsItsIdentityAndSortsAfterNumbers() async throws {
+    func testExplicitLetterWorkspaceKeepsItsIdentity() async throws {
         let source = focus.workspace
         let letter = Workspace.get(byName: "B")
         let window = TestWindow.new(id: 9714, parent: source.rootTilingContainer)
         _ = TestWindow.new(id: 9715, parent: letter.rootTilingContainer)
         _ = window.focusWindow()
 
-        XCTAssertEqual(workspaceOrderingKey(letter), "B")
         XCTAssertEqual(workspaceTitle(workspaceDisplayName(letter.name)), "Workspace B")
         XCTAssertNil(automaticWorkspaceDisplayIndex(letter, focusedWorkspace: source))
-        XCTAssertEqual(workspacesInShortcutOrder([letter, source]).map(\.id), [source.id, letter.id])
 
         let sent = try await parseCommand("move-node-to-workspace B").cmdOrDie.run(.defaultEnv, .emptyStdin)
         XCTAssertEqual(sent.exitCode, 0)

@@ -103,22 +103,6 @@ func workspaceTitle(_ displayName: String) -> String {
     return "Workspace \(displayName)"
 }
 
-/// The shortcut determines list position independently of the displayed label.
-@MainActor
-func workspaceOrderingKey(_ workspace: Workspace) -> String {
-    if let letter = workspace.explicitWorkspaceLetter { return letter }
-    if let shortcut = workspaceNavigationShortcut(workspace) { return shortcut.key }
-    if let number = automaticWorkspaceDisplayIndex(workspace, focusedWorkspace: nil)
-        ?? parsePositiveWorkspaceDisplayIndex(workspace.name) { return String(number) }
-    return workspaceDisplayName(workspace.name)
-}
-
-@MainActor
-func workspacesInShortcutOrder(_ workspaces: [Workspace]) -> [Workspace] {
-    workspaces.map { ($0, workspaceOrderingKey($0)) }
-        .sorted { workspaceTitlePrecedes($0.1, $1.1) }.map { $0.0 }
-}
-
 /// Natural order for visible workspace lists. Equal labels keep their existing order.
 func workspaceTitlePrecedes(_ lhs: String, _ rhs: String) -> Bool {
     let prefix = "workspace "

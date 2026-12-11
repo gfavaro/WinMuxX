@@ -1,21 +1,22 @@
 import Common
 
-/// Which workspaces a listing covers.
+/// Which workspaces a listing covers. Every scope follows the one
+/// presentation (sidebar) order — CLI listings, menus, palette candidates,
+/// swipe/next-prev, and the sidebar itself all present workspaces alike.
 enum WorkspaceListScope {
     /// `list-workspaces` and menus: user-facing, in presentation order.
     case presentation
-    /// `list-windows`: user-facing, in tree order.
+    /// `list-windows`: user-facing, in presentation order.
     case userFacing
-    /// The palette: every workspace that can hold a window.
+    /// The palette: every workspace that can hold a window, in presentation order.
     case all
 }
 
 @MainActor
 func listedWorkspaces(_ scope: WorkspaceListScope) -> [Workspace] {
     switch scope {
-        case .presentation: workspacesInShortcutOrder(userFacingWorkspaces(orderedWorkspacesForPresentation(), focusedWorkspace: focus.workspace))
-        case .userFacing: userFacingWorkspaces(Workspace.all, focusedWorkspace: focus.workspace)
-        case .all: Workspace.all
+        case .presentation, .userFacing: userFacingWorkspaces(orderedWorkspacesForPresentation(), focusedWorkspace: focus.workspace)
+        case .all: orderedWorkspacesForPresentation()
     }
 }
 

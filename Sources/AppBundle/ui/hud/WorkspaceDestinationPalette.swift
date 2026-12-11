@@ -54,7 +54,7 @@ extension SwitcherPalettePanel {
     private func showWorkspaceDestinations(
         _ workspaces: [Workspace], source: Workspace, searchLabel: String, select: @escaping (Workspace) -> Void,
     ) async {
-        let workspaces = workspacesInShortcutOrder(workspaces)
+        let workspaces = workspaces
         let destinations = workspaces.enumerated().map { index, workspace in
             makeWorkspaceDestinationItem(workspace, index: index, source: source)
         }

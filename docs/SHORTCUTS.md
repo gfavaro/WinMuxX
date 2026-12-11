@@ -75,7 +75,7 @@ the toolbar toggles are reachable without the pointer. Use
 `winmuxx palette --group-by-workspace` (or bind
 `palette --group-by-workspace`) to group matches under workspace headings.
 The palette's **Group by workspace** button switches between grouped and flat
-results for the current opening. Groups follow the workspace Go keys, with numbers first and letters alphabetically.
+results for the current opening. Groups follow the sidebar (presentation) order.
 Workspaces without a Go key use their number or label. Matches keep fuzzy ranking within each group.
 Headings show workspace display labels and project names. Up/Down, Return and
 ⌘1–⌘9 count window rows only. Bare `palette` retains the flat list.

@@ -26,7 +26,7 @@ final class SettingsDisplaysModel {
                 name: monitor.name, resolution: "\(Int(monitor.width)) × \(Int(monitor.height)) pt",
                 isMain: monitor.isMain, uuid: monitor.displayUUID,
                 hardware: monitor.hardwareIdentity?.selector,
-                workspaces: workspacesInShortcutOrder(Workspace.all.filter { $0.assignedMonitor?.rect == monitor.rect }).map(\.name),
+                workspaces: orderedWorkspacesForPresentation().filter { $0.assignedMonitor?.rect == monitor.rect }.map(\.name),
                 activeWorkspace: runtime.workspaces.visibleWorkspace(for: monitor)?.name,
             )
         }

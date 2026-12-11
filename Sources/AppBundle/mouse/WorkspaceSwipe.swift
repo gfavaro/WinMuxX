@@ -188,7 +188,7 @@ final class WorkspaceSwipeController {
 @MainActor
 func workspaceSwipeTarget(on monitor: Monitor, isNext: Bool) -> Workspace? {
     let current = monitor.activeWorkspace
-    let workspaces = workspacesInShortcutOrder(orderedUserFacingWorkspaces(in: current.projectId, focusedWorkspace: current))
+    let workspaces = orderedUserFacingWorkspaces(in: current.projectId, focusedWorkspace: current)
         .filter { $0 === current || workspaceIsAvailableForMonitor($0, monitor: monitor) }
     guard let index = workspaces.firstIndex(of: current) else { return nil }
     return workspaces.getOrNil(atIndex: index + (isNext ? 1 : -1))

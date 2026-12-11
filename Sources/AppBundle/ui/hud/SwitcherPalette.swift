@@ -377,7 +377,7 @@ func makeSwitcherPaletteItem(
     let appName = window.app.name ?? window.app.rawAppBundleId ?? "Unknown"
     let fullWorkspaceTitle = workspaceTitle(workspaceDisplayName(workspaceName))
     let workspace = Workspace.existing(byName: workspaceName)
-    let sortKey = workspace.map(workspaceOrderingKey)
+    let sortKey = workspace.map { String(orderedWorkspacesForPresentation().firstIndex(of: $0) ?? 0) }
     let projectName = workspace.map { workspaceProjectName($0.projectId) }
     // A cold cache previously indexed every Finder window as only "Finder" until some other
     // UI happened to fetch its title. Fetch first-sight titles before showing the palette so

@@ -96,29 +96,20 @@ final class WorkspaceSwipeControllerTest: XCTestCase {
         await fulfillment(of: [completed], timeout: 2)
     }
 
-    func testSwipeFollowsShortcutOrderAndSkipsOtherDisplays() {
+    func testSwipeFollowsPresentationOrderAndSkipsOtherDisplays() {
         let display = world.displays[0]
         let spaces = world.spaces
-        let (shortcutConfig, errors) = parseConfig("""
-            [mode.main.binding]
-                alt-z = 'workspace 1'
-                alt-b = 'workspace 3'
-                alt-1 = 'workspace 4'
-            """)
-        XCTAssertTrue(errors.descriptions.isEmpty)
-        config.modes = shortcutConfig.modes
-        config.workspaceSidebar.workspaceLabels[spaces[0].name] = "Apple"
-        config.workspaceSidebar.workspaceLabels[spaces[2].name] = "Browser"
-        config.workspaceSidebar.workspaceLabels[spaces[3].name] = "10"
-        config.workspaceSidebar.workspaceLabels[spaces[1].name] = "Alpha"
 
-        XCTAssertNil(workspaceSwipeTarget(on: display, isNext: true))
-        XCTAssertTrue(workspaceSwipeTarget(on: display, isNext: false) === spaces[2])
+        // Presentation (sidebar) order on this display: spaces[0], spaces[2],
+        // spaces[3] (spaces[1] lives on another display). Custom Go-key
+        // bindings and labels do not reorder navigation.
+        XCTAssertTrue(workspaceSwipeTarget(on: display, isNext: true) === spaces[2])
+        XCTAssertNil(workspaceSwipeTarget(on: display, isNext: false))
         XCTAssertTrue(display.setActiveWorkspace(spaces[2]))
-        XCTAssertTrue(workspaceSwipeTarget(on: display, isNext: false) === spaces[3])
-        XCTAssertTrue(workspaceSwipeTarget(on: display, isNext: true) === spaces[0])
+        XCTAssertTrue(workspaceSwipeTarget(on: display, isNext: false) === spaces[0])
+        XCTAssertTrue(workspaceSwipeTarget(on: display, isNext: true) === spaces[3])
         XCTAssertTrue(getNextPrevWorkspace(current: spaces[2], isNext: true, wrapAround: false,
-                                           stdin: nil, on: display) === spaces[0])
+                                           stdin: nil, on: display) === spaces[3])
     }
 
     func testMacOSSwipeSwitchesAndAnEdgeDoesNothing() async throws {
