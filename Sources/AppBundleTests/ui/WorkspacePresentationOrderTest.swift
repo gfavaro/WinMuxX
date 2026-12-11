@@ -3,7 +3,7 @@ import XCTest
 
 @MainActor
 final class WorkspacePresentationOrderTest: WorkspaceTestCase {
-    func testMixedRestoredAndExplicitNumericWorkspacesUseDisplayOrderWithoutMovingNamedSlots() async {
+    func testMixedRestoredAndExplicitNumericWorkspacesKeepRegistryOrderWithoutMovingNamedSlots() async {
         let project = createWorkspaceProject()
         let names = ["restored-one", "Notes", "restored-three", "restored-four", "restored-five", "2"]
         let indices: [Int?] = [1, nil, 3, 4, 5, nil]
@@ -17,14 +17,14 @@ final class WorkspacePresentationOrderTest: WorkspaceTestCase {
             _ = TestWindow.new(id: UInt32(9800 + offset), parent: workspace.rootTilingContainer)
             return workspace
         }
-        let expected = [spaces[0], spaces[1], spaces[5], spaces[2], spaces[3], spaces[4]].map(\.id)
+        let expected = spaces.map(\.id)
         let ids = Set(spaces.map(\.id))
         XCTAssertEqual(orderedWorkspaces(in: project.id).filter { ids.contains($0.id) }.map(\.id), expected)
         XCTAssertEqual(orderedWorkspacesForPresentation().filter { ids.contains($0.id) }.map(\.id), expected)
         let rows = await buildWorkspaceSidebarWorkspaceViewModels(
             currentFocus: focus, workspaceLabels: [:], availableMonitors: monitors)
         XCTAssertEqual(rows.filter { names.contains($0.name) }.map(\.displayName),
-            ["Workspace 1", "Workspace 2", "Workspace 2", "Workspace 3", "Workspace 4", "Workspace 5"])
+            ["Workspace 1", "Workspace 2", "Workspace 3", "Workspace 4", "Workspace 5", "Workspace 2"])
         XCTAssertEqual(spaces.map(\.name), names) // Ordering must not rename or move window ownership.
         XCTAssertTrue(spaces.allSatisfy { $0.projectId == project.id && $0.allLeafWindowsRecursive.count == 1 })
     }
@@ -105,13 +105,15 @@ final class WorkspacePresentationOrderTest: WorkspaceTestCase {
         removeWorkspaceFromRegistry(spare, forgetLabel: true)
         XCTAssertTrue(spaces.allSatisfy { $0.restoredDisplayIndex == nil })
         let ids = Set(spaces.map(\.id))
-        let expected = [spaces[0], spaces[3], spaces[1], spaces[2], spaces[4]].map(\.id)
+        let expected = spaces.map(\.id)
         XCTAssertEqual(orderedWorkspaces(in: project.id).filter { ids.contains($0.id) }.map(\.id), expected)
         XCTAssertEqual(orderedWorkspacesForPresentation().filter { ids.contains($0.id) }.map(\.id), expected)
         let rows = await buildWorkspaceSidebarWorkspaceViewModels(
             currentFocus: focus, workspaceLabels: [:], availableMonitors: monitors)
+        // The explicit "2" reserves number 2 and keeps its registry slot;
+        // automatics fill the lowest free numbers around it (upstream model).
         XCTAssertEqual(rows.filter { names.contains($0.name) }.map(\.displayName),
-            ["Workspace 1", "Workspace 2", "Workspace 3", "Workspace 4", "Workspace 5"])
+            ["Workspace 1", "Workspace 3", "Workspace 4", "Workspace 2", "Workspace 5"])
         XCTAssertEqual(spaces.map(\.name), names)
         XCTAssertTrue(spaces.allSatisfy { $0.projectId == project.id && $0.allLeafWindowsRecursive.count == 1 })
     }
