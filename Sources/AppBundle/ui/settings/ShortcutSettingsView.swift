@@ -226,7 +226,7 @@ struct ShortcutSettingsView: View {
                             ForEach(customShortcutHits) { hit in
                                 Button { selectCustomShortcut(hit) } label: {
                                     VStack(alignment: .leading) {
-                                        Text(displayBindingNotation(hit.notation) + (hit.isTap ? " (tap)" : ""))
+                                        Text(displayBindingNotation(hit.notation) + (hit.isTap ? " (tap)" : "") + (hit.modeName.map { " · mode \($0)" } ?? ""))
                                         Text(hit.command).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                                     }
                                 }
@@ -482,6 +482,7 @@ struct ShortcutCategoryView: View {
             }
             if category == .managed {
                 CustomBindingsSection(model: model, query: query)
+                ModesBindingsSection(model: model, query: query)
             }
             if searching && sections.isEmpty {
                 Section {

@@ -163,17 +163,24 @@ indicator-color = '#5E9EFF' # optional; defaults to the system accent
     q = 'close'
 ```
 
+Settings → Shortcuts → **Modes** browses every non-main mode: its timeout and
+indicator summary, plus chord and tap bindings you can record, edit, add, and
+delete in place (sequences are listed read-only). Mode bindings are also
+findable from the global Settings search. Mode *options* (timeout, indicator,
+exit-on-unbound-key) remain TOML-only.
+
 Honest limits, so you can decide whether this fits your workflow:
 
-- **TOML-only.** There is no which-key popup, binding browser, or search for
-  leader bindings. The optional indicator shows *that* a mode is active, not
-  what its keys do.
+- **No which-key popup.** There is still no on-screen hint while a mode is
+  active; the optional indicator shows *that* a mode is active, not what its
+  keys do. The browser above is the reference, not a live overlay.
 - **One chord per key.** A leader key runs one command list; sub-leaders need
   nested modes entered by command. Exit is by inactivity timeout, an explicit
   `mode main` binding, or (with `exit-on-unbound-key`) any unassigned key.
 - **Conflict visibility is limited.** Leader, tap, and sequence bindings from
   all modes are parsed together; Settings shows per-binding registration
-  status in the active mode but cannot show you the effective leader table.
+  status in the active mode, but cross-mode key conflicts are not annotated
+  in the browser.
 - This is deliberately **opt-in**: no leader mode is bound by default in the
   bundled config. Power users who want a full which-key experience should
   treat WinMuxX's layer as a thin prefix mechanism and/or pair it with a

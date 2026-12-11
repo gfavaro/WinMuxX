@@ -888,6 +888,39 @@ final class WorkspaceNamingTest: XCTestCase {
         XCTAssertNil(workspaceOwnedGoShortcutNotation(workspaceName: "5", model: model))
     }
 
+    func testModeBindingEditReplaceClearLeavesMainUntouched() async throws {
+        let (model, text) = goShortcutFixture("""
+            [mode.main.binding]
+                alt-1 = "workspace 1"
+            [mode.leader]
+                timeout-ms = 1500
+            [mode.leader.binding]
+                q = "close"
+            """)
+        let leader = try XCTUnwrap(model.modeInfos().first { $0.name == "leader" })
+        XCTAssertEqual(leader.timeoutMs, 1500)
+        XCTAssertEqual(leader.chords.map(\.notation), ["q"])
+
+        let quit = try XCTUnwrap(leader.chords.first)
+        model.setModeBindingCommand(modeName: "leader", summary: quit, command: "focus left", kind: .chord)
+        await drainGoShortcutSaves(model)
+        XCTAssertTrue(text().contains("[mode.leader.binding]"), text())
+        XCTAssertTrue(text().contains("q = \"focus left\""), text())
+        XCTAssertTrue(text().contains("alt-1 = \"workspace 1\""), text())
+
+        model.addModeBinding(modeName: "leader", notation: "alt-k", command: "focus up", kind: .chord)
+        await drainGoShortcutSaves(model)
+        XCTAssertTrue(text().contains("alt-k = \"focus up\""), text())
+        let hits = settingsCustomShortcutSearchResults("alt-k", model: model)
+        XCTAssertEqual(hits.first?.modeName, "leader")
+
+        let added = try XCTUnwrap(model.modeInfos().first { $0.name == "leader" }?.chords.first { $0.notation == "alt-k" })
+        model.deleteModeBinding(modeName: "leader", summary: added, kind: .chord)
+        await drainGoShortcutSaves(model)
+        XCTAssertFalse(text().contains("alt-k"), text())
+        XCTAssertNil(model.errorMessage)
+    }
+
     func testSidebarGoShortcutRefusesNotationBoundElsewhere() async {
         let (model, text) = goShortcutFixture("[mode.main.binding]\nalt-2 = \"workspace 2\"\n")
         let workspace = Workspace.get(byName: "5")

@@ -233,16 +233,21 @@ struct SettingsCustomShortcutHit: Identifiable, Hashable {
     let notation: String
     let command: String
     let isTap: Bool
+    let modeName: String?
 
-    var id: String { "\(isTap ? "tap" : "binding"):\(notation)" }
+    var id: String { "\(modeName ?? "main"):\(isTap ? "tap" : "binding"):\(notation)" }
 }
 
 @MainActor
 func settingsCustomShortcutSearchResults(_ query: String, model: ShortcutSettingsModel) -> [SettingsCustomShortcutHit] {
     let terms = query.split(whereSeparator: \.isWhitespace).map(String.init)
     guard !terms.isEmpty else { return [] }
-    let hits = (model.customBindings(kind: .chord).map { SettingsCustomShortcutHit(notation: $0.notation, command: $0.command, isTap: false) }
-        + model.customBindings(kind: .tap).map { SettingsCustomShortcutHit(notation: $0.notation, command: $0.command, isTap: true) })
+    let hits = (model.customBindings(kind: .chord).map { SettingsCustomShortcutHit(notation: $0.notation, command: $0.command, isTap: false, modeName: nil) }
+        + model.customBindings(kind: .tap).map { SettingsCustomShortcutHit(notation: $0.notation, command: $0.command, isTap: true, modeName: nil) }
+        + model.modeInfos().flatMap { info in
+            info.chords.map { SettingsCustomShortcutHit(notation: $0.notation, command: $0.command, isTap: false, modeName: info.name) }
+                + info.taps.map { SettingsCustomShortcutHit(notation: $0.notation, command: $0.command, isTap: true, modeName: info.name) }
+        })
     return hits.filter { hit in
         let text = "\(displayBindingNotation(hit.notation)) \(hit.notation) \(hit.command)"
         return terms.allSatisfy { text.localizedStandardContains($0) }
