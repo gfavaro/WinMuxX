@@ -209,6 +209,7 @@ struct WorkspaceSidebarWorkspaceRenameField: View {
     let onCommit: @MainActor @Sendable () -> Void
     let onCancel: @MainActor @Sendable () -> Void
     @State private var shortcutNotation: String?
+    @State private var hasOwnedShortcut = false
     @State private var isCapturingShortcut = false
     @State private var captureMonitor: Any?
 
@@ -249,24 +250,28 @@ struct WorkspaceSidebarWorkspaceRenameField: View {
                 .help("Record a shortcut that jumps to this workspace")
                 .accessibilityLabel("Go shortcut for workspace \(workspaceName)")
                 .accessibilityHint(isCapturingShortcut ? "Press a shortcut chord, or Escape to cancel" : "Activate, then press a shortcut chord")
-                if let shortcutNotation, !isCapturingShortcut {
+                if hasOwnedShortcut, !isCapturingShortcut {
                     Button {
                         if setWorkspaceGoShortcut(workspaceName: workspaceName, notation: nil) {
-                            self.shortcutNotation = nil
+                            shortcutNotation = workspaceEffectiveGoShortcutNotation(
+                                workspaceName: workspaceName, model: ShortcutSettingsModel.shared)
+                            hasOwnedShortcut = false
                         }
                     } label: {
                         Image(systemName: "xmark.circle.fill")
                             .foregroundStyle(sidebarColors.text(opacity: 0.7))
                     }
                     .buttonStyle(.plain)
-                    .help("Remove the Go shortcut (\(displayBindingNotation(shortcutNotation)))")
-                    .accessibilityLabel("Remove Go shortcut \(displayBindingNotation(shortcutNotation))")
+                    .help("Remove the Go shortcut (\(shortcutNotation.map(displayBindingNotation) ?? ""))")
+                    .accessibilityLabel("Remove Go shortcut \(shortcutNotation.map(displayBindingNotation) ?? "")")
                 }
             }
         }
         .onAppear {
-            shortcutNotation = workspaceOwnedGoShortcutNotation(
+            shortcutNotation = workspaceEffectiveGoShortcutNotation(
                 workspaceName: workspaceName, model: ShortcutSettingsModel.shared)
+            hasOwnedShortcut = workspaceOwnedGoShortcutNotation(
+                workspaceName: workspaceName, model: ShortcutSettingsModel.shared) != nil
             debugLog(.sidebarRename, "workspaceRenameField onAppear workspace=\(workspaceName) text=\(text)")
         }
         .onDisappear {
@@ -308,6 +313,7 @@ struct WorkspaceSidebarWorkspaceRenameField: View {
                 if let notation = notation(from: shortcut),
                    setWorkspaceGoShortcut(workspaceName: workspaceName, notation: notation) {
                     shortcutNotation = notation
+                    hasOwnedShortcut = true
                 }
                 disarmShortcutCapture()
             }

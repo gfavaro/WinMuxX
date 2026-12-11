@@ -422,16 +422,42 @@ private func workspaceGoCommand(_ workspaceName: String) -> String {
     workspaceGoCommands(workspaceName)[0]
 }
 
-/// The shortcut this workspace owns outright (`workspace <name>`), as opposed
-/// to a positional `workspace N` binding that merely resolves here today.
-/// Read from config, not from the custom-bindings summaries: a numeric-named
-/// workspace's Go binding is classified as a workspace binding there.
+/// Positional template binding (`alt-N = "workspace N"`): owned by the
+/// position, not by any one workspace. Recording or clearing a custom Go
+/// shortcut must never delete it — it serves whoever sits at position N.
+private func isPositionalTemplateBinding(notation: String, canonicalCommand: String) -> Bool {
+    guard notation.hasPrefix("alt-"), canonicalCommand.hasPrefix("workspace ") else { return false }
+    let target = String(canonicalCommand.dropFirst("workspace ".count))
+    return parsePositiveWorkspaceDisplayIndex(target) != nil && notation == "alt-\(target)"
+}
+
+/// The shortcut this workspace owns outright (`workspace --name <name>`, or a
+/// legacy plain-form custom recording), as opposed to positional template
+/// bindings. Read from config, not the custom-bindings summaries: a
+/// numeric-named workspace's Go binding is classified as a workspace
+/// binding there.
 @MainActor
 func workspaceOwnedGoShortcutNotation(workspaceName: String, model: ShortcutSettingsModel) -> String? {
     let commands = workspaceGoCommands(workspaceName)
     return config.modes[mainModeId]?.bindings.values.first {
-        $0.commands.count == 1 && commands.contains(canonicalConfigCommandScript($0.commands.prettyDescription) ?? "")
+        guard $0.commands.count == 1,
+              let canonical = canonicalConfigCommandScript($0.commands.prettyDescription),
+              commands.contains(canonical) else { return false }
+        return !isPositionalTemplateBinding(notation: $0.descriptionWithKeyNotation, canonicalCommand: canonical)
     }?.descriptionWithKeyNotation
+}
+
+/// The shortcut that currently reaches this workspace: its owned custom
+/// shortcut if any, otherwise the positional `alt-N` template for its slot.
+@MainActor
+func workspaceEffectiveGoShortcutNotation(workspaceName: String, model: ShortcutSettingsModel) -> String? {
+    if let owned = workspaceOwnedGoShortcutNotation(workspaceName: workspaceName, model: model) {
+        return owned
+    }
+    guard let workspace = Workspace.existing(byName: workspaceName),
+          let position = automaticWorkspaceDisplayIndex(workspace, focusedWorkspace: focus.workspace) else { return nil }
+    let notation = "alt-\(position)"
+    return config.modes[mainModeId]?.bindings.values.contains { $0.descriptionWithKeyNotation == notation } == true ? notation : nil
 }
 
 /// Records (or clears, when `notation` is nil) the Go shortcut chosen in the
@@ -463,8 +489,20 @@ func setWorkspaceGoShortcut(workspaceName: String, notation: String?, model: Sho
     }
     if let notation {
         rows.append(ShortcutSettingsModel.Summary(id: "binding:\(notation)", notation: notation, command: command))
-        rows.sort { $0.notation < $1.notation }
+    } else if let workspace = Workspace.existing(byName: workspaceName),
+              let position = automaticWorkspaceDisplayIndex(workspace, focusedWorkspace: focus.workspace) {
+        // Clearing falls back to the positional shortcut; restore its
+        // template binding if an earlier recording removed it.
+        let templateNotation = "alt-\(position)"
+        let templateExists = config.modes[mainModeId]?.bindings.values.contains {
+            $0.descriptionWithKeyNotation == templateNotation
+        } == true
+        if !templateExists {
+            rows.append(ShortcutSettingsModel.Summary(
+                id: "binding:\(templateNotation)", notation: templateNotation, command: "workspace \(position)"))
+        }
     }
+    rows.sort { $0.notation < $1.notation }
     var removingNotations = Set(model.customBindings(kind: .chord).map(\.notation))
     if let ownedNotation { removingNotations.insert(ownedNotation) }
     let assignments = Dictionary(uniqueKeysWithValues: rows.map { ($0.notation, $0.command) })

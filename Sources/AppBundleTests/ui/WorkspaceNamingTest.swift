@@ -852,9 +852,35 @@ final class WorkspaceNamingTest: XCTestCase {
 
         setWorkspaceGoShortcut(workspaceName: "5", notation: nil, model: model)
         await drainGoShortcutSaves(model)
-        XCTAssertFalse(text().contains("workspace 5"), text())
+        // The custom --name binding is gone; the positional template for
+        // the slot (alt-N = "workspace N") is what remains.
+        XCTAssertFalse(text().contains("--name 5"), text())
         XCTAssertNil(workspaceOwnedGoShortcutNotation(workspaceName: "5", model: model))
         XCTAssertNil(model.errorMessage)
+    }
+
+    func testSidebarGoShortcutClearRestoresPositionalTemplate() async throws {
+        // No alt-2 template in the fixture config: recording a custom
+        // shortcut must not invent/delete positional bindings, and clearing
+        // it must restore the positional template for the workspace's slot.
+        let (model, text) = goShortcutFixture("[mode.main.binding]\nalt-1 = \"workspace 1\"\n")
+        let workspace = Workspace.get(byName: "5")
+        workspace.markAsAutomaticallyNamed()
+        _ = TestWindow.new(id: 503, parent: workspace.rootTilingContainer)
+
+        setWorkspaceGoShortcut(workspaceName: "5", notation: "alt-w", model: model)
+        await drainGoShortcutSaves(model)
+        XCTAssertTrue(text().contains("alt-w = \"workspace --name 5\""), text())
+        XCTAssertTrue(text().contains("alt-1 = \"workspace 1\""), text())
+
+        // Position at clear time (fixture reloads may materialize slots).
+        let position = try XCTUnwrap(automaticWorkspaceDisplayIndex(workspace, focusedWorkspace: focus.workspace))
+        setWorkspaceGoShortcut(workspaceName: "5", notation: nil, model: model)
+        await drainGoShortcutSaves(model)
+        XCTAssertFalse(text().contains("--name 5"), text())
+        XCTAssertTrue(text().contains("alt-\(position) = \"workspace \(position)\""), text())
+        XCTAssertEqual(workspaceEffectiveGoShortcutNotation(workspaceName: "5", model: model), "alt-\(position)")
+        XCTAssertNil(workspaceOwnedGoShortcutNotation(workspaceName: "5", model: model))
     }
 
     func testSidebarGoShortcutRefusesNotationBoundElsewhere() async {

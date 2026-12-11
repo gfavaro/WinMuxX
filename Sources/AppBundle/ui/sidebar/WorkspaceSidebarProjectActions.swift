@@ -98,8 +98,8 @@ private func confirmWorkspaceSidebarProjectDeletion(_ project: WorkspaceSidebarP
     alert.informativeText = """
     WinMux will ask macOS to close \(windowCount) window\(windowCount == 1 ? "" : "s") in “\(project.displayName)”. Apps may show their own confirmation dialogs for unsaved work. If any window stays open, WinMux will keep the project.
     """
-    alert.addButton(withTitle: "Close Project")
     alert.addButton(withTitle: "Cancel")
+    alert.addButton(withTitle: "Close Project")
     alert.alertStyle = .warning
-    return alert.runModal() == .alertFirstButtonReturn
+    return alert.runModal() == .alertSecondButtonReturn
 }

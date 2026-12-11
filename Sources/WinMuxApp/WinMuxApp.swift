@@ -7,7 +7,6 @@ import SwiftUI
 struct WinMuxApp: App {
     @NSApplicationDelegateAdaptor(WinMuxApplicationDelegate.self) var applicationDelegate
     @State var viewModel = TrayMenuModel.shared
-    @State var messageModel = MessageModel.shared
     @State var shortcutSettingsModel = ShortcutSettingsModel.shared
     @Environment(\.openWindow) var openWindow: OpenWindowAction
 
@@ -21,12 +20,6 @@ struct WinMuxApp: App {
         getShortcutSettingsWindow(model: shortcutSettingsModel)
             .onChange(of: shortcutSettingsModel.openRequestId) {
                 openShortcutSettingsWindow(openWindow)
-            }
-        getMessageWindow(messageModel: messageModel)
-            .onChange(of: messageModel.message) { _, message in
-                if message != nil {
-                    openWindow(id: messageWindowId)
-                }
             }
     }
 }

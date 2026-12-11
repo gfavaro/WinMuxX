@@ -1,7 +1,9 @@
 import AppKit
 import Common
 
-/// A brief notice near the top of the main display that dismisses itself.
+/// A brief notice near the top-right of the main display, styled like a
+/// system notification banner: vibrancy material, app icon, title + body,
+/// auto-dismissing.
 @MainActor
 final class NoticePanel {
     static let shared = NoticePanel()
@@ -10,8 +12,6 @@ final class NoticePanel {
     private var generationCounter = GenerationCounter()
 
     private init() {
-        panel.isOpaque = true
-        panel.backgroundColor = .windowBackgroundColor
         panel.level = .floating
         panel.hasShadow = true
         panel.contentView = NSView()
@@ -29,22 +29,66 @@ final class NoticePanel {
         if isUnitTest { return }
         let current = generationCounter.advance()
         dismissal?.cancel()
-        let title = NSTextField(labelWithString: title)
-        title.font = .boldSystemFont(ofSize: 13)
-        let body = NSTextField(wrappingLabelWithString: body)
-        body.font = .systemFont(ofSize: 12)
-        body.maximumNumberOfLines = 3
-        let stack = NSStackView(views: [title, body])
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.spacing = 5
-        stack.edgeInsets = NSEdgeInsets(top: 13, left: 15, bottom: 13, right: 15)
-        panel.contentView = stack
-        body.preferredMaxLayoutWidth = 330
-        let height = stack.fittingSize.height
-        panel.setContentSize(NSSize(width: 360, height: height))
+
+        let effect = NSVisualEffectView()
+        effect.material = .hudWindow
+        effect.blendingMode = .behindWindow
+        effect.state = .active
+        effect.wantsLayer = true
+        effect.layer?.cornerRadius = 12
+        effect.layer?.masksToBounds = true
+
+        let icon = NSImageView(image: NSApp.applicationIconImage)
+        icon.imageScaling = .scaleProportionallyUpOrDown
+        icon.setContentHuggingPriority(.required, for: .horizontal)
+        icon.setContentHuggingPriority(.required, for: .vertical)
+        icon.widthAnchor.constraint(equalToConstant: 28).isActive = true
+        icon.heightAnchor.constraint(equalToConstant: 28).isActive = true
+
+        let titleField = NSTextField(labelWithString: title)
+        titleField.font = .systemFont(ofSize: 13, weight: .semibold)
+        titleField.textColor = .labelColor
+        let bodyField = NSTextField(wrappingLabelWithString: body)
+        bodyField.font = .systemFont(ofSize: 12)
+        bodyField.textColor = .secondaryLabelColor
+        bodyField.maximumNumberOfLines = 3
+        bodyField.preferredMaxLayoutWidth = 300
+
+        let textStack = NSStackView(views: [titleField, bodyField])
+        textStack.orientation = .vertical
+        textStack.alignment = .leading
+        textStack.spacing = 2
+
+        let stack = NSStackView(views: [icon, textStack])
+        stack.orientation = .horizontal
+        stack.alignment = .centerY
+        stack.spacing = 10
+        stack.edgeInsets = NSEdgeInsets(top: 10, left: 12, bottom: 10, right: 12)
+        effect.addSubview(stack)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: effect.topAnchor),
+            stack.bottomAnchor.constraint(equalTo: effect.bottomAnchor),
+            stack.leadingAnchor.constraint(equalTo: effect.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: effect.trailingAnchor),
+        ])
+        panel.contentView = effect
+
+        // Size from the fitting pass (icon + wrapped text + padding),
+        // capped so long bodies stay banner-sized.
+        effect.layoutSubtreeIfNeeded()
+        let fitting = stack.fittingSize
+        let width = min(max(fitting.width, 280), 420)
+        let height = fitting.height
+        panel.setContentSize(NSSize(width: width, height: height))
+        // Re-pin the stack after resizing so wrapped text uses the final width.
+        bodyField.preferredMaxLayoutWidth = width - 28 - 10 - 24
+        effect.layoutSubtreeIfNeeded()
+        let finalHeight = stack.fittingSize.height
+        panel.setContentSize(NSSize(width: width, height: finalHeight))
+
         let screen = NSScreen.main?.visibleFrame ?? CGRect(x: 0, y: 0, width: 800, height: 600)
-        panel.setFrameOrigin(CGPoint(x: screen.midX - 180, y: screen.maxY - 20 - height))
+        panel.setFrameOrigin(CGPoint(x: screen.maxX - width - 12, y: screen.maxY - finalHeight - 12))
         panel.orderFrontRegardless()
         dismissal = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(seconds))
