@@ -19,7 +19,31 @@ wm() { "${cli[@]}" "$@" 2>&1; }
 space_of() { wm list-windows --monitor all --format '%{window-id} %{workspace}' | awk -v id="$1" '$1 == id { print $2 }'; }
 # Numeric workspace targets are sidebar slots (ADR-015), not names: resolve a
 # workspace name to its 1-based slot among numbered workspaces in presentation order.
-ws_index() { wm list-workspaces --all | awk -v target="$1" '/^[0-9]+$/ { n++; if ($0 == target) { print n; exit } }'; }
+# Positional index of a workspace. Numeric targets resolve by position in
+# the presented (sidebar) order, which is not the --all listing order
+# (shortcut-sorted), so probe `workspace N` ascending until the focused
+# workspace is the target; ascending probes stop at or before the target's
+# own position, so no blank workspace is ever created. Non-numeric names
+# resolve by name directly.
+ws_index() {
+    case "$1" in
+        *[!0-9]*|'') echo "$1"; return ;;
+    esac
+    local saved seen="" n name
+    saved=$(wm list-workspaces --focused --format '%{workspace}' 2>/dev/null)
+    for n in $(seq 1 12); do
+        wm workspace "$n" >/dev/null 2>&1
+        name=$(wm list-workspaces --focused --format '%{workspace}' 2>/dev/null)
+        if [ "$name" = "$1" ]; then
+            wm workspace --name "$saved" >/dev/null 2>&1
+            echo "$n"; return
+        fi
+        case " $seen " in *" $name "*) break ;; esac
+        seen="$seen $name"
+    done
+    wm workspace --name "$saved" >/dev/null 2>&1
+    echo ""
+}
 crash_count() { ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -c '^WinMux'; }
 # The app macOS has in front, not WinMuxX's own focus record.
 front_app() { lsappinfo info -only name "$(lsappinfo front)" | head -1 | sed 's/.*"\(.*\)".*/\1/'; }
