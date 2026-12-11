@@ -25,6 +25,7 @@
     "automatically-tile-new-windows": {"type": "boolean"},
     "enable-shake-to-toggle-tiling": {"type": "boolean"},
     "window-actions-hold": {"enum": ["off", "option-shift", "control-shift", "command-shift"]},
+    "window-actions-delay-ms": {"type": "integer", "minimum": 0, "maximum": 5000},
     "scratchpad-enabled": {"type": "boolean"},
     "focus-follows-mouse": {"type": "boolean"},
     "master": {"$ref": "#/$defs/master"},

@@ -19,7 +19,7 @@ macOS native fullscreen is unaffected.
 A second tiled window restores the usual full-width layout. Floating windows,
 minimized windows, hidden apps and popups do not count toward the lone tile.
 Settings → Windows exposes the global width percentage and shows
-the current workspace's resolved values; Settings → Displays sets a width for
+the current workspace's resolved values; Settings → General → Displays sets a width for
 each connected display. Display and workspace overrides use tables; omitted keys
 inherit independently:
 

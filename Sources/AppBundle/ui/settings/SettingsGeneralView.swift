@@ -3,6 +3,7 @@ import SwiftUI
 
 struct ShortcutGeneralSettingsView: View, SettingsPersisting {
     var model: ShortcutSettingsModel
+    var displays: SettingsDisplaysModel
     var settingsModel: ShortcutSettingsModel { model }
     @Environment(\.settingsSearchTarget) private var searchTarget
     @State private var showsAdvanced = false
@@ -54,6 +55,7 @@ struct ShortcutGeneralSettingsView: View, SettingsPersisting {
                 }
                 SettingsActivitySection()
             }
+            SettingsDisplaysView(model: model, displays: displays, onGeneral: {}, embedded: true)
         }
         .navigationTitle("General")
         .onChange(of: searchTarget, initial: true) {

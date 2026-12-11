@@ -104,7 +104,7 @@ struct ShortcutBehaviorSettingsView: View, SettingsPersisting {
                 SettingsStepper(.fullscreenWidth, value: Binding(
                     get: { Int((fullscreenWidth * 100).rounded()) },
                     set: { fullscreenWidth = Double($0) / 100 }), range: 10...100,
-                    help: "Share of the available width for a lone tiled window or WinMuxX fullscreen. A display can use its own width on the Displays page, and that takes priority.", unit: "%") {
+                    help: "Share of the available width for a lone tiled window or WinMuxX fullscreen. A display can use its own width in Settings › General › Displays, and that takes priority.", unit: "%") {
                     persistConfig(section: nil, key: "fullscreen-width", value: String(format: "%.2f", fullscreenWidth))
                 }
                 SettingsStepper(.fullscreenHeight, value: Binding(

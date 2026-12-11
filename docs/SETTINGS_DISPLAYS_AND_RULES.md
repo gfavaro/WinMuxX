@@ -2,7 +2,7 @@
 
 ## Displays
 
-Settings → Displays lists connected screens, their point resolution, UUID and
+Settings → General → Displays lists connected screens, their point resolution, UUID and
 workspace ownership. Copy UUID produces a ready-to-use `uuid:…` selector.
 Hardware selectors are offered when the display supplies nonzero vendor, model
 and serial identifiers.
@@ -46,7 +46,7 @@ display. No UUID-to-hardware fallback or reconnect movement is introduced.
 ## Width and lone-window placement
 
 Settings → Windows edits the global `fullscreen-width` percentage and shows the
-current workspace's resolved width and monitor. Settings → Displays can give each
+current workspace's resolved width and monitor. Settings → General → Displays can give each
 connected display its own width, written as `[display."uuid:<UUID>"]`
 `fullscreen-width`. Width applies to lone tiles and WinMuxX fullscreen, which stay
 centered. The available width excludes sidebar space and outer gaps. Hand-written

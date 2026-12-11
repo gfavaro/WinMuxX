@@ -94,10 +94,10 @@ is disclosure-default only — no persistence or search-ID changes.
 2. **Tier C removals** — one control group at a time; each removal must
    verify Reference coverage and repoint its `SettingsControl` search
    entry to the reference/Editor destination before deleting the widget.
-3. **Optional page merge** — Displays into General (9 → 8 pages) only if
-   desired; `settings.selectedPage` raw values are restored through
-   `SettingsSidebarItem.restored` with a General fallback, so a merge
-   must keep old raw values resolving or migrate the defaults key.
+3. **Page merge (done)** — Displays merged into General (9 → 8 pages);
+   `settings.selectedPage` raw value "displays" falls back to General via
+   `SettingsSidebarItem.restored`, and the displays editors render as an
+   embedded section of the General page.
 
 Explicitly out of scope: removing TOML keys, changing defaults, or
 touching persistence schemas. Tiering is presentation only.

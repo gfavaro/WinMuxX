@@ -10,7 +10,7 @@ func focusWorkspaceFromSidebar(_ workspaceName: String, targetMonitorScopeId: St
         guard let workspace = Workspace.existing(byName: workspaceName) else { return }
         if !focusWorkspaceFromSidebar(workspace, targetMonitorScopeId: targetMonitorScopeId) {
             let assigned = workspace.forceAssignedMonitor.map { " to \($0.name)" } ?? ""
-            showWorkspaceSidebarError("This workspace is assigned\(assigned) in Settings › Displays, so it stays there.")
+            showWorkspaceSidebarError("This workspace is assigned\(assigned) to a display in Settings, so it stays there.")
         }
     }
 }
@@ -68,7 +68,7 @@ func overrideWorkspaceInUseFromSidebar(_ workspaceName: String, targetMonitorSco
         else { return }
         if !activateWorkspaceOnMonitorPreservingSourceViewport(workspace, targetMonitor: targetMonitor) {
             let assigned = workspace.forceAssignedMonitor.map { " to \($0.name)" } ?? ""
-            showWorkspaceSidebarError("This workspace is assigned\(assigned) in Settings › Displays, so it stays there.")
+            showWorkspaceSidebarError("This workspace is assigned\(assigned) to a display in Settings, so it stays there.")
         } else {
             _ = workspace.focusWorkspace()
         }
@@ -92,7 +92,7 @@ func moveWorkspaceToDisplayFromSidebar(_ workspaceName: String, displayUUID: Str
             _ = workspace.focusWorkspace()
         } else {
             let assigned = workspace.forceAssignedMonitor.map { " to \($0.name)" } ?? ""
-            showWorkspaceSidebarError("This workspace is assigned\(assigned) in Settings › Displays, so it stays there.")
+            showWorkspaceSidebarError("This workspace is assigned\(assigned) to a display in Settings, so it stays there.")
         }
     }
 }

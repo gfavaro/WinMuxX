@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// One workspace's own arrangement, beside the default it overrides. It was a form on the
-/// Displays page, away from the layout it changes; a card choice now saves directly.
+/// the General page, away from the layout it changes; a card choice now saves directly.
 struct SettingsWorkspaceLayoutSection: View {
     var model: ShortcutSettingsModel
     @Environment(\.settingsSearchTarget) private var searchTarget

@@ -89,7 +89,6 @@ enum SettingsSidebarItem: String, Hashable, Identifiable, CaseIterable {
     case general
     case shortcuts
     case workspaces
-    case displays
     case sidebar
     case appearance
     case windows
@@ -105,7 +104,6 @@ enum SettingsSidebarItem: String, Hashable, Identifiable, CaseIterable {
             case .general: "General"
             case .shortcuts: "Shortcuts"
             case .workspaces: "Workspaces"
-            case .displays: "Displays"
             case .windows: "Windows & Layout"
             case .sidebar: "Sidebar"
             case .appearance: "Appearance"
@@ -117,10 +115,9 @@ enum SettingsSidebarItem: String, Hashable, Identifiable, CaseIterable {
     /// One-line job description shown under the selected page's title.
     var summary: String {
         switch self {
-            case .general: "Management state, startup, setup checks, and diagnostics."
+            case .general: "Management state, startup, setup checks, diagnostics, and display assignments."
             case .shortcuts: "Keyboard bindings and presets."
             case .workspaces: "Workspace order, persistent slots, layouts, and gestures."
-            case .displays: "Display assignments and per-display workspace placement."
             case .windows: "New windows, default layout, spacing, tabs, and pointer behavior."
             case .sidebar: "Rail position, size, clock, and appearance details."
             case .appearance: "Theme, borders, menu bar, motion, and dimming."
@@ -139,8 +136,7 @@ enum SettingsSidebarItem: String, Hashable, Identifiable, CaseIterable {
     var searchAliases: [String] {
         switch self {
             case .shortcuts: ["keyboard hotkeys bindings presets modifier keys"]
-            case .displays: ["monitor display assignment workspace resolution connected screen lone window width fullscreen per display"]
-            case .windows: ["mouse trackpad gestures drag swipe hover"]
+            case .general: ["monitor display assignment workspace resolution connected screen lone window width fullscreen per display"]            case .windows: ["mouse trackpad gestures drag swipe hover"]
             default: []
         }
     }
@@ -150,7 +146,6 @@ enum SettingsSidebarItem: String, Hashable, Identifiable, CaseIterable {
             case .general: "gearshape"
             case .shortcuts: "keyboard"
             case .workspaces: "rectangle.3.group"
-            case .displays: "display.2"
             case .windows: "macwindow.on.rectangle"
             case .sidebar: "sidebar.left"
             case .appearance: "paintpalette"
@@ -204,7 +199,7 @@ struct ShortcutSettingsView: View {
         }
     }
 
-    private let sidebarItems: [SettingsSidebarItem] = [.general, .workspaces, .displays, .windows, .sidebar, .appearance, .shortcuts, .automation, .configuration]
+    private let sidebarItems: [SettingsSidebarItem] = [.general, .workspaces, .windows, .sidebar, .appearance, .shortcuts, .automation, .configuration]
 
     var body: some View {
         let hasSearchQuery = !settingsSearch.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -306,13 +301,11 @@ struct ShortcutSettingsView: View {
                 Group {
                 switch selectedItem {
                     case .general:
-                        ShortcutGeneralSettingsView(model: model, onConfiguration: { selectedItem = .configuration })
+                        ShortcutGeneralSettingsView(model: model, displays: displays, onConfiguration: { selectedItem = .configuration })
                     case .shortcuts:
                         ShortcutSettingsShortcutsView(model: model, query: $shortcutSearch)
                     case .workspaces:
                         ShortcutSettingsWorkspacePane(model: model)
-                    case .displays:
-                        SettingsDisplaysView(model: model, displays: displays, onGeneral: { selectedItem = .general })
                     case .windows:
                         ShortcutBehaviorSettingsView(model: model)
                     case .sidebar:

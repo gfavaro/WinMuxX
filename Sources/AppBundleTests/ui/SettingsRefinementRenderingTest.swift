@@ -62,7 +62,7 @@ final class SettingsRefinementRenderingTest: WorkspaceTestCase {
             return URL(filePath: "/unused-search-fixture")
         }, reload: { _ in true }), drafts: SettingsDraftStore())
         let pages: [(SettingsSidebarItem, AnyView)] = [
-            (.general, AnyView(ShortcutGeneralSettingsView(model: model))),
+            (.general, AnyView(ShortcutGeneralSettingsView(model: model, displays: SettingsDisplaysModel()))),
             (.appearance, AnyView(ShortcutAppearanceSettingsView(model: model))),
             (.sidebar, AnyView(ShortcutSidebarSettingsView(model: model))),
             (.windows, AnyView(ShortcutBehaviorSettingsView(model: model))),

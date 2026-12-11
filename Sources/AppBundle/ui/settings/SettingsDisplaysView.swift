@@ -92,9 +92,21 @@ struct SettingsDisplaysView: View {
     @Environment(\.settingsSearchTarget) private var searchTarget
     @State private var showsAssignments = false
     var onGeneral: () -> Void
+    /// When embedded in General, sections render without their own scroll view.
+    var embedded = false
 
     var body: some View {
-        SettingsScrollView {
+        Group {
+            if embedded {
+                displaysSections
+            } else {
+                SettingsScrollView { displaysSections }
+            }
+        }
+    }
+
+    var displaysSections: some View {
+        Group {
             SettingsSection("Connected displays") {
                 if displays.rows.isEmpty { SettingsDescription("No connected displays are available. Saved assignments remain unchanged.") }
                 ForEach(displays.rows) { row in
@@ -159,7 +171,7 @@ struct SettingsDisplaysView: View {
                 }
                 assignmentEditor
                 SettingsDescription("An assigned workspace always shows on its display while that display is connected. Moving it elsewhere is refused, and one showing elsewhere moves back. When WinMuxX starts without a saved arrangement, or with Start workspaces on main display, each secondary display shows its first assigned workspace.")
-                Button("Startup options…", action: onGeneral)
+                if !embedded { Button("Startup options…", action: onGeneral) }
             }
             if let error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
         }

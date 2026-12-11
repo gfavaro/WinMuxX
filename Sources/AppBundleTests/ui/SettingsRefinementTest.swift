@@ -79,7 +79,7 @@ final class SettingsRefinementTest: WorkspaceTestCase {
         let controls = settingsControlSearchResults("login")
         let pages = settingsPageSearchResults("login", pages: SettingsSidebarItem.allCases)
         XCTAssertEqual(settingsSearchSubmitSelection(controls: controls, pages: pages), controls.first.map { .control($0) })
-        XCTAssertEqual(settingsSearchSubmitSelection(controls: [], pages: [.displays, .general]), .page(.displays))
+        XCTAssertEqual(settingsSearchSubmitSelection(controls: [], pages: [.general, .windows]), .page(.general))
         XCTAssertNil(settingsSearchSubmitSelection(controls: [], pages: []))
     }
 
