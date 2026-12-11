@@ -293,7 +293,19 @@ enum GlobalObserver {
             return event
         })
 
-        retainEventMonitor(NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: onKeyDown))
+        retainEventMonitor(NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { event in
+            onKeyDown(event)
+            // Sequence bindings also engage while another app is frontmost:
+            // arm/check here (global monitors cannot consume the event, but
+            // triggering and HUD narrowing still work).
+            runOnMainActor {
+                if handleSequenceKeyDown(event: event) { return }
+                if let prefix = Key(carbonKeyCode: UInt32(event.keyCode)),
+                   sequenceBindingsPrefixKeys.contains(prefix) {
+                    noteSequencePrefixKeyPressed(prefix)
+                }
+            }
+        })
         retainEventMonitor(NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             onKeyDown(event)
             // Check if this key matches a recently-pressed prefix (sequence binding)
