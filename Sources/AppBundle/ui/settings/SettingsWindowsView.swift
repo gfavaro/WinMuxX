@@ -44,6 +44,7 @@ struct ShortcutBehaviorSettingsView: View, SettingsPersisting {
     @SettingsDraft("fullscreen-width", load: { config.fullscreenWidth ?? 1.0 }) private var fullscreenWidth: Double
 
     @SettingsDraft("window-actions-hold", load: { config.windowActionsHold }) private var windowActionsHold: WindowActionsHold
+    @SettingsDraft("window-actions-delay-ms", load: { config.windowActionsDelayMs }) private var windowActionsDelayMs: Int
 
     var body: some View {
         SettingsScrollView {
@@ -62,6 +63,11 @@ struct ShortcutBehaviorSettingsView: View, SettingsPersisting {
                     Text("Control + Shift").tag(WindowActionsHold.controlShift)
                     Text("Command + Shift").tag(WindowActionsHold.commandShift)
                 } onChange: { persistRootString("window-actions-hold", windowActionsHold.rawValue) }
+                SettingsStepper(.windowActionsDelay, value: $windowActionsDelayMs, range: 0 ... 2000,
+                                help: "How long the pointer rests on a window's top edge before its action bar appears.", unit: "ms") {
+                    persistSettingsConfig(section: nil, key: "window-actions-delay-ms",
+                        renderedValue: "\(windowActionsDelayMs)", model: model)
+                }
             }
             SettingsSection("Default layout") {
                 SettingsPictogramPicker(title: SettingsControl.defaultLayout.title, id: SettingsControl.defaultLayout.id,

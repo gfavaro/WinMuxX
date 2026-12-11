@@ -68,6 +68,7 @@ struct Config: ConvenienceCopyable {
     var automaticallyTileNewWindows: Bool = true
     var enableShakeToToggleTiling: Bool = true
     var windowActionsHold: WindowActionsHold = .off
+    var windowActionsDelayMs: Int = 350
     var scratchpadEnabled = false
     var focusFollowsMouse: Bool = false
     var master = MasterConfig()

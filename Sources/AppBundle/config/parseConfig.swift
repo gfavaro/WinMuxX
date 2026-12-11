@@ -86,6 +86,9 @@ private let configParser: [String: any ParserProtocol<Config>] = [
             WindowActionsHold(rawValue: $0).orFailure(.semantic(backtrace, "Possible values: off, option-shift, control-shift, command-shift"))
         }
     },
+    "window-actions-delay-ms": Parser(\.windowActionsDelayMs) { raw, backtrace in
+        parseInt(raw, backtrace).filter(.semantic(backtrace, "Must be between 0 and 5000")) { (0 ... 5000).contains($0) }
+    },
     "scratchpad-enabled": Parser(\.scratchpadEnabled, parseBool),
     "focus-follows-mouse": Parser(\.focusFollowsMouse, parseBool),
     "master": Parser(\.master, parseMaster),

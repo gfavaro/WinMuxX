@@ -8,6 +8,7 @@ private let switcherPaletteMaxHeight: CGFloat = 440
 private let switcherPaletteFooterHeight: CGFloat = 26
 /// The palette's keys, shown so it can be used without reading the documentation.
 let switcherPaletteKeyHints = "↑↓ select · ↩ select · ⌘1–9 jump · esc close"
+let switcherPaletteToggleHints = "↑↓ select · ↩ select · ⌘1–9 jump · ⇧⌘R recent · ⇧⌘G group · esc close"
 
 struct SwitcherPaletteItem: Identifiable {
     let id: UInt32
@@ -558,13 +559,15 @@ struct SwitcherPaletteView: View {
 
             Divider()
 
-            Text(switcherPaletteKeyHints)
+            Text(model.showsWorkspaceDestinations ? switcherPaletteKeyHints : switcherPaletteToggleHints)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity)
                 .frame(height: switcherPaletteFooterHeight - 1)
-                .accessibilityLabel("Up and down arrows select, Return opens, Command 1 to 9 jumps to a result, Escape closes")
+                .accessibilityLabel(model.showsWorkspaceDestinations
+                    ? "Up and down arrows select, Return opens, Command 1 to 9 jumps to a result, Escape closes"
+                    : "Up and down arrows select, Return opens, Command 1 to 9 jumps to a result, Shift Command R toggles recent windows, Shift Command G toggles grouping, Escape closes")
         }
         .frame(width: switcherPaletteWidth)
         .background {

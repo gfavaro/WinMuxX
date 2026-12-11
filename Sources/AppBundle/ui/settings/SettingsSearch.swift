@@ -56,6 +56,7 @@ enum SettingsControl: String, CaseIterable, Identifiable {
     case defaultOrientation = "default-root-container-orientation"
     case fullscreenHeight = "fullscreen-height"
     case windowActionsHold = "window-actions-hold"
+    case windowActionsDelay = "window-actions-delay-ms"
     case fullscreenWidth = "fullscreen-width"
     case workspaceSwipes = "workspace-swipe.enabled"
     case focusFollowsMouse = "focus-follows-mouse"
@@ -135,6 +136,7 @@ enum SettingsControl: String, CaseIterable, Identifiable {
             case .workspaceSwipes: "Workspace gesture"
             case .focusFollowsMouse: "Focus windows under the pointer"
             case .windowActionsHold: "Hold to show window actions"
+            case .windowActionsDelay: "Window actions hover delay"
             case .followAppActivation: "Follow app activation"
             case .tabEnabled: "Show tab strips"
             case .shakeToToggleTiling: "Shake to toggle tiling"
@@ -187,7 +189,7 @@ enum SettingsControl: String, CaseIterable, Identifiable {
             case .startWorkspacesOnMain, .startAtLogin, .autoReloadConfig, .noopBeep: .general
             case .appearance, .chromeStyle, .menuBarIndicator, .glideEnabled, .glideDuration, .bordersEnabled, .borderOrder, .dimInactive: .appearance
             case .sidebarEnabled, .sidebarDisplayMode, .sidebarPosition, .showClock, .clockDetail: .sidebar
-            case .automaticallyTileNewWindows, .autoAddNewWindowsToTabGroup, .automaticallyUnhideApps, .defaultLayout, .defaultOrientation, .fullscreenWidth, .fullscreenHeight, .windowActionsHold, .focusFollowsMouse, .followAppActivation, .tabEnabled, .shakeToToggleTiling: .windows
+            case .automaticallyTileNewWindows, .autoAddNewWindowsToTabGroup, .automaticallyUnhideApps, .defaultLayout, .defaultOrientation, .fullscreenWidth, .fullscreenHeight, .windowActionsHold, .windowActionsDelay, .focusFollowsMouse, .followAppActivation, .tabEnabled, .shakeToToggleTiling: .windows
             case .sidebarWidth, .sidebarCollapsedWidth, .sidebarHeightMode: .sidebar
             case .tabHeight, .doubleSidedWindows, .scrollingColumnWidth, .scrollingEdgePreview, .scrollingCenter, .scrollingMinimap, .masterSize, .masterSide: .windows
             case .menuBarIconAppearance, .inactiveBorderColor, .accentColor: .appearance

@@ -27,7 +27,7 @@ final class WindowHoverBar {
     static let shared = WindowHoverBar()
     /// Keep the trigger to a few points along the top border, inside the window so native hit testing can confirm it.
     static let zoneHeight: CGFloat = 8
-    static let dwell: Duration = .milliseconds(350)
+    static var dwell: Duration { .milliseconds(max(0, config.windowActionsDelayMs)) }
     private var pending: Task<Void, Never>?
     private var holdStarted: ContinuousClock.Instant?
     private var hideAfterMenu = false
