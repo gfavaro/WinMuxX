@@ -64,16 +64,17 @@ final class ModeHintPanel {
         if !direct.isEmpty {
             groups.append(HintGroup(title: nil, rows: direct))
         }
-        let byPrefix = Dictionary(grouping: mode.sequenceBindings.values, by: \.prefix)
-        for (prefix, _) in byPrefix.sorted(by: { workspaceTitlePrecedes($0.key.toString(), $1.key.toString()) }) {
-            // Layered root: one row per *next* key; rows with children get ›.
-            // The header carries the prefix key itself (`W — Window ›`):
-            // showing only the friendly title left no visible key to press.
-            let rows = nextLayerRows(for: mode, path: [prefix])
-            let keyName = displayBindingNotation(prefix.toString())
-            let title = knownClusterTitle(for: prefix)
-                .map { "\(keyName) — \($0) ›" } ?? "\(keyName) ›"
-            groups.append(HintGroup(title: title, rows: rows))
+        // Layered root: group *entries only* (`W — Window ›` as one row).
+        // A group's items appear solely after entering it (the narrowed
+        // layer view); listing them at root defeats the layering.
+        let prefixes = Set(mode.sequenceBindings.values.map(\.prefix))
+            .sorted(by: { workspaceTitlePrecedes($0.toString(), $1.toString()) })
+        if !prefixes.isEmpty {
+            let rows = prefixes.map { prefix -> (notation: String, command: String) in
+                let label = knownClusterTitle(for: prefix).map { "\($0) ›" } ?? "›"
+                return (displayBindingNotation(prefix.toString()), label)
+            }
+            groups.append(HintGroup(title: nil, rows: rows))
         }
         return groups
     }

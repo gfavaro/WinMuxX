@@ -62,8 +62,10 @@ import XCTest
         let groups = ModeHintPanel.hintGroups(for: leader)
         XCTAssertEqual(groups.first?.title, nil)
         XCTAssertEqual(groups.first?.rows.map(\.command), ["focus left"])
-        XCTAssertEqual(groups.map(\.title), [nil, "G — Go to workspace ›", "W — Window ›"])
-        XCTAssertEqual(groups.last?.rows.map(\.notation), ["←", "T"])
+        // Root shows group entries only — no group items until entered.
+        XCTAssertEqual(groups.count, 2)
+        XCTAssertEqual(groups.last?.rows.map(\.notation), ["G", "W"])
+        XCTAssertEqual(groups.last?.rows.map(\.command), ["Go to workspace ›", "Window ›"])
     }
 
     func testMultiLevelSequenceParsesAndNarrows() throws {
@@ -83,11 +85,14 @@ import XCTest
         XCTAssertTrue(afterG.contains { $0.command == "workspace 1" && $0.notation.contains("W") }, "\(afterG)")
         let afterGW = ModeHintPanel.sequenceHintRows(for: leader, path: [deep.path[0], deep.path[1]])
         XCTAssertEqual(afterGW.map(\.notation), ["1", "2"])
-        // Layered root: one row per next key; W opens a deeper layer (›),
-        // and is not flattened into its children.
-        let goGroup = try XCTUnwrap(ModeHintPanel.hintGroups(for: leader).first { $0.title?.hasPrefix("G —") == true })
-        XCTAssertEqual(goGroup.rows.map(\.notation), ["1", "W ›"], "\(goGroup.rows)")
-        XCTAssertTrue(goGroup.rows.contains { $0.notation == "W ›" && $0.command == "Window" }, "\(goGroup.rows)")
+        // Layered root: only the G entry — its items (1, W) appear solely
+        // after entering the group; W likewise appears only inside G.
+        let rootRows = ModeHintPanel.hintGroups(for: leader).flatMap(\.rows)
+        XCTAssertEqual(rootRows.map(\.notation), ["G"], "\(rootRows)")
+        XCTAssertEqual(rootRows.first?.command, "Go to workspace ›")
+        let gLayer = ModeHintPanel.nextLayerRows(for: leader, path: [deep.path[0]])
+        XCTAssertEqual(gLayer.map(\.notation), ["1", "W ›"], "\(gLayer)")
+        XCTAssertTrue(gLayer.contains { $0.notation == "W ›" && $0.command == "Window" }, "\(gLayer)")
         let gwLayer = ModeHintPanel.nextLayerRows(for: leader, path: [deep.path[0], deep.path[1]])
         XCTAssertEqual(gwLayer.map(\.notation), ["1", "2"])
     }
