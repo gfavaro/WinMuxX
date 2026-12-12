@@ -13,14 +13,26 @@ import QuartzCore
 final class ModeHintPanel {
     static let shared = ModeHintPanel()
     private let panel = NSPanelHud()
+    /// One persistent vibrancy view for the panel's lifetime: recreating it
+    /// (and the whole hierarchy) on every keypress flashed the material.
+    private let effectView = NSVisualEffectView()
+    private var contentStack: NSStackView?
     private var isShown = false
     private var timeoutBar: CALayer?
+    /// Mode+timeout the drain bar was started for; narrowing must not restart it.
+    private var timeoutBarKey: String?
 
     private init() {
         panel.level = .floating
         panel.hasShadow = true
         panel.ignoresMouseEvents = true
-        panel.contentView = NSView()
+        effectView.material = .hudWindow
+        effectView.blendingMode = .behindWindow
+        effectView.state = .active
+        effectView.wantsLayer = true
+        effectView.layer?.cornerRadius = 12
+        effectView.layer?.masksToBounds = true
+        panel.contentView = effectView
     }
 
     struct HintGroup {
@@ -87,8 +99,8 @@ final class ModeHintPanel {
               let mode = config.modes[name] else { return }
         let rows = Self.sequenceHintRows(for: mode, path: path)
         guard !rows.isEmpty else { return }
-        let after = path.map { displayBindingNotation($0.toString()) }.joined(separator: " ")
-        show(name: "\(name) · after \(after)", mode: mode,
+        let crumb = ([name] + path.map { displayBindingNotation($0.toString()) }).joined(separator: " › ")
+        show(name: crumb, mode: mode,
              groups: [HintGroup(title: nil, rows: rows)])
     }
 
@@ -112,6 +124,7 @@ final class ModeHintPanel {
         isShown = false
         timeoutBar?.removeFromSuperlayer()
         timeoutBar = nil
+        timeoutBarKey = nil
         NSAnimationContext.runAnimationGroup({ context in
             context.duration = 0.12
             context.timingFunction = CAMediaTimingFunction(name: .easeOut)
@@ -132,8 +145,8 @@ final class ModeHintPanel {
 
         let cap = NSView()
         cap.wantsLayer = true
-        cap.layer?.backgroundColor = NSColor.white.withAlphaComponent(0.10).cgColor
-        cap.layer?.borderColor = NSColor.white.withAlphaComponent(0.16).cgColor
+        cap.layer?.backgroundColor = NSColor.white.withAlphaComponent(0.08).cgColor
+        cap.layer?.borderColor = NSColor.white.withAlphaComponent(0.12).cgColor
         cap.layer?.borderWidth = 0.5
         cap.layer?.cornerRadius = 4
         cap.addSubview(label)
@@ -151,7 +164,7 @@ final class ModeHintPanel {
         let stack = NSStackView()
         stack.orientation = .vertical
         stack.alignment = .leading
-        stack.spacing = 3
+        stack.spacing = 4
         if let title = group.title {
             let header = NSTextField(labelWithString: title.uppercased())
             header.font = .systemFont(ofSize: 10, weight: .bold)
@@ -173,15 +186,8 @@ final class ModeHintPanel {
     }
 
     private func show(name: String, mode: Mode, groups: [HintGroup]) {
-        let effect = NSVisualEffectView()
-        effect.material = .hudWindow
-        effect.blendingMode = .behindWindow
-        effect.state = .active
-        effect.wantsLayer = true
-        effect.layer?.cornerRadius = 12
-        effect.layer?.masksToBounds = true
-
-        let header = NSTextField(labelWithString: "Mode \(name)")
+        let effect = effectView
+        let header = NSTextField(labelWithString: name)
         header.font = .systemFont(ofSize: 13, weight: .semibold)
         header.textColor = mode.indicatorColor.flatMap(workspaceSidebarNSColor(hex:)) ?? .labelColor
 
@@ -220,6 +226,8 @@ final class ModeHintPanel {
         stack.alignment = .leading
         stack.spacing = 8
         stack.edgeInsets = NSEdgeInsets(top: 12, left: 16, bottom: 12, right: 16)
+        contentStack?.removeFromSuperview()
+        contentStack = stack
         effect.addSubview(stack)
         stack.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
@@ -228,18 +236,17 @@ final class ModeHintPanel {
             stack.leadingAnchor.constraint(equalTo: effect.leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: effect.trailingAnchor),
         ])
-        panel.contentView = effect
         effect.layoutSubtreeIfNeeded()
 
         let fitting = stack.fittingSize
         let width = min(max(fitting.width, 220), 680)
         let height = fitting.height
-        panel.setContentSize(NSSize(width: width, height: height))
 
-        // Timeout hairline: drains linearly over the mode's timeout.
-        timeoutBar?.removeFromSuperlayer()
-        timeoutBar = nil
-        if mode.timeoutMs > 0 {
+        // Timeout hairline: drains linearly over the mode's timeout. Started
+        // once per appearance; narrowing/resizing keeps the running drain.
+        let barKey = "\(mode.timeoutMs)"
+        if mode.timeoutMs > 0, timeoutBarKey != barKey || timeoutBar == nil {
+            timeoutBar?.removeFromSuperlayer()
             let bar = CALayer()
             bar.backgroundColor = (mode.indicatorColor.flatMap(workspaceSidebarNSColor(hex:)) ?? .labelColor)
                 .withAlphaComponent(0.55).cgColor
@@ -252,14 +259,26 @@ final class ModeHintPanel {
             drain.timingFunction = CAMediaTimingFunction(name: .linear)
             bar.add(drain, forKey: "drain")
             timeoutBar = bar
+            timeoutBarKey = barKey
+        } else if let bar = timeoutBar {
+            bar.frame = CGRect(x: 12, y: 0, width: width - 24, height: 2)
         }
 
         let screen = NSScreen.main?.visibleFrame ?? CGRect(x: 0, y: 0, width: 800, height: 600)
-        panel.setFrameOrigin(CGPoint(x: screen.midX - width / 2, y: screen.minY + 16))
+        // Bottom edge stays pinned 16pt above the screen bottom, centered
+        // horizontally; size changes morph (no instant teleport/resize).
+        let targetFrame = NSRect(x: screen.midX - width / 2, y: screen.minY + 16, width: width, height: height)
         let wasShown = isShown
         panel.orderFrontRegardless()
         isShown = true
-        if !wasShown {
+        if wasShown {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.22
+                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                panel.animator().setFrame(targetFrame, display: true)
+            }
+        } else {
+            panel.setFrame(targetFrame, display: true)
             panel.alphaValue = 0
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = 0.18
