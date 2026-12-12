@@ -21,36 +21,45 @@ public final class MessageModel {
     private func present(_ message: Message) {
         guard !isUnitTest, !isPresenting else { return }
         isPresenting = true
-        defer { isPresenting = false }
-
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = message.description
-        alert.informativeText = message.body
-
-        var reloadToken: RunSessionGuard?
-        if message.type == .config, let token = RunSessionGuard.isServerEnabled {
-            reloadToken = token
-            alert.addButton(withTitle: "Reload Config")
-        }
-        if message.type == .config {
-            alert.addButton(withTitle: "Open Config")
-        }
-        let closeButton = alert.addButton(withTitle: "Close")
-        closeButton.keyEquivalent = "\r"
-
-        let response = alert.runModal()
-        // Buttons answer in add order starting at alertFirstButtonReturn.
-        let index = response.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
-        if let reloadToken, index == 0 {
-            Task { @MainActor in
-                await runUnattendedLightSession(.menuBarButton, reloadToken) { _ = try await reloadConfig() }
+        // Detached from the caller's session: present() is called from
+        // inside light sessions (config reload), and a synchronous
+        // runModal there wedges the whole session queue — every later
+        // CLI/installer command hangs until the user clicks. The session
+        // must complete; the alert lives on its own task.
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            defer {
+                isPresenting = false
+                if self.message == message {
+                    self.message = nil
+                }
             }
-        } else if message.type == .config, index == (reloadToken == nil ? 0 : 1) {
-            openConfigFile()
-        }
-        if self.message == message {
-            self.message = nil
+
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = message.description
+            alert.informativeText = message.body
+
+            var reloadToken: RunSessionGuard?
+            if message.type == .config, let token = RunSessionGuard.isServerEnabled {
+                reloadToken = token
+                alert.addButton(withTitle: "Reload Config")
+            }
+            if message.type == .config {
+                alert.addButton(withTitle: "Open Config")
+            }
+            let closeButton = alert.addButton(withTitle: "Close")
+            closeButton.keyEquivalent = "\r"
+
+            alert.window.orderFrontRegardless()
+            let response = alert.runModal()
+            // Buttons answer in add order starting at alertFirstButtonReturn.
+            let index = response.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+            if let reloadToken, index == 0 {
+                await runUnattendedLightSession(.menuBarButton, reloadToken) { _ = try await reloadConfig() }
+            } else if message.type == .config, index == (reloadToken == nil ? 0 : 1) {
+                openConfigFile()
+            }
         }
     }
 }
