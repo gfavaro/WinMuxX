@@ -374,6 +374,9 @@ func finishSidebarWorkspaceReorder(_ workspaceName: String, pointer: CGPoint) {
     ) ?? (nearList ? settledPreview : nil)
     TrayMenuModel.shared.workspaceSidebarReorderDrag = nil
     TrayMenuModel.shared.workspaceSidebarReorderPreview = nil
+    NSLog("WinMuxX reorder-drop: name=%@ preview=%@ nearList=%@ settled=%@",
+          workspaceName, String(describing: preview), String(nearList),
+          String(describing: settledPreview))
     guard let preview, let source = Workspace.existing(byName: preview.workspaceName),
           let target = Workspace.existing(byName: preview.targetWorkspaceName)
     else {
@@ -393,7 +396,11 @@ func finishSidebarWorkspaceReorder(_ workspaceName: String, pointer: CGPoint) {
     let shown = userFacingWorkspaces(orderedWorkspaces(in: source.projectId), focusedWorkspace: focus.workspace)
     guard let targetIndex = shown.firstIndex(of: target) else { return }
     let before = preview.placeAfter ? shown.dropFirst(targetIndex + 1).first : target
-    if moveWorkspaceInOrder(source, before: before) {
+    let moved = moveWorkspaceInOrder(source, before: before)
+    NSLog("WinMuxX reorder-drop: source=%@ before=%@ moved=%@ order=%@",
+          source.name, String(describing: before?.name), String(moved),
+          orderedWorkspaces(in: source.projectId).map(\.name).joined(separator: ","))
+    if moved {
         scheduleRefreshSession(.menuBarButton)
     }
 }
