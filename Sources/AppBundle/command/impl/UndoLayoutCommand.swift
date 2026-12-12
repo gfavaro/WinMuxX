@@ -45,7 +45,7 @@ final class LayoutUndoHistory {
         let (workspace, frozen) = before
         guard FrozenWorkspace(workspace) != frozen else { return }
         entries[workspace.name, default: []].append(frozen)
-        if entries[workspace.name]!.count > Self.limit { entries[workspace.name]!.removeFirst() }
+        if (entries[workspace.name]?.count ?? 0) > Self.limit { entries[workspace.name]?.removeFirst() }
     }
 
     func undo(_ workspace: Workspace) async throws -> Bool {

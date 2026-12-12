@@ -17,9 +17,9 @@ func projectHasPersistentWorkspaces(_ projectId: WorkspaceProjectId) -> Bool {
 /// Allocation memo: this runs inside per-row label computation during every
 /// sidebar re-render (including every drag event), so recomputing it per
 /// call made drags lag. Keyed by project+focused; validated by a cheap
-/// signature over the allocation's inputs (registry order, stable/restored
-/// numbers, naming flags, persistent config) plus a short TTL covering the
-/// one input the signature cannot see cheaply (visibility/window counts).
+/// signature over the allocation's inputs (registry order, naming flags,
+/// persistent config) plus a short TTL covering the one input the
+/// signature cannot see cheaply (visibility/window counts).
 @MainActor
 private var automaticDisplayIndicesCache: [String: (signature: Int, computedAt: Date, indices: [WorkspaceId: Int])] = [:]
 
@@ -42,8 +42,6 @@ func automaticWorkspaceDisplayIndicesSignature(in projectId: WorkspaceProjectId,
     for workspace in (workspaces.isEmpty ? projectWorkspaces(projectId: projectId) : workspaces) {
         hasher.combine(workspace.id.rawValue)
         hasher.combine(workspace.name)
-        hasher.combine(workspace.stableWorkspaceNumber)
-        hasher.combine(workspace.restoredDisplayIndex)
         hasher.combine(workspace.isArchived)
         hasher.combine(workspace.usesAutomaticDisplayName)
         hasher.combine(workspace.explicitWorkspaceLetter)
@@ -56,8 +54,7 @@ func automaticWorkspaceDisplayIndicesSignature(in projectId: WorkspaceProjectId,
     return hasher.finalize()
 }
 
-/// Allocate live numbers once per project, using registry order rather than the
-/// resulting display order. Presentation and labels must use the same allocation.
+/// Live automatic numbers for a project (memoized; see signature above).
 @MainActor
 func automaticWorkspaceDisplayIndices(in projectId: WorkspaceProjectId, focusedWorkspace: Workspace? = nil) -> [WorkspaceId: Int] {
     let cacheKey = "\(projectId.rawValue)|\(focusedWorkspace?.id.rawValue ?? "")"
