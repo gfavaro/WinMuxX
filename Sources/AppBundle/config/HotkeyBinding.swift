@@ -17,10 +17,11 @@ final class HotkeyState {
     var hotkeysSuspended = false
     var sequenceBindingsByPrefix: [Key: [SequenceBinding]] = [:]
     var sequenceBindingsPrefixKeys: Set<Key> = []
-    /// Timestamp of the last Escape press, used for sequence detection via local monitor
-    var lastSequencePrefixTime: DispatchTime? = nil
-    /// Which prefix key was pressed last
-    var lastSequencePrefixKey: Key? = nil
+    /// Keys matched so far toward a sequence binding in the active mode
+    /// (empty = no sequence in progress). Each step must land within
+    /// `sequenceChordTimeoutNs` of the previous one.
+    var sequenceProgress: [Key] = []
+    var sequenceProgressTime: DispatchTime? = nil
     let modeSession = ModeSession()
     var activeMode: String? = mainModeId
     var pendingUnboundModeExit = false
@@ -59,8 +60,8 @@ private let sequenceChordTimeoutNs: UInt64 = 300_000_000 // 300ms
     hotkeyState.pressedTapModifiers = []
     hotkeyState.sequenceBindingsByPrefix = [:]
     sequenceBindingsPrefixKeys = []
-    hotkeyState.lastSequencePrefixTime = nil
-    hotkeyState.lastSequencePrefixKey = nil
+    hotkeyState.sequenceProgressTime = nil
+    hotkeyState.sequenceProgress = []
     hotkeyState.hotkeysSuspended = false
 }
 
@@ -115,8 +116,8 @@ private let sequenceChordTimeoutNs: UInt64 = 300_000_000 // 300ms
     // Populate sequence binding lookup tables
     hotkeyState.sequenceBindingsByPrefix = [:]
     sequenceBindingsPrefixKeys = []
-    hotkeyState.lastSequencePrefixTime = nil
-    hotkeyState.lastSequencePrefixKey = nil
+    hotkeyState.sequenceProgressTime = nil
+    hotkeyState.sequenceProgress = []
     if let seqBindings = mode?.sequenceBindings.values {
         for seq in seqBindings {
             hotkeyState.sequenceBindingsByPrefix[seq.prefix, default: []].append(seq)
@@ -201,49 +202,71 @@ private let sequenceChordTimeoutNs: UInt64 = 300_000_000 // 300ms
     }
 }
 
-/// Called from the local keyDown monitor when the Escape key (or other prefix key)
-/// is pressed. Records the timestamp so a subsequent matching key can trigger a
-/// sequence binding. Does NOT consume the event.
+/// Arms sequence matching at a prefix key (used by tests and kept for
+/// monitor compatibility). Monitors normally go through
+/// `handleSequenceKeyDown`, which arms on the same keys.
 @MainActor func noteSequencePrefixKeyPressed(_ prefix: Key) {
-    hotkeyState.lastSequencePrefixTime = DispatchTime.now()
-    hotkeyState.lastSequencePrefixKey = prefix
-    ModeHintPanel.shared.showSequenceContinuation(prefix: prefix)
+    hotkeyState.sequenceProgress = [prefix]
+    hotkeyState.sequenceProgressTime = DispatchTime.now()
+    ModeHintPanel.shared.showSequenceContinuation(path: [prefix])
 }
 
-/// Called from the local keyDown monitor for every keyDown event.
-/// If a prefix key was pressed recently (within `sequenceChordTimeoutNs`),
-/// checks if this key matches a sequence binding and executes it.
-/// Returns true if the event was consumed (should not reach the app).
+@MainActor private func clearSequenceProgress() {
+    hotkeyState.sequenceProgress = []
+    hotkeyState.sequenceProgressTime = nil
+    ModeHintPanel.shared.update()
+}
+
+/// Advances multi-level sequence matching (`g-w-1` style) for one key down.
+/// Called from both key monitors for every key event. Returns true if the
+/// event was consumed (exact match or a continuation step); arming a fresh
+/// prefix does not consume (the prefix is often Escape and must still act).
 @MainActor func handleSequenceKeyDown(event: NSEvent) -> Bool {
     guard !hotkeyState.hotkeysSuspended, hotkeyState.unboundPassthroughKeyCode == nil, TrayMenuModel.shared.isEnabled else { return false }
-    guard let prefix = hotkeyState.lastSequencePrefixKey,
-          let lastTime = hotkeyState.lastSequencePrefixTime,
-          let bindings = hotkeyState.sequenceBindingsByPrefix[prefix] else {
-        return false
-    }
-    let elapsed = DispatchTime.now().uptimeNanoseconds - lastTime.uptimeNanoseconds
-    guard elapsed < sequenceChordTimeoutNs else {
-        // Timeout expired, clear state
-        hotkeyState.lastSequencePrefixTime = nil
-        hotkeyState.lastSequencePrefixKey = nil
-        ModeHintPanel.shared.update()
-        return false
-    }
-    // Check if this key matches any sequence binding for this prefix
-    for seq in bindings {
-        if seq.key.carbonKeyCode == event.keyCode {
-            // Match! Execute the command and consume the event
-            hotkeyState.lastSequencePrefixTime = nil
-            hotkeyState.lastSequencePrefixKey = nil
-            triggerBinding(seq.descriptionWithKeyNotation, seq.commands)
-            ModeHintPanel.shared.update()
-            return true
+    guard let key = Key(carbonKeyCode: UInt32(event.keyCode)) else { return false }
+    let sequences: [SequenceBinding] = activeMode.flatMap { config.modes[$0].map { Array($0.sequenceBindings.values) } } ?? []
+    guard !sequences.isEmpty else { return false }
+
+    if !hotkeyState.sequenceProgress.isEmpty {
+        let fresh = hotkeyState.sequenceProgressTime.map {
+            DispatchTime.now().uptimeNanoseconds - $0.uptimeNanoseconds < sequenceChordTimeoutNs
+        } ?? false
+        if fresh {
+            // Backspace steps back one layer (LeaderKey/Tuna-style); it is
+            // consumed whenever a sequence is in progress, never passed on.
+            if key == .delete {
+                hotkeyState.sequenceProgress.removeLast()
+                hotkeyState.sequenceProgressTime = DispatchTime.now()
+                if hotkeyState.sequenceProgress.isEmpty {
+                    clearSequenceProgress()
+                } else {
+                    ModeHintPanel.shared.showSequenceContinuation(path: hotkeyState.sequenceProgress)
+                }
+                return true
+            }
+            let next = hotkeyState.sequenceProgress + [key]
+            if let exact = sequences.first(where: { $0.path == next }) {
+                clearSequenceProgress()
+                triggerBinding(exact.descriptionWithKeyNotation, exact.commands)
+                ModeHintPanel.shared.update()
+                return true
+            }
+            if sequences.contains(where: { $0.path.count > next.count && Array($0.path.prefix(next.count)) == next }) {
+                hotkeyState.sequenceProgress = next
+                hotkeyState.sequenceProgressTime = DispatchTime.now()
+                ModeHintPanel.shared.showSequenceContinuation(path: next)
+                return true
+            }
         }
+        clearSequenceProgress()
+        return false
     }
-    // No match - clear state and let event pass through
-    hotkeyState.lastSequencePrefixTime = nil
-    hotkeyState.lastSequencePrefixKey = nil
-    ModeHintPanel.shared.update()
+
+    if sequences.contains(where: { $0.path.first == key }) {
+        hotkeyState.sequenceProgress = [key]
+        hotkeyState.sequenceProgressTime = DispatchTime.now()
+        ModeHintPanel.shared.showSequenceContinuation(path: [key])
+    }
     return false
 }
 
@@ -330,11 +353,21 @@ func exitModeForUnboundKey(keyCode: Int64, flags: NSEvent.ModifierFlags) -> Bool
     }) { return false }
     // Preserve sequence prefixes and a valid pending continuation.
     let plain = flags.intersection([.command, .control, .option, .shift]).isEmpty
+    // Backspace steps back a layer mid-sequence (see handleSequenceKeyDown).
+    if plain, keyCode == Int64(Key.delete.carbonKeyCode), !hotkeyState.sequenceProgress.isEmpty,
+       let time = hotkeyState.sequenceProgressTime,
+       DispatchTime.now().uptimeNanoseconds - time.uptimeNanoseconds < sequenceChordTimeoutNs {
+        return false
+    }
     if plain, sequenceBindingsPrefixKeys.contains(where: { Int64($0.carbonKeyCode) == keyCode }) { return false }
-    if plain, let prefix = hotkeyState.lastSequencePrefixKey,
-       let time = hotkeyState.lastSequencePrefixTime,
+    if plain, !hotkeyState.sequenceProgress.isEmpty,
+       let time = hotkeyState.sequenceProgressTime,
        DispatchTime.now().uptimeNanoseconds - time.uptimeNanoseconds < sequenceChordTimeoutNs,
-       hotkeyState.sequenceBindingsByPrefix[prefix]?.contains(where: { Int64($0.key.carbonKeyCode) == keyCode }) == true {
+       let key = Key(carbonKeyCode: UInt32(truncatingIfNeeded: keyCode)),
+       mode.sequenceBindings.values.contains(where: {
+           $0.path.count > hotkeyState.sequenceProgress.count
+               && Array($0.path.prefix(hotkeyState.sequenceProgress.count + 1)) == hotkeyState.sequenceProgress + [key]
+       }) {
         return false
     }
     let owner = runtime

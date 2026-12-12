@@ -52,9 +52,9 @@ private func parseSequenceBindingIfPresent(
     guard looksLikeSequenceBinding(binding, mapping) else { return false }
     let parsedPrefix = tryParseSequenceBinding(binding, backtrace, mapping)
     guard parsedPrefix.isSuccess else { return false }
-    let seqBindingResult: ParsedToml<SequenceBinding> = parsedPrefix.flatMap { prefix, key in
+    let seqBindingResult: ParsedToml<SequenceBinding> = parsedPrefix.flatMap { path in
         parseCommandOrCommands(rawCommand).toParsedToml(backtrace).map { cmds in
-            SequenceBinding(prefix: prefix, key: key, commands: cmds, descriptionWithKeyNotation: binding)
+            SequenceBinding(path: path, commands: cmds, descriptionWithKeyNotation: binding)
         }
     }
     guard let seqBinding = seqBindingResult.getOrNil(appendErrorTo: &errors) else { return true }
@@ -88,7 +88,7 @@ private func parseChordBinding(
 
 private func looksLikeSequenceBinding(_ raw: String, _ mapping: [String: Key]) -> Bool {
     let rawKeys = raw.split(separator: "-")
-    guard rawKeys.count == 2 else { return false }
+    guard rawKeys.count >= 2 else { return false }
     let first = String(rawKeys[0])
     guard modifiersMap[first] == nil else { return false }
     return mapping[first] != nil

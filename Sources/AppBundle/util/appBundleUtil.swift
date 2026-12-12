@@ -105,6 +105,11 @@ public final class WinMuxApplicationDelegate: NSObject, NSApplicationDelegate {
         false
     }
 
+    /// `winmuxx://` URLs from Leader Key / Alfred / Raycast / scripts.
+    public func application(_ app: NSApplication, open urls: [URL]) {
+        WinMuxURLScheme.handle(urls)
+    }
+
     /// Accessory app with a manual status item: stay alive when the last
     /// window closes (Settings self-dismisses at launch). Without this,
     /// SwiftUI terminates the app on last-window-close.

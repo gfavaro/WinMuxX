@@ -173,7 +173,7 @@ final class WinMuxRuntimeTest: WorkspaceTestCase {
         second.withValue {
             XCTAssertEqual(activeMode, mainModeId)
             XCTAssertTrue(sequenceBindingsPrefixKeys.isEmpty)
-            XCTAssertNil(runtime.hotkeys.lastSequencePrefixKey)
+            XCTAssertTrue(runtime.hotkeys.sequenceProgress.isEmpty)
             XCTAssertFalse(runtime.hotkeys.hotkeysSuspended)
         }
         first.withValue { XCTAssertEqual(activeMode, "custom") }

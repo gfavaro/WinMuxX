@@ -1,6 +1,7 @@
 @testable import AppBundle
 import AppKit
 import Common
+import HotKey
 import XCTest
 
 @MainActor final class ModeLeaderTest: XCTestCase {
@@ -41,7 +42,7 @@ import XCTest
         XCTAssertTrue(parsed.errors.isEmpty)
         let leader = try XCTUnwrap(parsed.config.modes["leader"])
         let prefix = try XCTUnwrap(leader.sequenceBindings.values.first?.prefix)
-        let rows = ModeHintPanel.sequenceHintRows(for: leader, prefix: prefix)
+        let rows = ModeHintPanel.sequenceHintRows(for: leader, path: [prefix])
         XCTAssertEqual(rows.map(\.command), ["focus left", "focus right"])
         XCTAssertEqual(rows.map(\.notation), ["H", "L"])
     }
@@ -63,6 +64,64 @@ import XCTest
         XCTAssertEqual(groups.first?.rows.map(\.command), ["focus left"])
         XCTAssertEqual(groups.map(\.title), [nil, "Go to workspace", "Window"])
         XCTAssertEqual(groups.last?.rows.map(\.notation), ["←", "T"])
+    }
+
+    func testMultiLevelSequenceParsesAndNarrows() throws {
+        let parsed = parseConfig("""
+            [mode.main.binding]
+            alt-1 = 'workspace 1'
+            [mode.leader.binding]
+            g-w-1 = 'workspace 1'
+            g-w-2 = 'workspace 2'
+            g-1 = 'workspace 1'
+            """)
+        XCTAssertTrue(parsed.errors.isEmpty, "\(parsed.errors.map(\.description))")
+        let leader = try XCTUnwrap(parsed.config.modes["leader"])
+        let deep = try XCTUnwrap(leader.sequenceBindings.values.first { $0.path.count == 3 })
+        XCTAssertEqual(deep.path.count, 3)
+        let afterG = ModeHintPanel.sequenceHintRows(for: leader, path: [deep.path[0]])
+        XCTAssertTrue(afterG.contains { $0.command == "workspace 1" && $0.notation.contains("W") }, "\(afterG)")
+        let afterGW = ModeHintPanel.sequenceHintRows(for: leader, path: [deep.path[0], deep.path[1]])
+        XCTAssertEqual(afterGW.map(\.notation), ["1", "2"])
+        // Full HUD groups keep the middle key (not just the final key).
+        let goGroup = try XCTUnwrap(ModeHintPanel.hintGroups(for: leader).first { $0.title == "Go to workspace" })
+        XCTAssertTrue(goGroup.rows.contains { $0.notation == "W 1" }, "\(goGroup.rows)")
+        XCTAssertTrue(goGroup.rows.contains { $0.notation == "1" }, "\(goGroup.rows)")
+    }
+
+    func testMultiLevelSequenceExecutesAndBackspaceStepsBack() async throws {
+        let parsed = parseConfig("""
+            [mode.main.binding]
+            alt-1 = 'workspace 1'
+            [mode.leader]
+            exit-on-unbound-key = true
+            [mode.leader.binding]
+            g-w-1 = 'workspace 1'
+            g-2 = 'workspace 2'
+            """)
+        XCTAssertTrue(parsed.errors.isEmpty, "\(parsed.errors.map(\.description))")
+        config = parsed.config
+        try await activateMode("leader")
+        func keyDown(_ code: UInt16) throws -> NSEvent {
+            try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                windowNumber: 0, context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: code))
+        }
+        // Derive Carbon codes from the parsed keys (don't hardcode: 40 is K).
+        let deep = try XCTUnwrap(config.modes["leader"]?.sequenceBindings.values.first { $0.path.count == 3 })
+        let gCode = UInt16(deep.path[0].carbonKeyCode), wCode = UInt16(deep.path[1].carbonKeyCode)
+        let oneCode = UInt16(deep.path[2].carbonKeyCode), deleteCode = UInt16(Key.delete.carbonKeyCode)
+        // Arming does not consume.
+        XCTAssertFalse(try handleSequenceKeyDown(event: keyDown(gCode)))
+        XCTAssertEqual(runtime.hotkeys.sequenceProgress.map { $0.toString() }, ["g"])
+        XCTAssertTrue(try handleSequenceKeyDown(event: keyDown(wCode)))
+        XCTAssertEqual(runtime.hotkeys.sequenceProgress.map { $0.toString() }, ["g", "w"])
+        // Backspace is preserved by the unbound-key exit and steps back.
+        XCTAssertFalse(exitModeForUnboundKey(keyCode: Int64(deleteCode), flags: []))
+        XCTAssertTrue(try handleSequenceKeyDown(event: keyDown(deleteCode)))
+        XCTAssertEqual(runtime.hotkeys.sequenceProgress.map { $0.toString() }, ["g"])
+        XCTAssertTrue(try handleSequenceKeyDown(event: keyDown(wCode)))
+        XCTAssertTrue(try handleSequenceKeyDown(event: keyDown(oneCode)))
+        XCTAssertTrue(runtime.hotkeys.sequenceProgress.isEmpty)
     }
 
     func testConfigValidationAndLegacyDefaults() {

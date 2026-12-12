@@ -53,10 +53,8 @@ final class ModeHintPanel {
             groups.append(HintGroup(title: nil, rows: direct))
         }
         let byPrefix = Dictionary(grouping: mode.sequenceBindings.values, by: \.prefix)
-        for (prefix, bindings) in byPrefix.sorted(by: { workspaceTitlePrecedes($0.key.toString(), $1.key.toString()) }) {
-            let rows = bindings
-                .map { (displayBindingNotation($0.key.toString()), $0.commands.prettyDescription) }
-                .sorted { lhs, rhs in lhs.0 == rhs.0 ? lhs.1 < rhs.1 : workspaceTitlePrecedes(lhs.0, rhs.0) }
+        for (prefix, _) in byPrefix.sorted(by: { workspaceTitlePrecedes($0.key.toString(), $1.key.toString()) }) {
+            let rows = sequenceHintRows(for: mode, path: [prefix])
             groups.append(HintGroup(title: clusterTitle(for: prefix), rows: rows))
         }
         return groups
@@ -72,20 +70,25 @@ final class ModeHintPanel {
         }
     }
 
-    /// Rows for one sequence prefix (`esc-h` style bindings), as the HUD
-    /// narrows to them after the prefix key is pressed (LeaderKey-style).
-    static func sequenceHintRows(for mode: Mode, prefix: Key) -> [(notation: String, command: String)] {
-        mode.sequenceBindings.values.filter { $0.prefix == prefix }
-            .map { (displayBindingNotation($0.key.toString()), $0.commands.prettyDescription) }
+    /// Continuation rows for a matched sequence path (`esc-h`, `g-w-1`):
+    /// notations are the remaining suffix keys.
+    static func sequenceHintRows(for mode: Mode, path: [Key]) -> [(notation: String, command: String)] {
+        mode.sequenceBindings.values
+            .filter { $0.path.count > path.count && Array($0.path.prefix(path.count)) == path }
+            .map { seq in
+                (seq.path[path.count...].map { displayBindingNotation($0.toString()) }.joined(separator: " "),
+                 seq.commands.prettyDescription)
+            }
             .sorted { lhs, rhs in lhs.0 == rhs.0 ? lhs.1 < rhs.1 : workspaceTitlePrecedes(lhs.0, rhs.0) }
     }
 
-    func showSequenceContinuation(prefix: Key) {
+    func showSequenceContinuation(path: [Key]) {
         guard isShown, let name = activeMode, name != mainModeId,
               let mode = config.modes[name] else { return }
-        let rows = Self.sequenceHintRows(for: mode, prefix: prefix)
+        let rows = Self.sequenceHintRows(for: mode, path: path)
         guard !rows.isEmpty else { return }
-        show(name: "\(name) · after \(displayBindingNotation(prefix.toString()))", mode: mode,
+        let after = path.map { displayBindingNotation($0.toString()) }.joined(separator: " ")
+        show(name: "\(name) · after \(after)", mode: mode,
              groups: [HintGroup(title: nil, rows: rows)])
     }
 

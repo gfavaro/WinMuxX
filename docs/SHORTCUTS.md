@@ -169,6 +169,109 @@ delete in place (sequences are listed read-only). Mode bindings are also
 findable from the global Settings search. Mode *options* (timeout, indicator,
 exit-on-unbound-key) remain TOML-only.
 
+### Layers: multi-key sequences
+
+Inside a mode, dash-joined bindings form LeaderKey-style layers of any
+depth — each step takes you one level in, and the HUD narrows to show only
+that level's continuations:
+
+```toml
+[mode.leader.binding]
+    g-1 = 'workspace 1'      # leader, g, 1
+    g-w-1 = 'workspace 1'    # leader, g, w, 1  (deeper layer)
+    g-w-2 = 'workspace 2'
+    w-t = 'layout floating tiling'
+    esc-h = 'focus left'     # the classic two-key form still works
+```
+
+- Each step must follow the previous within 300 ms; a stall drops the
+  sequence (the mode stays active — only the partial sequence is forgotten).
+- **Backspace steps back one layer** while a sequence is in progress
+  (consumed, and preserved from `exit-on-unbound-key`); at the first key it
+  cancels the sequence. Backspace is therefore reserved mid-sequence — don't
+  bind it as a sequence step.
+- If a path is both a complete binding and a prefix of a longer one
+  (`g-w` and `g-w-1`), the complete binding wins when its last key lands.
+  Prefer group keys that are not themselves bound, exactly as in Leader Key.
+- The panel-level Esc-to-cancel during rename editing is unrelated; inside a
+  leader mode Esc still follows your bindings (`esc = 'mode main'`).
+
+### Calling WinMuxX from Leader Key, Tuna, Alfred, or scripts
+
+WinMuxX registers the `winmuxx://` URL scheme. It is an **allowlist**, not a
+command pipe: each route is rebuilt into one fixed command shape, so a
+crafted URL cannot run `exec-and-forget`, edit config, or inject extra flags.
+Unknown routes and unsafe targets are silently ignored.
+
+```
+winmuxx://workspace/2            → workspace 2   (also: next, prev, or a name)
+winmuxx://move-window/3          → move current window to workspace 3
+winmuxx://mode/leader            → enter a configured mode (must exist)
+winmuxx://focus/left             → focus left|right|up|down
+winmuxx://layout/scrolling       → workspace-layout dwindle|master|tiles|tabbed|scrolling
+winmuxx://palette                → palette (?recent=1, ?group=1)
+winmuxx://open-sidebar           → open-sidebar
+winmuxx://check-for-updates      → Sparkle update check
+```
+
+Test any route from Terminal: `open "winmuxx://workspace/2"`.
+
+**From Tuna** (Leader Key's successor; Combo Mode is its built-in leader):
+add a Combo binding whose destination is an external URL — Tuna rejects
+`tuna://` URLs there, but `winmuxx://` is a plain external scheme:
+
+```toml
+[comboMode]
+
+[[comboMode.bindings]]
+key = "g"
+label = "Go to workspace"
+
+[comboMode.bindings.destination]
+type = "group"
+
+[[comboMode.bindings.destination.bindings]]
+key = "1"
+label = "Workspace 1"
+
+[comboMode.bindings.destination.bindings.destination]
+type = "url"
+url = "winmuxx://workspace/1"
+```
+
+Then `tuna config reload` (or `open "tuna://config/reload"`). Prefer making
+the change in Tuna's Combo Mode editor and copying the generated shape for
+further entries — authoring IDs/references by hand is the fragile part.
+
+**From Leader Key**: add URL actions (`"type": "url"`, `"value"` is any URL)
+under a group in `~/Library/Application Support/Leader Key/config.json`:
+
+```json
+{
+  "type": "group",
+  "actions": [
+    {
+      "key": "g",
+      "type": "group",
+      "label": "Go to workspace",
+      "actions": [
+        { "key": "1", "type": "url", "label": "Workspace 1", "value": "winmuxx://workspace/1" },
+        { "key": "2", "type": "url", "label": "Workspace 2", "value": "winmuxx://workspace/2" }
+      ]
+    },
+    { "key": "p", "type": "url", "label": "Palette", "value": "winmuxx://palette" }
+  ]
+}
+```
+
+**Division of labor when both apps run.** Two leaders on the same trigger
+key fight: give each its own trigger (e.g. WinMuxX leader on right-⌘ tap,
+Tuna Combo on its hotkey), or keep WinMuxX's leader for window/workspace
+control and let Tuna/Leader Key own app launching via `winmuxx://` for the
+window side. WinMuxX can also call back out the same way — bind
+`exec-and-forget /usr/bin/open tuna://combo` (or `leaderkey://activate`) in a
+mode to hand off to the other tool's leader.
+
 Honest limits, so you can decide whether this fits your workflow:
 
 - **Hint HUD needs the indicator.** With `show-indicator = true`, entering a
@@ -176,9 +279,8 @@ Honest limits, so you can decide whether this fits your workflow:
   pressing a sequence prefix key (e.g. `esc` in `esc-h`) narrows it to that
   prefix's continuations. Without it, the tray initial is the only sign a
   mode is active (the browser above remains the reference).
-- **One chord per key.** A leader key runs one command list; sub-leaders need
-  nested modes entered by command. Exit is by inactivity timeout, an explicit
-  `mode main` binding, or (with `exit-on-unbound-key`) any unassigned key.
+- Exit is by inactivity timeout, an explicit `mode main` binding, or (with
+  `exit-on-unbound-key`) any unassigned key.
 - **Conflict visibility is limited.** Leader, tap, and sequence bindings from
   all modes are parsed together; Settings shows per-binding registration
   status in the active mode, but cross-mode key conflicts are not annotated

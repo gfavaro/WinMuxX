@@ -299,23 +299,14 @@ enum GlobalObserver {
             // arm/check here (global monitors cannot consume the event, but
             // triggering and HUD narrowing still work).
             runOnMainActor {
-                if handleSequenceKeyDown(event: event) { return }
-                if let prefix = Key(carbonKeyCode: UInt32(event.keyCode)),
-                   sequenceBindingsPrefixKeys.contains(prefix) {
-                    noteSequencePrefixKeyPressed(prefix)
-                }
+                _ = handleSequenceKeyDown(event: event)
             }
         })
         retainEventMonitor(NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             onKeyDown(event)
-            // Check if this key matches a recently-pressed prefix (sequence binding)
+            // Advance multi-level sequence matching (arms on prefix keys)
             if handleSequenceKeyDown(event: event) {
                 return nil // consume the event
-            }
-            // If this is a sequence prefix key (e.g. Escape), arm the sequence detector
-            if let prefix = Key(carbonKeyCode: UInt32(event.keyCode)),
-               sequenceBindingsPrefixKeys.contains(prefix) {
-                noteSequencePrefixKeyPressed(prefix)
             }
             if event.modifierFlags.contains(.control), event.keyCode == 34 {
                 return nil // consume the event

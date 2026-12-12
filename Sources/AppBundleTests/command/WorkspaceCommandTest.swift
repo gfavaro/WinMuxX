@@ -27,6 +27,36 @@ final class WorkspaceCommandTest: XCTestCase {
         XCTAssertTrue(focus.workspace === fixed)
     }
 
+    func testWinMuxURLSchemeMapsAllowlistedRoutesOnly() throws {
+        config = parseConfig("""
+            [mode.main.binding]
+            alt-1 = 'workspace 1'
+            [mode.leader]
+            timeout-ms = 1000
+            """).config
+        func cmd(_ string: String) -> String? {
+            URL(string: string).flatMap { WinMuxURLScheme.command(for: $0) }
+        }
+        XCTAssertEqual(cmd("winmuxx://workspace/2"), "workspace 2")
+        XCTAssertEqual(cmd("winmuxx://workspace/next"), "workspace next")
+        XCTAssertEqual(cmd("winmuxx://workspace/prev"), "workspace prev")
+        XCTAssertEqual(cmd("winmuxx://move-window/3"), "move-node-to-workspace 3")
+        XCTAssertEqual(cmd("winmuxx://palette"), "palette")
+        XCTAssertEqual(cmd("winmuxx://palette?group=1"), "palette --group-by-workspace")
+        XCTAssertEqual(cmd("winmuxx://palette?recent=1"), "palette --recent")
+        XCTAssertEqual(cmd("winmuxx://focus/left"), "focus left")
+        XCTAssertEqual(cmd("winmuxx://layout/scrolling"), "workspace-layout scrolling")
+        XCTAssertEqual(cmd("winmuxx://open-sidebar"), "open-sidebar")
+        XCTAssertEqual(cmd("winmuxx://mode/leader"), "mode leader")
+        XCTAssertNil(cmd("winmuxx://mode/nope"))
+        // Injection attempts and unknown routes are ignored.
+        XCTAssertNil(cmd("winmuxx://workspace/2%20--focus-follows-window"))
+        XCTAssertNil(cmd("winmuxx://workspace/%3Bquit"))
+        XCTAssertNil(cmd("winmuxx://exec/rm"))
+        XCTAssertNil(cmd("winmuxx://focus/diagonal"))
+        XCTAssertNil(cmd("otherapp://workspace/2"))
+    }
+
     func testParseWorkspaceCommand() {
         testParseCommandFail("workspace my mail", msg: "ERROR: Unknown argument 'mail'")
         testParseCommandFail("workspace 'my mail'", msg: "ERROR: Whitespace characters are forbidden in workspace names")
