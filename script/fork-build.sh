@@ -81,6 +81,9 @@ fork_plist="$fork_app/Contents/Info.plist"
 test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$fork_plist")" = com.gfavaro.winmuxx
 test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$fork_plist")" = "$fork_build_number"
 test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$fork_plist")" = "$fork_version"
+# xcodegen rewrites the source plist from project.yml properties: any key not
+# declared there (here CFBundleURLTypes) silently vanishes from the bundle.
+test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleURLTypes:0:CFBundleURLSchemes:0' "$fork_plist")" = winmuxx
 if /usr/libexec/PlistBuddy -c 'Print SUFeedURL' "$fork_plist" >/dev/null 2>&1; then
   # A feed without our public key would let an unsigned feed direct updates.
   test "$(/usr/libexec/PlistBuddy -c 'Print SUPublicEDKey' "$fork_plist")" = "$fork_sparkle_public_key"

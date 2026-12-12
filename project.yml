@@ -21,6 +21,11 @@ targets:
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleURLTypes:
+          - CFBundleTypeRole: Viewer
+            CFBundleURLName: com.gfavaro.winmuxx
+            CFBundleURLSchemes:
+              - winmuxx
         LSUIElement: true
         SUEnableAutomaticChecks: false
     sources:
