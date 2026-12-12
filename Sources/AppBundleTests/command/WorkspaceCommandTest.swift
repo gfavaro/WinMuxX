@@ -54,6 +54,7 @@ final class WorkspaceCommandTest: XCTestCase {
         XCTAssertNil(cmd("winmuxx://workspace/%3Bquit"))
         XCTAssertNil(cmd("winmuxx://exec/rm"))
         XCTAssertNil(cmd("winmuxx://focus/diagonal"))
+        XCTAssertNil(cmd("winmuxx://layout/tiles"))
         XCTAssertNil(cmd("otherapp://workspace/2"))
     }
 

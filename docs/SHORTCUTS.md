@@ -211,7 +211,7 @@ winmuxx://workspace/2            → workspace 2   (also: next, prev, or a name)
 winmuxx://move-window/3          → move current window to workspace 3
 winmuxx://mode/leader            → enter a configured mode (must exist)
 winmuxx://focus/left             → focus left|right|up|down
-winmuxx://layout/scrolling       → workspace-layout dwindle|master|tiles|tabbed|scrolling
+winmuxx://layout/scrolling       → workspace-layout dwindle|master|tabbed|scrolling
 winmuxx://palette                → palette (?recent=1, ?group=1)
 winmuxx://open-sidebar           → open-sidebar
 winmuxx://check-for-updates      → Sparkle update check

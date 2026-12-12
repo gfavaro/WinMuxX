@@ -35,7 +35,7 @@ enum WinMuxURLScheme {
                 return "focus \(direction)"
             case "layout":
                 guard let layout = path.first,
-                      ["dwindle", "master", "tiles", "tabbed", "scrolling"].contains(layout) else { return nil }
+                      ["dwindle", "master", "tabbed", "scrolling"].contains(layout) else { return nil }
                 return "workspace-layout \(layout)"
             case "palette":
                 if queryValue("recent") == "1" { return "palette --recent" }
