@@ -67,8 +67,13 @@ final class ModeHintPanel {
         let byPrefix = Dictionary(grouping: mode.sequenceBindings.values, by: \.prefix)
         for (prefix, _) in byPrefix.sorted(by: { workspaceTitlePrecedes($0.key.toString(), $1.key.toString()) }) {
             // Layered root: one row per *next* key; rows with children get ›.
+            // The header carries the prefix key itself (`W — Window ›`):
+            // showing only the friendly title left no visible key to press.
             let rows = nextLayerRows(for: mode, path: [prefix])
-            groups.append(HintGroup(title: clusterTitle(for: prefix), rows: rows))
+            let keyName = displayBindingNotation(prefix.toString())
+            let title = knownClusterTitle(for: prefix)
+                .map { "\(keyName) — \($0) ›" } ?? "\(keyName) ›"
+            groups.append(HintGroup(title: title, rows: rows))
         }
         return groups
     }
@@ -81,10 +86,6 @@ final class ModeHintPanel {
             case "a": "Actions"
             default: nil
         }
-    }
-
-    private static func clusterTitle(for prefix: Key) -> String {
-        knownClusterTitle(for: prefix) ?? displayBindingNotation(prefix.toString())
     }
 
     /// Rows for the single layer after `path`: one row per next key, with

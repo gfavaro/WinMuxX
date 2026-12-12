@@ -173,8 +173,9 @@ exit-on-unbound-key) remain TOML-only.
 
 Inside a mode, dash-joined bindings form LeaderKey-style layers of any
 depth — each step takes you one level in, and the HUD presents one layer
-at a time: the root list shows direct keys plus one row per group key
-(with `›` when it opens a deeper layer), and pressing a group key narrows
+at a time: the root list shows direct keys plus one titled section per
+group key — the header carries the key itself (`W — Window ›`), and rows
+with children get `›` — and pressing a group key narrows
 the panel to that layer under a breadcrumb header (`leader › G — Go to
 workspace`, then `leader › G › W — Window`):
 

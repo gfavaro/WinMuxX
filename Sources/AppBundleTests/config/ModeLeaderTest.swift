@@ -62,7 +62,7 @@ import XCTest
         let groups = ModeHintPanel.hintGroups(for: leader)
         XCTAssertEqual(groups.first?.title, nil)
         XCTAssertEqual(groups.first?.rows.map(\.command), ["focus left"])
-        XCTAssertEqual(groups.map(\.title), [nil, "Go to workspace", "Window"])
+        XCTAssertEqual(groups.map(\.title), [nil, "G — Go to workspace ›", "W — Window ›"])
         XCTAssertEqual(groups.last?.rows.map(\.notation), ["←", "T"])
     }
 
@@ -85,7 +85,7 @@ import XCTest
         XCTAssertEqual(afterGW.map(\.notation), ["1", "2"])
         // Layered root: one row per next key; W opens a deeper layer (›),
         // and is not flattened into its children.
-        let goGroup = try XCTUnwrap(ModeHintPanel.hintGroups(for: leader).first { $0.title == "Go to workspace" })
+        let goGroup = try XCTUnwrap(ModeHintPanel.hintGroups(for: leader).first { $0.title?.hasPrefix("G —") == true })
         XCTAssertEqual(goGroup.rows.map(\.notation), ["1", "W ›"], "\(goGroup.rows)")
         XCTAssertTrue(goGroup.rows.contains { $0.notation == "W ›" && $0.command == "Window" }, "\(goGroup.rows)")
         let gwLayer = ModeHintPanel.nextLayerRows(for: leader, path: [deep.path[0], deep.path[1]])
