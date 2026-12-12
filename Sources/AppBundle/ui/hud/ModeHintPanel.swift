@@ -66,20 +66,45 @@ final class ModeHintPanel {
         }
         let byPrefix = Dictionary(grouping: mode.sequenceBindings.values, by: \.prefix)
         for (prefix, _) in byPrefix.sorted(by: { workspaceTitlePrecedes($0.key.toString(), $1.key.toString()) }) {
-            let rows = sequenceHintRows(for: mode, path: [prefix])
+            // Layered root: one row per *next* key; rows with children get ›.
+            let rows = nextLayerRows(for: mode, path: [prefix])
             groups.append(HintGroup(title: clusterTitle(for: prefix), rows: rows))
         }
         return groups
     }
 
-    private static func clusterTitle(for prefix: Key) -> String {
-        switch prefix.toString().lowercased() {
+    private static func knownClusterTitle(for key: Key) -> String? {
+        switch key.toString().lowercased() {
             case "w": "Window"
             case "g": "Go to workspace"
             case "m": "Move window"
             case "a": "Actions"
-            default: displayBindingNotation(prefix.toString())
+            default: nil
         }
+    }
+
+    private static func clusterTitle(for prefix: Key) -> String {
+        knownClusterTitle(for: prefix) ?? displayBindingNotation(prefix.toString())
+    }
+
+    /// Rows for the single layer after `path`: one row per next key, with
+    /// `›` when that key opens a deeper layer instead of (or besides)
+    /// running a command. Branch rows are labeled by their cluster title
+    /// when known, else by how many bindings live below them.
+    static func nextLayerRows(for mode: Mode, path: [Key]) -> [(notation: String, command: String)] {
+        let candidates = mode.sequenceBindings.values
+            .filter { $0.path.count > path.count && Array($0.path.prefix(path.count)) == path }
+        let byNextKey = Dictionary(grouping: candidates, by: { $0.path[path.count] })
+        return byNextKey.map { (nextKey, group) in
+            let deeper = group.contains { $0.path.count > path.count + 1 }
+            let exact = group.first { $0.path.count == path.count + 1 }
+            let notation = displayBindingNotation(nextKey.toString()) + (deeper ? " ›" : "")
+            let command = exact?.commands.prettyDescription
+                ?? knownClusterTitle(for: nextKey)
+                ?? "\(group.count) more"
+            return (notation, command)
+        }
+        .sorted { lhs, rhs in lhs.0 == rhs.0 ? lhs.1 < rhs.1 : workspaceTitlePrecedes(lhs.0, rhs.0) }
     }
 
     /// Continuation rows for a matched sequence path (`esc-h`, `g-w-1`):
@@ -97,9 +122,12 @@ final class ModeHintPanel {
     func showSequenceContinuation(path: [Key]) {
         guard isShown, let name = activeMode, name != mainModeId,
               let mode = config.modes[name] else { return }
-        let rows = Self.sequenceHintRows(for: mode, path: path)
+        let rows = Self.nextLayerRows(for: mode, path: path)
         guard !rows.isEmpty else { return }
-        let crumb = ([name] + path.map { displayBindingNotation($0.toString()) }).joined(separator: " › ")
+        var crumb = ([name] + path.map { displayBindingNotation($0.toString()) }).joined(separator: " › ")
+        if let last = path.last, let title = Self.knownClusterTitle(for: last) {
+            crumb += " — \(title)"
+        }
         show(name: crumb, mode: mode,
              groups: [HintGroup(title: nil, rows: rows)])
     }

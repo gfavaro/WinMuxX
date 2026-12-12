@@ -83,10 +83,13 @@ import XCTest
         XCTAssertTrue(afterG.contains { $0.command == "workspace 1" && $0.notation.contains("W") }, "\(afterG)")
         let afterGW = ModeHintPanel.sequenceHintRows(for: leader, path: [deep.path[0], deep.path[1]])
         XCTAssertEqual(afterGW.map(\.notation), ["1", "2"])
-        // Full HUD groups keep the middle key (not just the final key).
+        // Layered root: one row per next key; W opens a deeper layer (›),
+        // and is not flattened into its children.
         let goGroup = try XCTUnwrap(ModeHintPanel.hintGroups(for: leader).first { $0.title == "Go to workspace" })
-        XCTAssertTrue(goGroup.rows.contains { $0.notation == "W 1" }, "\(goGroup.rows)")
-        XCTAssertTrue(goGroup.rows.contains { $0.notation == "1" }, "\(goGroup.rows)")
+        XCTAssertEqual(goGroup.rows.map(\.notation), ["1", "W ›"], "\(goGroup.rows)")
+        XCTAssertTrue(goGroup.rows.contains { $0.notation == "W ›" && $0.command == "Window" }, "\(goGroup.rows)")
+        let gwLayer = ModeHintPanel.nextLayerRows(for: leader, path: [deep.path[0], deep.path[1]])
+        XCTAssertEqual(gwLayer.map(\.notation), ["1", "2"])
     }
 
     func testMultiLevelSequenceExecutesAndBackspaceStepsBack() async throws {
