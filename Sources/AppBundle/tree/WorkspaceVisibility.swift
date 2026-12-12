@@ -29,6 +29,9 @@ func workspaceHasLifecycleWindows(_ workspace: Workspace) -> Bool {
     !workspace.isEffectivelyEmpty || !workspaceOwnedMinimizedWindows(workspace).isEmpty
 }
 
+/// Visibility derives from workspace state alone (windows, visibility,
+/// persistence, restoration, retained slots). `focusedWorkspace` is accepted
+/// for call-site symmetry with upstream and is intentionally unused.
 @MainActor
 func isUserFacingWorkspace(_ workspace: Workspace, focusedWorkspace: Workspace? = nil) -> Bool {
     return !workspace.isArchived &&

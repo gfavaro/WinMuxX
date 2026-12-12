@@ -130,9 +130,6 @@ final class Workspace: TreeNode, NonLeafTreeNodeObject, Hashable, Comparable {
 }
 
 extension Workspace {
-}
-
-extension Workspace {
     @MainActor
     func seedMonitorIfNeeded(_ monitor: Monitor) {
         if preferredMonitorPoint == nil {

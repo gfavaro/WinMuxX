@@ -180,7 +180,7 @@ func moveWorkspaceInOrder(_ workspace: Workspace, before target: Workspace?) -> 
     var order = before.filter { $0 != workspace.id }
     let index = target.flatMap { order.firstIndex(of: $0.id) } ?? order.endIndex
     order.insert(workspace.id, at: index)
-    // A move that changes nothing must not renumber anything.
+    // A move that changes nothing must not touch order or saved state.
     guard order != before else { return false }
     adoptPresentedWorkspaceOrder(projectId)
     runtime.workspaces.reorderProjectWorkspaces(projectId, leading: order)
